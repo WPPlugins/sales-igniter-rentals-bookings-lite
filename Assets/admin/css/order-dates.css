@@ -1,0 +1,96 @@
+/* Rental date editor on the WooCommerce admin order screen (Includes\AdminOrderDates,
+   order-dates.js). Renders outside body.sib-admin, so it carries its own copy of the
+   design tokens like the product-edit serials editor does. */
+.sib-od,.sib-od-row{
+  --sib-ground:#F6F4F0;--sib-surface:#FFFFFF;--sib-surface-2:#FAF8F5;
+  --sib-line:#E6E1D9;--sib-line-strong:#CFC8BD;
+  --sib-ink:#1C2129;--sib-ink-2:#545B65;--sib-ink-3:#837D74;
+  --sib-accent:#D9660F;--sib-accent-ink:#B2520A;--sib-accent-soft:#FBEDE0;--sib-accent-line:#F1BE92;
+  --sib-util-1:#D7E1E4;--sib-util-2:#7FA3AE;--sib-util-3:#3F6E7C;
+  --sib-ok:#1E6B4A;--sib-ok-bg:#E5F2EA;--sib-warn:#8B5A05;--sib-warn-bg:#FAF0D8;
+  --sib-crit:#A62A1F;--sib-crit-bg:#FBEAE7;--sib-crit-line:#EFB7AE;--sib-closed:#F0EDE7;
+  --sib-font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif;
+  --sib-mono:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  font-family:var(--sib-font);color:var(--sib-ink);
+}
+
+/* ---- summary line under the item name */
+.sib-od{margin:6px 0 2px}
+.sib-od-summary{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding-block:5px;padding-inline:8px 10px;border:1px solid var(--sib-line);border-radius:8px;background:var(--sib-surface-2);font-size:12.5px;line-height:1.4}
+.sib-od-summary>svg{color:var(--sib-accent-ink);flex:none}
+.sib-od-text strong{font-weight:600;color:var(--sib-ink-2);margin-inline-end:2px}
+.sib-od-from,.sib-od-to{font-weight:600;font-variant-numeric:tabular-nums}
+.sib-od-arrow{color:var(--sib-ink-3)}
+.sib-od-len{color:var(--sib-ink-3)}
+.sib-od-none{color:var(--sib-warn);font-weight:600}
+.sib-od--empty .sib-od-summary{border-color:#EAD9A9;background:var(--sib-warn-bg)}
+#woocommerce-order-items .sib-od-summary .button.sib-od-edit{height:24px;min-height:0;line-height:22px;padding:0 9px;font-size:12px;border-radius:6px;margin-inline-start:4px}
+.sib-od--open .sib-od-summary .button.sib-od-edit{background:var(--sib-accent-soft);border-color:var(--sib-accent-line);color:var(--sib-accent-ink)}
+.sib-od-pending{font-size:11px;color:var(--sib-warn);background:var(--sib-warn-bg);border-radius:999px;padding:1px 8px;font-weight:600}
+
+/* ---- editor row (inserted after the item's <tr>) */
+#woocommerce-order-items tr.sib-od-row>td{padding:0 12px 14px;background:var(--sib-surface);border-bottom:1px solid var(--sib-line)}
+.sib-od-panel-wrap{border:1px solid var(--sib-line);border-radius:10px;background:var(--sib-surface);box-shadow:0 1px 2px rgba(28,33,41,.05),0 10px 28px -14px rgba(28,33,41,.22);overflow:hidden}
+.sib-od-loading,.sib-od-panel-inner>.sib-od-err{padding:14px 16px;font-size:12.5px;color:var(--sib-ink-3)}
+.sib-od-panel-inner{padding:12px 16px 14px}
+.sib-od-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding-bottom:10px;border-bottom:1px solid var(--sib-line);font-size:13px}
+.sib-od-head strong{font-weight:600}
+.sib-od-hint{color:var(--sib-accent-ink);font-size:12px;font-weight:500}
+.sib-od-legend{margin-inline-start:auto;display:inline-flex;align-items:center;gap:5px 6px;font-size:11.5px;color:var(--sib-ink-3)}
+.sib-od-sw{width:11px;height:11px;border-radius:3px;border:1px solid var(--sib-line-strong);display:inline-block;margin-inline-start:8px}
+.sib-od-sw-cur{background:var(--sib-accent-soft);border-color:var(--sib-accent-line)}
+.sib-od-sw-full{background:var(--sib-util-1);border-color:var(--sib-util-2)}
+.sib-od-sw-closed{background:repeating-linear-gradient(135deg,var(--sib-closed) 0 3px,#fff 3px 6px)}
+
+.sib-od-cals{display:flex;flex-wrap:wrap;gap:16px 22px;padding:12px 0 4px}
+.sib-od-cal{flex:0 0 auto}
+.sib-od-callabel{font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--sib-ink-3);margin-block:0 6px;margin-inline:2px 0}
+.sib-od-callabel b{color:var(--sib-ink);text-transform:none;letter-spacing:0;font-size:12.5px;margin-inline-start:6px}
+.sib-od-timelabel{display:flex;align-items:center;gap:8px;margin:8px 2px 0;font-size:12px;color:var(--sib-ink-2)}
+.sib-od-time{height:30px;border:1px solid var(--sib-line-strong);border-radius:7px;padding:0 8px;font:inherit;font-size:13px;color:var(--sib-ink);background:var(--sib-surface)}
+
+/* flatpickr (stock 4.6.13) inline, restyled with the tokens */
+.sib-od-cal .flatpickr-calendar.inline{box-shadow:none;border:1px solid var(--sib-line);border-radius:10px;font-family:var(--sib-font);width:307.875px}
+.sib-od-cal .flatpickr-calendar.inline:before,.sib-od-cal .flatpickr-calendar.inline:after{display:none}
+.sib-od-cal .flatpickr-months{border-bottom:1px solid var(--sib-line);padding:4px 0}
+.sib-od-cal .flatpickr-months .flatpickr-month,.sib-od-cal .flatpickr-current-month{color:var(--sib-ink);font-size:13.5px;font-weight:600}
+.sib-od-cal .flatpickr-current-month input.cur-year{font-weight:500}
+.sib-od-cal .flatpickr-months .flatpickr-prev-month svg,.sib-od-cal .flatpickr-months .flatpickr-next-month svg{fill:var(--sib-ink-2)}
+.sib-od-cal span.flatpickr-weekday{color:var(--sib-ink-3);font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+.sib-od-cal .flatpickr-day{color:var(--sib-ink);border-radius:8px;font-size:13px;font-variant-numeric:tabular-nums}
+.sib-od-cal .flatpickr-day:hover:not(.flatpickr-disabled):not(.selected){background:var(--sib-surface-2);border-color:var(--sib-line-strong)}
+.sib-od-cal .flatpickr-day.today{border-color:var(--sib-line-strong)}
+.sib-od-cal .flatpickr-day.today:hover{color:var(--sib-ink)}
+.sib-od-cal .flatpickr-day.sib-od-current{background:var(--sib-accent-soft);border-color:var(--sib-accent-soft)}
+.sib-od-cal .flatpickr-day.sib-od-inrange{background:var(--sib-accent-soft);border-color:var(--sib-accent-soft);color:var(--sib-accent-ink)}
+.sib-od-cal .flatpickr-day.selected,.sib-od-cal .flatpickr-day.selected:hover{background:var(--sib-accent);border-color:var(--sib-accent);color:#fff;font-weight:600}
+.sib-od-cal .flatpickr-day.flatpickr-disabled,.sib-od-cal .flatpickr-day.flatpickr-disabled:hover{color:var(--sib-ink-3);opacity:.55}
+.sib-od-cal .flatpickr-day.sib-od-full,.sib-od-cal .flatpickr-day.sib-od-full:hover{background:var(--sib-util-1);border-color:var(--sib-util-1);color:var(--sib-util-3);opacity:1;text-decoration:line-through;cursor:not-allowed}
+.sib-od-cal .flatpickr-day.sib-od-closed,.sib-od-cal .flatpickr-day.sib-od-closed:hover{background:repeating-linear-gradient(135deg,var(--sib-closed) 0 3px,#fff 3px 6px);border-color:var(--sib-line);color:var(--sib-ink-3);opacity:1;cursor:not-allowed}
+.sib-od-cal .flatpickr-day.prevMonthDay,.sib-od-cal .flatpickr-day.nextMonthDay{color:var(--sib-ink-3);opacity:.5}
+
+/* result + actions */
+.sib-od-result{min-height:18px;margin:8px 0 2px;font-size:12.5px}
+.sib-od-note{color:var(--sib-ink-3)}
+.sib-od-busy{opacity:.7}
+.sib-od-err{display:inline-block;padding:6px 10px;border-radius:7px;background:var(--sib-crit-bg);border:1px solid var(--sib-crit-line);color:var(--sib-crit)}
+.sib-od-ok{display:inline-block;padding:6px 10px;border-radius:7px;background:var(--sib-ok-bg);border:1px solid #BFE0CB;color:var(--sib-ok)}
+.sib-od-ok .woocommerce-Price-amount{font-weight:600}
+.sib-od-muted{color:var(--sib-ink-2);font-weight:400}
+.sib-od-muted .woocommerce-Price-amount{font-weight:400}
+.sib-od-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:10px;padding-top:10px;border-top:1px solid var(--sib-line);font-size:12.5px}
+#woocommerce-order-items .sib-od-actions .button{height:30px;line-height:28px;border-radius:7px}
+#woocommerce-order-items .sib-od-actions .button-primary{background:var(--sib-accent);border-color:var(--sib-accent);color:#fff}
+#woocommerce-order-items .sib-od-actions .button-primary:hover{background:var(--sib-accent-ink);border-color:var(--sib-accent-ink)}
+#woocommerce-order-items .sib-od-actions .button-primary[disabled]{background:var(--sib-accent-soft)!important;border-color:var(--sib-accent-line)!important;color:var(--sib-accent-ink)!important;opacity:.7}
+.sib-od-reprice{display:inline-flex;align-items:center;gap:6px;color:var(--sib-ink-2)}
+.sib-od-reprice input{margin:0}
+.sib-od-paidnote{color:var(--sib-warn);font-size:11.5px}
+.sib-od-status{margin-inline-start:auto;color:var(--sib-ink-3);font-size:12px}
+.sib-od-status--ok{color:var(--sib-ok);font-weight:600}
+.sib-od-status--err{color:var(--sib-crit);font-weight:600}
+
+/* the line's party (guests), edited with its dates */
+.sib-od-guests { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 10px 0 0; }
+.sib-od-guest { display: inline-flex; align-items: center; gap: 6px; }
+.sib-od-guest input { width: 64px; }

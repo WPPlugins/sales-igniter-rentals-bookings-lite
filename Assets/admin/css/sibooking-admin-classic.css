@@ -1,0 +1,81 @@
+/**
+ * Classic UI: loaded instead of sibooking-admin.css for users who switched the admin
+ * screens back to plain WordPress styling (Includes\AdminUi). It only keeps the
+ * rebuilt screens' markup laid out; everything else is WordPress's own look.
+ */
+.sib-panel{background:#fff;border:1px solid #c3c4c7;box-shadow:0 1px 1px rgba(0,0,0,.04);margin-top:12px}
+.sib-titlerow{display:flex;align-items:baseline;flex-wrap:wrap;gap:10px;padding:12px}
+.sib-titlerow h1,.sib-titlerow h2{margin:0;font-size:1.3em;font-weight:600}
+.sib-titlerow .sib-count{color:#646970}
+.sib-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;border-top:1px solid #dcdcde}
+.sib-toolbar.sib-toolbar-sub{border-top:0}
+.sib-grow{flex:1 1 auto}
+.sib-field{display:inline-flex;align-items:center;gap:6px}
+.sib-field svg{display:none}
+.sib-seg,.sib-stepper{display:inline-flex;gap:4px}
+.sib-seg a,.sib-seg button,.sib-stepper button,.sib-btn{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:0 10px;border:1px solid #2271b1;border-radius:3px;background:#f6f7f7;color:#2271b1;font-size:13px;text-decoration:none;cursor:pointer;line-height:2.15}
+.sib-seg a[aria-current="page"],.sib-seg button[aria-pressed="true"],.sib-btn.sib-primary{background:#2271b1;color:#fff}
+.sib-btn.sib-quiet{border-color:transparent;background:transparent}
+.sib-btn.sib-danger{color:#b32d2e;border-color:#b32d2e}
+.sib-seg .sib-n{margin-inline-start:4px;opacity:.75}
+.sib-stepper .sib-range{padding:0 8px;font-weight:600;display:inline-flex;align-items:center}
+.sib-chip{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:12px;background:#f0f0f1;font-size:12px}
+.sib-chip button{border:0;background:transparent;cursor:pointer}
+.sib-selbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;background:#f6f7f7;border-top:1px solid #dcdcde}
+.sib-selbar[hidden]{display:none}
+.sib-summary{display:flex;flex-wrap:wrap;border-top:1px solid #dcdcde}
+.sib-stat{flex:1 1 160px;padding:10px 12px;border-inline-end:1px solid #dcdcde}
+.sib-stat .sib-k{font-size:11px;text-transform:uppercase;color:#646970}
+.sib-stat .sib-v{font-size:20px;font-weight:600}
+.sib-stat .sib-sub{font-size:12px;color:#646970}
+.sib-scroll{overflow-x:auto}
+table.sib-grid{width:100%;border-collapse:collapse}
+table.sib-grid th,table.sib-grid td{border:1px solid #dcdcde;padding:6px 8px;text-align:center;font-size:12px}
+table.sib-grid .sib-prodcol{text-align:start;min-width:200px}
+table.sib-grid .sib-pmeta{font-size:11px;color:#646970;display:block}
+td.sib-day .sib-rent{font-size:10px;color:#646970;margin-inline-end:3px}
+td.sib-day .sib-of{color:#646970}
+td.sib-day .sib-bar{display:none}
+td.sib-day.sib-full{background:#fcf0f1}
+td.sib-day.sib-over{background:#d63638;color:#fff}
+td.sib-day.sib-closed{background:#f0f0f1}
+td.sib-day.sib-today{outline:2px solid #2271b1;outline-offset:-2px}
+table.sib-grid .sib-rowmenu{float:inline-end}
+table.sib-grid .sib-rowmenu button{border:0;background:transparent;cursor:pointer}
+.sib-panelfoot{display:flex;flex-wrap:wrap;gap:12px;padding:8px 12px;border-top:1px solid #dcdcde;font-size:12px;color:#646970}
+.sib-legend{display:flex;flex-wrap:wrap;gap:10px}
+.sib-sw{display:inline-block;width:12px;height:12px;border:1px solid #c3c4c7;margin-inline-end:4px;vertical-align:middle}
+.sib-pager{margin-inline-start:auto;display:flex;align-items:center;gap:6px}
+.sib-pill{display:inline-block;padding:1px 6px;border:1px solid #c3c4c7;border-radius:3px;font-size:12px}
+.sib-pill i{display:none}
+.sib-pill.sib-ok{border-color:#00a32a;color:#00a32a}
+.sib-pill.sib-bad{border-color:#d63638;color:#d63638}
+.sib-pill.sib-out{border-color:#dba617;color:#8a6d00}
+.sib-when small{display:block;color:#646970}
+.sib-sub{display:block;font-size:12px;color:#646970}
+.sib-popover{position:absolute;z-index:100000;background:#fff;border:1px solid #c3c4c7;box-shadow:0 2px 6px rgba(0,0,0,.15);max-width:90vw}
+.sib-popover header{display:flex;gap:8px;padding:8px 12px;border-bottom:1px solid #dcdcde;font-weight:600}
+.sib-popover header span{margin-inline-start:auto;font-weight:400;color:#646970}
+.sib-popover header .sib-x{border:0;background:transparent;cursor:pointer;font-size:16px}
+.sib-popover table{border-collapse:collapse;width:100%}
+.sib-popover th,.sib-popover td{padding:6px 12px;border-bottom:1px solid #dcdcde;text-align:start;font-size:12px}
+.sib-popover>div{max-height:60vh;overflow:auto}
+.sib-filters{display:none;padding:0 12px 12px}
+.sib-filters.sib-open{display:block}
+.sib-card{border:1px solid #dcdcde;background:#fff}
+.sib-card header{display:flex;gap:8px;padding:8px 12px;border-bottom:1px solid #dcdcde;background:#f6f7f7}
+.sib-card header h3{margin:0;font-size:13px}
+.sib-card header a{margin-inline-start:auto}
+.sib-row{display:grid;grid-template-columns:60px 1fr auto;gap:10px;padding:6px 12px;border-bottom:1px solid #f0f0f1;align-items:center}
+.sib-row .sib-what{display:block;font-size:12px;color:#646970}
+.sib-form{padding:0 12px 12px}
+.sib-frow{display:grid;grid-template-columns:200px 1fr;gap:8px 16px;padding:10px 0;border-top:1px solid #f0f0f1}
+.sib-frow .sib-help{display:block;font-size:12px;color:#646970}
+.sib-savebar{display:flex;gap:8px;align-items:center;padding:10px 12px;border-top:1px solid #dcdcde;background:#f6f7f7}
+.sib-ics{display:inline-flex;align-items:center;gap:4px}
+.sib-ics .sib-lbl{font-size:11px;text-transform:uppercase;color:#646970}
+.sib-cal-counts{display:flex;flex-direction:column;gap:2px;padding:0 4px 4px}
+.sib-cal-counts .sib-m{display:inline-flex;gap:3px;align-items:center;border:0;background:#f0f0f1;padding:1px 6px;font-size:11px;cursor:pointer;width:fit-content}
+.sib-cal-counts .sib-m.sib-out{background:#e7f2fb}
+.sib-cal-key{display:inline-block;padding:1px 5px;background:#f0f0f1;font-size:11px;margin-inline-end:4px}
+#filterhideshow{display:none}

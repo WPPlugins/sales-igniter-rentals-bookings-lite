@@ -1,0 +1,252 @@
+<?php
+
+namespace Sibooking\Model;
+
+/**
+ * The plugin's settings, read without the custom-fields plugin on the request path
+ * (review finding BOOT-04).
+ *
+ * Every setting is an ACF / Secure Custom Fields field, and every read used to be
+ * get_field(): with SCF deactivated, mid-update or broken, no rental feature could run.
+ * Config::field() / Config::option() are the reads the rest of the plugin uses instead.
+ *
+ * Stage 1 (now): while get_field() exists they ask it, so nothing reads differently on
+ * a site with SCF; without it they read ACF's storage format directly (raw()):
+ * - a field is found through its reference meta `_<name>` (`_options_<name>` for a
+ *   setting); without one, get_field() answers the raw meta (null when there is none),
+ *   and so does raw() -- which is why a product nobody saved reads null, not the default;
+ * - a group reads `<name>_<sub>`, a repeater its row count `<name>` and `<name>_<i>_<sub>`;
+ * - a null value takes the field's default_value, as acf_get_value() does;
+ * - values are formatted like ACF's own format_value(): true_false as bool, an empty
+ *   repeater as false, date / time pickers in their return_format, ids as ints.
+ * The definitions come from this plugin's Model/ACF/*.json, plus any group an add-on
+ * hands in on `sibooking_config_field_groups`. ConfigTest compares raw() with get_field()
+ * for every field of the product group, fresh and saved, and for the stored settings.
+ *
+ * Stage 2 (once ConfigTest has held for a release): raw() always, SCF only as the
+ * editor, and `secure-custom-fields` dropped from Requires Plugins (Q4).
+ * ConfigSourceGuardTest counts the get_field() calls left outside Admin/ and this class,
+ * on a list that only shrinks.
+ *
+ * No init(): InitLoader skips it.
+ */
+final class Config {
+
+    /** @var array{post: array<string, array>, option: array<string, array>}|null field name => definition, per kind of group */
+    private static $defs = null;
+
+    /** @var array<string, array> field key => definition */
+    private static $byKey = [];
+
+    /**
+     * A product (or post) field.
+     *
+     * @param string   $name
+     * @param int|null $postId
+     * @return mixed what get_field() returns
+     */
+    public static function field( $name, $postId = null ) {
+        if ( function_exists( 'get_field' ) ) {
+            return get_field( $name, $postId );
+        }
+        return self::raw( $name, $postId );
+    }
+
+    /**
+     * A setting (Rentals > Settings).
+     *
+     * @param string $name
+     * @return mixed what get_field( $name, 'option' ) returns
+     */
+    public static function option( $name ) {
+        if ( function_exists( 'get_field' ) ) {
+            return get_field( $name, 'option' );
+        }
+        return self::raw( $name, 'option' );
+    }
+
+    /**
+     * The value from ACF's storage format, formatted like get_field(), without ACF.
+     *
+     * @param string          $name
+     * @param int|string|null $postId a post id, or 'option' / 'options'
+     * @return mixed
+     */
+    public static function raw( $name, $postId = null ) {
+        $isOption = in_array( $postId, [ 'option', 'options' ], true );
+        if ( ! $isOption && ! $postId ) {
+            $postId = (int) get_the_ID();
+        }
+        if ( 0 === strpos( (string) $name, 'field_' ) ) {
+            // by key, ACF finds the field whether or not a reference was ever stored
+            $def = self::definitionByKey( $name );
+            return $def ? self::format( $def, self::load( $def, $isOption, $postId, $def['name'] ) ) : null;
+        }
+        $ref = $isOption ? get_option( '_options_' . $name, null ) : self::stored( false, $postId, '_' . $name );
+        $def = self::definition( $name, $isOption );
+        if ( null === $ref || null === $def ) {
+            // no reference: get_field() does not find the field and answers the raw value
+            return self::stored( $isOption, $postId, $name );
+        }
+        return self::format( $def, self::load( $def, $isOption, $postId, $name ) );
+    }
+
+    /** @return mixed|null the stored value, null when there is none */
+    private static function stored( $isOption, $postId, $key ) {
+        if ( $isOption ) {
+            $v = get_option( 'options_' . $key, null );
+            return $v;
+        }
+        return metadata_exists( 'post', (int) $postId, $key ) ? get_post_meta( (int) $postId, $key, true ) : null;
+    }
+
+    /** The unformatted value of one field (a group's or repeater's value built from its sub fields). */
+    private static function load( array $def, $isOption, $postId, $key ) {
+        $type = $def['type'] ?? '';
+        if ( 'group' === $type ) {
+            $out = [];
+            foreach ( (array) ( $def['sub_fields'] ?? [] ) as $sub ) {
+                $out[ $sub['name'] ] = self::load( $sub, $isOption, $postId, $key . '_' . $sub['name'] );
+            }
+            return $out;
+        }
+        if ( 'repeater' === $type ) {
+            $count = (int) self::stored( $isOption, $postId, $key );
+            $rows  = [];
+            for ( $i = 0; $i < $count; $i++ ) {
+                $row = [];
+                foreach ( (array) ( $def['sub_fields'] ?? [] ) as $sub ) {
+                    $row[ $sub['name'] ] = self::load( $sub, $isOption, $postId, $key . '_' . $i . '_' . $sub['name'] );
+                }
+                $rows[] = $row;
+            }
+            return $rows;
+        }
+        $value = self::stored( $isOption, $postId, $key );
+        if ( null === $value && array_key_exists( 'default_value', $def ) ) {
+            $value = $def['default_value'];
+        }
+        return $value;
+    }
+
+    /** ACF's format_value() for the field types this plugin uses. */
+    private static function format( array $def, $value ) {
+        switch ( $def['type'] ?? '' ) {
+            case 'true_false':
+                return ! empty( $value );
+            case 'group':
+                $out = [];
+                foreach ( (array) ( $def['sub_fields'] ?? [] ) as $sub ) {
+                    $out[ $sub['name'] ] = self::format( $sub, $value[ $sub['name'] ] ?? null );
+                }
+                return $out;
+            case 'repeater':
+                if ( empty( $value ) || ! is_array( $value ) ) {
+                    return false;
+                }
+                foreach ( $value as $i => $row ) {
+                    foreach ( (array) ( $def['sub_fields'] ?? [] ) as $sub ) {
+                        $value[ $i ][ $sub['name'] ] = self::format( $sub, $row[ $sub['name'] ] ?? null );
+                    }
+                }
+                return $value;
+            case 'date_picker':
+                return self::date( $value, $def['return_format'] ?? 'd/m/Y', 'Ymd' );
+            case 'date_time_picker':
+                return self::date( $value, $def['return_format'] ?? 'd/m/Y g:i a', 'Y-m-d H:i:s' );
+            case 'time_picker':
+                return self::date( $value, $def['return_format'] ?? 'g:i a', 'H:i:s' );
+            case 'post_object':
+            case 'taxonomy':
+                if ( '' === $value || null === $value || false === $value ) {
+                    return $value;
+                }
+                $value = maybe_unserialize( $value );
+                return is_array( $value ) ? array_map( 'intval', $value ) : ( is_numeric( $value ) ? (int) $value : $value );
+            case 'select':
+                return maybe_unserialize( $value );
+            case 'checkbox':
+                // ACF: an empty value (a group saved with nothing ticked is stored as '') is
+                // an empty list, and a single stored choice is a list of one
+                $value = maybe_unserialize( $value );
+                if ( empty( $value ) && ! is_numeric( $value ) ) {
+                    return [];
+                }
+                return is_array( $value ) ? $value : [ $value ];
+            default:
+                return $value;
+        }
+    }
+
+    private static function date( $value, $format, $stored ) {
+        if ( ! is_string( $value ) || '' === $value ) {
+            return $value;
+        }
+        $d = \DateTime::createFromFormat( '!' . $stored, $value );
+        if ( ! $d ) {
+            $ts = strtotime( $value );
+            return false === $ts ? $value : gmdate( $format, $ts );
+        }
+        return $d->format( $format );
+    }
+
+    /**
+     * @param string $name
+     * @param bool   $option a setting (the options-page groups) rather than a post field --
+     *                       both have a `sibooking_fixed_rental_period`, with other keys
+     * @return array|null the definition of a top-level field by name
+     */
+    public static function definition( $name, $option = false ) {
+        self::load_definitions();
+        $kind = $option ? 'option' : 'post';
+        return isset( self::$defs[ $kind ][ $name ] ) ? self::$defs[ $kind ][ $name ] : null;
+    }
+
+    /** @return array|null the definition of a top-level field by key */
+    public static function definitionByKey( $key ) {
+        self::load_definitions();
+        return isset( self::$byKey[ $key ] ) ? self::$byKey[ $key ] : null;
+    }
+
+    private static function load_definitions() {
+        if ( null !== self::$defs ) {
+            return;
+        }
+        self::$defs  = [ 'post' => [], 'option' => [] ];
+        self::$byKey = [];
+        $groups      = [];
+        foreach ( (array) glob( SIBOOKING_PLUGIN_ROOT . 'Model/ACF/*.json' ) as $file ) {
+            $groups[] = wp_json_file_decode( $file, [ 'associative' => true ] );
+        }
+        /**
+         * Field groups (ACF's array shape: key, fields, location) an add-on registers in PHP
+         * or its own JSON, so Config can read their settings without the custom-fields plugin.
+         *
+         * @param array[] $groups
+         */
+        $more = apply_filters( 'sibooking_config_field_groups', [] );
+        if ( is_array( $more ) ) {
+            $groups = array_merge( $groups, $more );
+        }
+        foreach ( $groups as $group ) {
+            if ( ! is_array( $group ) ) {
+                continue;
+            }
+            $kind = false !== strpos( wp_json_encode( $group['location'] ?? [] ), 'options_page' ) ? 'option' : 'post';
+            foreach ( (array) ( $group['fields'] ?? [] ) as $f ) {
+                if ( ! empty( $f['key'] ) ) {
+                    self::$byKey[ $f['key'] ] = $f;
+                }
+                if ( ! empty( $f['name'] ) && ! isset( self::$defs[ $kind ][ $f['name'] ] ) ) {
+                    self::$defs[ $kind ][ $f['name'] ] = $f;
+                }
+            }
+        }
+    }
+
+    /** For tests. */
+    public static function reset() {
+        self::$defs  = null;
+        self::$byKey = [];
+    }
+}

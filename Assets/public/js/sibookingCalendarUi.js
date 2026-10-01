@@ -1,0 +1,1263 @@
+/**
+ * Sales Igniter Bookings -- the date picker: a guided panel (start date, start
+ * time, end date, end time) opened from a "Select your dates" field. Runs on
+ * stock flatpickr 4.6.13 and the rules engine in sibookingCalendarRules.js.
+ *
+ * Public surface, which variation.js, composite.js and bundle.js call into:
+ *   window.SibookingCalendar  .siflatpickrstart / .siflatpickrend (flatpickr instances)
+ *                             .updateDisabledDatesAll() .onCloseEnd() .clearStartEndDate()
+ *                             .isdatepicker() .setInitialDates() .widgetUpdate()
+ *   window.SibookingTimepicker .timepickerfrom / .timepickerto (jQuery, hidden inputs)
+ *                             .setInitialTimes() .updateFromDisabledTimes() .updateToDisabledTimes()
+ *
+ * Extending it: a script that loads before the window's load event may push a
+ * function onto `window.sibookingCalendarExtensions`. Each one receives a kit --
+ * { Calendar, TimeSlots, R, i18n, __, esc, data, ui, lowStock, onward, bidiLtr,
+ * STEP_LABELS, ICON_CAL, ICON_CLOCK } -- and may return a subclass of
+ * kit.Calendar, which is then the class the page is built with (and the next
+ * extension's kit.Calendar).
+ *
+ * Form contract (unchanged, read by Includes/DatesCart.php):
+ *   sibooking-from / sibooking-to            'YYYY-MM-DD'
+ *   sibooking-from-time / sibooking-to-time  'HH:mm' (time-of-day products only)
+ *
+ * How "through" closed days work here: both calendars are single-date
+ * pickers. The end calendar gets its own range highlight (onDayCreate), so a
+ * closed day between start and end is simply not clickable while the rental
+ * still runs across it -- no library patch needed. Fully booked days cap the
+ * end calendar via maxDate, so those cannot be crossed.
+ */
+(function ($) {
+    'use strict';
+
+    /* ------------------------------------------------------------ onward arrow */
+    /**
+     * The arrow between a start date and an end date means "onward", not
+     * "rightwards", so it has to point the other way when the page reads right
+     * to left. U+2192 is NOT a bidi-mirrored character: the bidi algorithm puts
+     * it in the right place in the line and still draws it pointing right, so
+     * nothing fixes this for us.
+     *
+     * Read from the computed style rather than the dir attribute, so a theme
+     * that sets `direction` in CSS alone is still honoured. Resolved once --
+     * the document direction does not change within a page view.
+     */
+    var _rtl = null;
+    function isRtl() {
+        if (_rtl === null) {
+            var dir = 'ltr';
+            try {
+                dir = window.getComputedStyle(document.body || document.documentElement).direction;
+            } catch (e) { /* no layout yet: fall through to ltr */ }
+            _rtl = dir === 'rtl';
+        }
+        return _rtl;
+    }
+
+    function onward() {
+        return isRtl() ? '←' : '→';
+    }
+
+    /**
+     * Isolate a left-to-right run -- a clock time, a date, a range -- so the bidi
+     * algorithm cannot reorder its parts against the Arabic around it.
+     *
+     * "9:30 am" is a run of European digits followed by a Latin word. On a
+     * right-to-left page rule N1 gives the space between them the paragraph
+     * direction and the two are laid out in the other order, so the slot reads
+     * "am 9:30". Same mechanism that turns "73 / 270" into "270 / 73", and it was
+     * live on the customer-facing time picker.
+     *
+     * U+2066 LEFT-TO-RIGHT ISOLATE / U+2069 POP DIRECTIONAL ISOLATE are ordinary
+     * characters, so this survives both `.text()` and HTML-escaping, and the same
+     * helper works wherever the label ends up. Nesting is legal, which is what
+     * lets a range isolate a pair of already-isolated times.
+     *
+     * **Returns the string untouched on a left-to-right page**, and it is only
+     * ever applied to DISPLAY text -- `setTime()` writes the raw HH:mm to the
+     * posted input, so no submitted value can pick these up.
+     */
+    function bidiLtr(s) {
+        s = String(s == null ? '' : s);
+        return (s === '' || !isRtl()) ? s : '⁦' + s + '⁩';
+    }
+
+    // the pricing card's "Rates" toggle: Assets/public/js/sibooking-pricing-card.js (it also
+    // runs where only loop cards are, on the shop and category pages)
+
+    $(window).on('load', function () {
+
+        if (typeof sibooking === 'undefined' || !sibooking.data || typeof flatpickr === 'undefined') return;
+
+        var R = window.SibookingCalendarRules;
+        var i18n = (window.wp && window.wp.i18n) ? window.wp.i18n : { __: function (s) { return s; }, _n: function (s, p, n) { return n === 1 ? s : p; }, sprintf: function (s) { return s; } };
+        var __ = i18n.__;
+
+        // step labels: editable in Settings -> Calendar Styler (translated by WPML / Polylang server-side)
+        var STEP_LABELS = $.extend({
+            start: __('Start Date', 'sales-igniter-rentals-bookings-lite'),
+            starttime: __('Start Time', 'sales-igniter-rentals-bookings-lite'),
+            end: __('End Date', 'sales-igniter-rentals-bookings-lite'),
+            endtime: __('End Time', 'sales-igniter-rentals-bookings-lite')
+        }, (sibooking.data.ui && sibooking.data.ui.labels) || {});
+
+        var ICON_CAL = '<svg class="sib-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg>';
+        var ICON_CLOCK = '<svg class="sib-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>';
+
+        function data() { return window.sibooking.data; }
+        function ui() { return data().ui || {}; }
+        /** Units left at or below which the "N left" badge turns amber (Calendar Styler, default 2). */
+        function lowStock() { var n = parseInt(ui().lowStock, 10); return n > 0 ? n : 2; }
+        function esc(s) { return $('<div>').text(s == null ? '' : String(s)).html(); }
+
+        /* ================================================================ times */
+
+        /**
+         * Time slot grid. Writes the chosen time into the hidden
+         * #timepicker / #timepicker2 inputs as 'HH:mm'.
+         */
+        class SibookingTimeSlots {
+
+            constructor(calendar) {
+                this.calendar = calendar;
+                this.timepickerfrom = $('#timepicker');
+                this.timepickerto = $('#timepicker2');
+                this.side = 'from';
+                this.$grid = $('.sib-cal .sib-slots');
+                this.$head = $('.sib-cal .sib-pane--time .sib-pane-head');
+                this.onChange = null;
+            }
+
+            enabled() {
+                return this.timepickerfrom.length > 0;
+            }
+
+            /** 'HH:mm' or '' */
+            getTime(side) {
+                var $i = side === 'to' ? this.timepickerto : this.timepickerfrom;
+                return $i.length ? ($i.val() || '') : '';
+            }
+
+            setTime(side, hhmm, silent) {
+                var $i = side === 'to' ? this.timepickerto : this.timepickerfrom;
+                if (!$i.length) return;
+                $i.val(hhmm || '');
+                this.calendar.updateVisibleTime(side);
+                if (!silent) $i.trigger('change');
+            }
+
+            dayFor(side) {
+                var fp = side === 'to' ? this.calendar.siflatpickrend : this.calendar.siflatpickrstart;
+                if (!fp || !fp.selectedDates.length) return null;
+                return moment(fp.selectedDates[0]);
+            }
+
+            availability(side) {
+                var day = this.dayFor(side);
+                if (!day) return [];
+                var d = data();
+                var slots = R.timeSlots(d.storeopen, d.storeclose, ui().slotInterval);
+                var ranges = R.disabledTimeRangesForDay(d, day, this.calendar.inputQuantity);
+                var opts = {};
+                var startDay = this.dayFor('from');
+                if (side === 'to' && startDay && day.isSame(startDay, 'day') && this.getTime('from')) {
+                    opts.notBefore = this.getTime('from');
+                }
+                return R.slotAvailability(slots, ranges, opts);
+            }
+
+            /** Old API: recompute what is blocked for the chosen start / end day. */
+            updateFromDisabledTimes() { this.ensureValid('from'); if (this.side === 'from') this.render('from'); }
+            updateToDisabledTimes() { this.ensureValid('to'); if (this.side === 'to') this.render('to'); }
+
+            /** Drop a chosen time that has become unavailable (quantity or date changed). */
+            ensureValid(side) {
+                var t = this.getTime(side);
+                if (!t) return;
+                var av = this.availability(side);
+                if (!av.length) return;
+                var ok = av.some(function (s) { return s.time === t && !s.disabled; });
+                if (!ok) this.setTime(side, '', true);
+            }
+
+            groupOf(hhmm) {
+                var h = parseInt(hhmm.split(':')[0], 10);
+                if (h < 12) return __('Morning', 'sales-igniter-rentals-bookings-lite');
+                if (h < 17) return __('Afternoon', 'sales-igniter-rentals-bookings-lite');
+                return __('Evening', 'sales-igniter-rentals-bookings-lite');
+            }
+
+            /**
+             * A clock time for display. Isolated, because "9:30 am" is a digit run
+             * and a Latin word and a right-to-left page swaps them into "am 9:30".
+             * This is the single source of every time the customer sees -- the slot
+             * buttons, the trigger, the summary bar and the confirmation row -- so
+             * isolating here fixes all of them and cannot be forgotten at a call site.
+             */
+            label(hhmm) {
+                var fmt = data().inputTimeFormat || 'HH:mm';
+                return bidiLtr(moment(hhmm, 'HH:mm').format(fmt));
+            }
+
+            render(side) {
+                this.side = side;
+                var day = this.dayFor(side);
+                var $g = this.$grid;
+                $g.empty();
+                var $head = this.$head;
+                var d = data();
+                if (!day) {
+                    $head.html('<span class="sib-h">' + esc(side === 'to' ? STEP_LABELS.endtime : STEP_LABELS.starttime) + '</span>');
+                    $g.append('<div class="sib-placeholder">' + esc(__('Pick a date first', 'sales-igniter-rentals-bookings-lite')) + '</div>');
+                    return;
+                }
+                var dayLabel = day.format(d.inputDateFormatMoment || 'ddd D MMM');
+                $head.html('<span class="sib-h">' + esc((side === 'to' ? STEP_LABELS.endtime : STEP_LABELS.starttime) + ' · ' + dayLabel) + '</span>' +
+                    // "Open 8:00 am – 11:00 pm" is a RANGE, and isolating each time
+                    // separately is not enough: that fixes each clock and still lets
+                    // the pair swap around the dash, so the shop reads as opening at
+                    // 11pm and closing at 8am. The isolate has to span both times and
+                    // the dash between them, so it is opened on the first argument and
+                    // closed on the second -- which leaves the translated format string
+                    // untouched, and so costs no locale a re-translation. (The inner
+                    // isolates label() adds are nested inside it, which is legal.)
+                    '<span class="sib-hours">' + esc(i18n.sprintf(
+                        __('Open %1$s – %2$s', 'sales-igniter-rentals-bookings-lite'),
+                        (isRtl() ? '⁦' : '') + this.label(d.storeopen),
+                        this.label(d.storeclose) + (isRtl() ? '⁩' : '')
+                    )) + '</span>');
+                var av = this.availability(side);
+                var current = this.getTime(side);
+                var suggested = (side === 'to' && !current) ? this.getTime('from') : null;
+                var groups = {};
+                var order = [];
+                av.forEach(function (s) {
+                    var g = this.groupOf(s.time);
+                    if (!groups[g]) { groups[g] = []; order.push(g); }
+                    groups[g].push(s);
+                }.bind(this));
+                var self = this;
+                order.forEach(function (g) {
+                    var $group = $('<div class="sib-slot-group"><span class="sib-h">' + esc(g) + '</span></div>');
+                    var $row = $('<div class="sib-slot-row"></div>');
+                    groups[g].forEach(function (s) {
+                        var cls = 'sib-slot';
+                        if (s.disabled) cls += ' is-off is-' + s.reason;
+                        if (s.time === current) cls += ' is-sel';
+                        if (!s.disabled && s.time === suggested) cls += ' is-suggested';
+                        var $b = $('<button type="button" class="' + cls + '"></button>').text(self.label(s.time)).attr('data-time', s.time);
+                        if (s.disabled) $b.attr('disabled', 'disabled').attr('aria-disabled', 'true');
+                        if (s.reason === 'before-pickup') $b.append('<span class="sib-slot-sub">' + esc(__('before pick-up', 'sales-igniter-rentals-bookings-lite')) + '</span>');
+                        if (!s.disabled && s.time === suggested) $b.append('<span class="sib-slot-sub">' + esc(__('same as pick-up', 'sales-igniter-rentals-bookings-lite')) + '</span>');
+                        $row.append($b);
+                    });
+                    $group.append($row);
+                    $g.append($group);
+                });
+                if (!av.some(function (s) { return !s.disabled; })) {
+                    $g.append('<div class="sib-placeholder">' + esc(__('No times left on this day', 'sales-igniter-rentals-bookings-lite')) + '</div>');
+                }
+                $g.append('<div class="sib-hint">' + esc(__('Greyed times are booked or inside the turnover buffer.', 'sales-igniter-rentals-bookings-lite')) + '</div>');
+                $g.off('click.sib').on('click.sib', '.sib-slot:not([disabled])', function () {
+                    var t = $(this).attr('data-time');
+                    self.setTime(self.side, t);
+                    $g.find('.sib-slot').removeClass('is-sel');
+                    $(this).addClass('is-sel');
+                    if (self.onChange) self.onChange(self.side, t);
+                });
+            }
+
+            /** Old API: restore times from the global (session) dates. */
+            setInitialTimes() {
+                var d = data();
+                if (!this.enabled()) return;
+                if (d.sessionFromDate && d.sessionToDate) {
+                    var f = moment(d.sessionFromDate), t = moment(d.sessionToDate);
+                    // store hours arrive as 'HH:mm:ss'; slot values are 'HH:mm'
+                    var hm = function (v) { return moment(v, 'HH:mm:ss').format('HH:mm'); };
+                    var fromT = this.withinStoreHours(f) ? f.format('HH:mm') : hm(d.storeopen);
+                    var toT = this.withinStoreHours(t) ? t.format('HH:mm') : hm(d.storeclose);
+                    this.setTime('from', fromT, true);
+                    this.setTime('to', toT, true);
+                }
+            }
+
+            withinStoreHours(m) {
+                var d = data();
+                var mins = m.hours() * 60 + m.minutes();
+                return mins >= R.toMinutes(d.storeopen) && mins <= R.toMinutes(d.storeclose);
+            }
+        }
+
+        /* ============================================================= calendar */
+
+        class SibookingCalendarUi {
+
+            constructor() {
+                this.$root = $('.sib-cal');
+                this.sibookingDateContainer = $('.sibooking-datecontainer');
+                this.inputQuantity = R.normalizeQuantity($('input[name="quantity"]').val());
+                this.lists = { booked: [], both: [], start: [], end: [] };
+                this.steps = [];
+                this.stepIndex = 0;
+                this.hoverEnd = null;
+            }
+
+            /* ---- public API ---------------------------------------------- */
+
+            get calendarType() { return data().calendarType; }
+            get dateFormat() { return data().inputDateFormat; }
+            get dateFormatMoment() { return data().inputDateFormatMoment; }
+            get timeFormat() { return data().inputTimeFormat; }
+
+            isdatepicker() {
+                return $('#flatpickr').length > 0 || $('#flatpickr2').length > 0;
+            }
+
+            /* ---- boot ------------------------------------------------------ */
+
+            init() {
+                if (!this.isdatepicker() || !this.$root.length) return;
+                this.times = new SibookingTimeSlots(this);
+                this.times.onChange = this.onTimePicked.bind(this);
+                this.buildSteps();
+                this.updateDisabledDatesAll();
+                this.loadCalendar();
+                this.addEventHandlers();
+                this.render();
+                this.goTo(0);
+            }
+
+            $summary() { return this.$root.find('.sib-summary').first(); }
+
+            /** The steps of this calendar, in order (R.buildSteps()). */
+            stepsFor() {
+                return R.buildSteps(this.calendarType);
+            }
+
+            buildSteps() {
+                var useTimes = this.times && this.times.enabled();
+                this.steps = this.stepsFor().filter(function (s) {
+                    return useTimes || (s !== 'starttime' && s !== 'endtime');
+                });
+                this.$root.toggleClass('has-time', this.steps.indexOf('starttime') !== -1);
+            }
+
+            startDate() {
+                return this.siflatpickrstart && this.siflatpickrstart.selectedDates.length ? moment(this.siflatpickrstart.selectedDates[0]) : null;
+            }
+            endDate() {
+                return this.siflatpickrend && this.siflatpickrend.selectedDates.length ? moment(this.siflatpickrend.selectedDates[0]) : null;
+            }
+
+            /**
+             * The options both flatpickr calendars share: single-date calendars drawn into
+             * the panel's .sib-cal-mount.
+             */
+            calendarOptions() {
+                return {
+                    disableMobile: true,
+                    mode: 'single',
+                    dateFormat: 'Y-m-d',
+                    allowInput: false,
+                    monthSelectorType: 'static',
+                    showMonths: 1,
+                    // month / weekday names and the first weekday come from WordPress
+                    // (CalendarStyle::getPickerLocale), so the grid follows the site language
+                    locale: $.extend({ firstDayOfWeek: parseInt(ui().firstDay || 0, 10) }, ui().locale || {}),
+                    inline: true,
+                    appendTo: this.$root.find('.sib-cal-mount')[0]
+                };
+            }
+
+            loadCalendar() {
+                var self = this;
+                var common = this.calendarOptions();
+                this.siflatpickrstart = flatpickr('#flatpickr', $.extend({}, common, {
+                    onDayCreate: this.onDayCreate.bind(this, 'start'),
+                    onOpen: this.onStartOpen.bind(this),
+                    onChange: this.onChangeStart.bind(this),
+                    minDate: data().minDate,
+                    maxDate: this.getMaxDate()
+                }));
+                this.siflatpickrend = flatpickr('#flatpickr2', $.extend({}, common, {
+                    // An end date set programmatically (setDate()) is kept even when it is
+                    // beyond maxDate or on a disabled day; without this flatpickr drops it
+                    // silently, sibooking-to stays empty and add-to-cart is rejected
+                    // without a message.
+                    allowInvalidPreload: true,
+                    onDayCreate: this.onDayCreate.bind(this, 'end'),
+                    onOpen: this.onOpenEnd.bind(this),
+                    onChange: this.onChangeEnd.bind(this),
+                    onClose: this.onCloseEnd.bind(this)
+                }));
+                this.siflatpickrstart.calendarContainer.classList.add('sib-fp', 'sib-fp--start');
+                this.siflatpickrend.calendarContainer.classList.add('sib-fp', 'sib-fp--end');
+                // for add-ons that dress the calendars (data-sib-day-state, see onDayCreate)
+                $(document).trigger('sibooking:calendars', [this.siflatpickrstart, this.siflatpickrend]);
+                // A hovered day previews the range on the end calendar. This must
+                // repaint the existing day elements in place -- calling redraw()
+                // here replaces the element under the pointer between mousedown
+                // and mouseup, so a real click never fires (scripted .click()
+                // still works, which is how it slipped through the first probe).
+                $(this.siflatpickrend.calendarContainer).on('mouseover', '.flatpickr-day', function () {
+                    if (self.hoverEnd && self.hoverEnd.getTime() === this.dateObj.getTime()) return;
+                    self.hoverEnd = this.dateObj; self.paintRange();
+                }).on('mouseleave', function () { self.hoverEnd = null; self.paintRange(); });
+                this.applyDisable();
+            }
+
+            addEventHandlers() {
+                var self = this;
+                $('input[name="quantity"]').on('change', function () {
+                    // A change that does not change anything is ignored: typing a quantity and
+                    // then clicking a day fires the browser's own change on blur (same value as
+                    // the one already applied); resetting here would redraw the calendar between
+                    // that click's mousedown and mouseup and swallow it -- the first day picked
+                    // after a quantity change silently did nothing.
+                    if (R.normalizeQuantity($(this).val()) === self.inputQuantity) return;
+                    self.onQuantityChanged();
+                });
+
+                // a guest stepper changed the party (sibooking-guests.js): the price follows
+                $(document).on('sib:guests:change', function (e, values, node) {
+                    if (node && !$(node).closest('form').is(self.$root.closest('form'))) return;
+                    self.refreshPrice();
+                });
+
+                // validation on reserve
+                $('.single_add_to_cart_button').not('#sibookingpurchase').on('click', function (event) {
+                    var missing = self.missingSelection();
+                    if (missing) {
+                        event.preventDefault();
+                        alert(missing);
+                    }
+                });
+
+                $('#sibookingpurchase').on('click', function () { $('input[name="isbookingpurchase"]').val(true); });
+
+                $('#siwidget-update').on('click', function (e) { e.preventDefault(); self.widgetUpdate(); });
+
+                // the guided panel opens from the "Select your dates" field
+                if (this.$root.find('.sib-panel').length) {
+                    this.$root.on('click', '.sib-trigger', function () { self.togglePanel(); });
+                    this.$root.on('click', '.sib-panel-close, .sib-backdrop', function () { self.closePanel(); });
+                    $(document).on('keydown.sibpanel', function (e) { if (e.key === 'Escape') self.closePanel(); });
+                    // mousedown, not click: a slot button or calendar day is re-rendered
+                    // by its own click handler, so by the time the click bubbles to the
+                    // document the target is detached and no longer "inside" the panel
+                    $(document).on('mousedown.sibpanel touchstart.sibpanel', function (e) {
+                        if (self.$root.hasClass('is-open') && !$(e.target).closest('#sib-cal').length) self.closePanel();
+                    });
+                }
+
+                // legend navigation
+                this.$root.on('click keydown', '.sib-step[data-index]', function (e) {
+                    if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+                    e.preventDefault();
+                    var idx = parseInt($(this).attr('data-index'), 10);
+                    if (!isNaN(idx) && idx <= self.furthestStep()) self.changeStep(idx);
+                });
+
+                // "Start over" in the summary bar
+                this.$root.on('click', '.sib-reset', function (e) { e.preventDefault(); self.clearStartEndDate(); });
+            }
+
+            /**
+             * What is still missing before the rental can go in the cart, as the message
+             * to show; '' when nothing is.
+             */
+            missingSelection() {
+                if (!this.startDate() || !this.endDate()) {
+                    return __('Please first select your booking dates', 'sales-igniter-rentals-bookings-lite');
+                }
+                if (this.steps.indexOf('endtime') !== -1 && (!this.times.getTime('from') || !this.times.getTime('to'))) {
+                    return __('Please select your pick-up and return times', 'sales-igniter-rentals-bookings-lite');
+                }
+                return '';
+            }
+
+            /**
+             * The quantity (or, for seats, the party) changed. The dates stay while the
+             * range still has that many units free; only when it does not are they
+             * cleared, and the bar says why. Clearing on every change -- as before --
+             * made each room or seat a customer added throw their dates away.
+             */
+            onQuantityChanged() {
+                var start = this.startDate(), end = this.endDate();
+                this.updateDisabledDatesAll();
+                this.say('');
+                if (!start) { this.render(); return; }
+                if (this.rangeStillFree(start, end || start)) {
+                    this.render();
+                    return;
+                }
+                this.clearStartEndDate();
+                this.say(i18n.sprintf(i18n._n('There is not %d free on those dates. Please pick your dates again.', 'There are not %d free on those dates. Please pick your dates again.', this.inputQuantity, 'sales-igniter-rentals-bookings-lite'), this.inputQuantity));
+            }
+
+            /** No day of the range (its last day excepted -- a date rental hands back that morning) is fully booked for the quantity. */
+            rangeStillFree(start, end) {
+                var booked = {};
+                (this.lists.booked || []).forEach(function (d) { booked[d] = true; });
+                var cur = start.clone().startOf('day');
+                var last = end.clone().startOf('day');
+                if (booked[cur.format(R.DAY)]) return false;
+                cur.add(1, 'd');
+                while (cur.isBefore(last, 'day')) {
+                    if (booked[cur.format(R.DAY)]) return false;
+                    cur.add(1, 'd');
+                }
+                return true;
+            }
+
+            /** A short, polite line above the bar ("There are not 3 free on those dates..."). */
+            say(text) {
+                var $n = this.$root.find('.sib-note');
+                if (!$n.length) {
+                    if (!text) return;
+                    $n = $('<p class="sib-note" aria-live="polite"></p>');
+                    var $bar = this.$summary();
+                    if ($bar.length) $bar.before($n); else this.$root.append($n);
+                }
+                $n.text(text || '').prop('hidden', !text);
+            }
+
+            /** "2 adults, 1 child", or '' when the product counts no guests. */
+            guestsText() {
+                var el = this.$root.closest('form').find('.sib-guests').get(0);
+                return el && el.sibGuests ? el.sibGuests.summary() : '';
+            }
+
+            /** The party's form fields (sibooking-guests, -adults, ...) for the quote. */
+            guestFields() {
+                var out = {};
+                this.$root.closest('form').find('.sib-guests-input[name], .sib-guests-total[name]').each(function () {
+                    if (this.value !== '') out[this.name] = this.value;
+                });
+                return out;
+            }
+
+            /* ---- disabled dates ------------------------------------------- */
+
+            /** Days that cannot start a rental on top of the booked and closed ones: none here. */
+            blockedStarts() { return []; }
+
+            updateDisabledDatesAll() {
+                this.inputQuantity = R.normalizeQuantity($('input[name="quantity"]').val());
+                this.lists = R.disabledLists(data(), this.inputQuantity, this.startDate(), this.blockedStarts());
+                this.applyDisable();
+                if (this.times) { this.times.ensureValid('from'); this.times.ensureValid('to'); }
+            }
+
+            /**
+             * Push the disable lists and bounds into flatpickr. One set() call per
+             * calendar (flatpickr accepts an options object) so each redraws once,
+             * not three times; a redraw runs onDayCreate for every visible day.
+             */
+            applyDisable() {
+                var d = data();
+                // closed-day lookups used by onDayCreate, rebuilt only when the data object changes
+                if (this._closedFor !== d) {
+                    this._closedFor = d;
+                    this._closedStart = (d.disabled_dates || []).concat(d.disabled_dates_start || []);
+                    this._closedEnd = (d.disabled_dates || []).concat(d.disabled_dates_end || []);
+                }
+                var start = this.startDate();
+                var max = this.getMaxDate();
+                if (this.siflatpickrstart) {
+                    this.siflatpickrstart.set({ disable: this.lists.start, maxDate: start ? null : max });
+                }
+                if (this.siflatpickrend) {
+                    this.siflatpickrend.set({ disable: this.lists.end, minDate: start ? start.format(R.DAY) : null, maxDate: max });
+                }
+            }
+
+            updateDisabledDatesEnd() { this.updateDisabledDatesAll(); }
+
+            getMaxDate() {
+                return R.maxDate(data(), this.startDate(), this.lists.booked);
+            }
+
+            /** Old API name: max date for the end calendar. */
+            getMinDateForEndDate() {
+                return this.startDate() ? R.minEndDate(this.startDate(), data().minLength, !!data().nightly) : null;
+            }
+
+            /* ---- flatpickr hooks ------------------------------------------ */
+
+            onDayCreate(which, dObj, dStr, fp, dayElem) {
+                var d = data();
+                var dayStr = moment(dayElem.dateObj).format(R.DAY);
+                // a stay of nights (data.nightly): a day is only "fully booked" when the nights
+                // on both sides of it are sold; a day someone checks out of can start a stay and
+                // a day someone checks into can end one. The state is left on the element for
+                // an add-on to draw (split cells) and to label.
+                var dayState = null;
+                if (d.nightly) {
+                    dayState = R.dayState(d, this.inputQuantity, dayStr);
+                    dayElem.setAttribute('data-sib-day-state', dayState);
+                }
+                // booked vs closed styling
+                if (d.nightly ? (dayState === 'booked' || dayState === 'turnover') : this.lists.booked.indexOf(dayStr) !== -1) {
+                    dayElem.classList.add('sib-booked');
+                    dayElem.title = __('Fully booked', 'sales-igniter-rentals-bookings-lite');
+                } else {
+                    var hit = R.disabledBy(dayStr, which === 'start' ? (this._closedStart || []) : (this._closedEnd || []));
+                    if (hit.length) {
+                        dayElem.classList.add('sib-closed');
+                        // admin "Reason" column, if filled in
+                        var reasons = hit.map(function (r) { return r.reason; }).filter(function (x, i, a) { return x && a.indexOf(x) === i; });
+                        // no reason given: the customer just sees "Disabled"
+                        dayElem.title = reasons.length ? reasons.join(' · ') : __('Disabled', 'sales-igniter-rentals-bookings-lite');
+                        dayElem.setAttribute('data-sib-reason', dayElem.title);
+                    }
+                }
+                // price per day badge
+                if (ui().showPrices && d.dayPrices && d.dayPrices[dayStr] && !dayElem.classList.contains('flatpickr-disabled')) {
+                    var price = document.createElement('span');
+                    price.className = 'sib-price';
+                    price.textContent = d.dayPrices[dayStr];
+                    dayElem.appendChild(price);
+                }
+                // units left badge
+                if (ui().showUnitsLeft && !dayElem.classList.contains('flatpickr-disabled')) {
+                    var left = R.unitsLeft(d, dayStr);
+                    if (left !== null) {
+                        var badge = document.createElement('span');
+                        badge.className = 'sib-left' + (left <= lowStock() ? ' is-low' : '');
+                        badge.textContent = i18n.sprintf(__('%d left', 'sales-igniter-rentals-bookings-lite'), left);
+                        dayElem.appendChild(badge);
+                    }
+                }
+                // range highlight (the end calendar also previews the hovered end)
+                this.paintDay(dayElem, which === 'end');
+                $(document).trigger('sibooking:daycreate', [dayElem, dayStr, which, dayState]);
+            }
+
+            /** Range classes for one day element: start .. selected end (or, on the end calendar, the hovered end). */
+            paintDay(dayElem, withHover) {
+                var start = this.startDate();
+                var end = this.endDate() || (withHover && this.hoverEnd ? moment(this.hoverEnd) : null);
+                dayElem.classList.remove('sib-range-start', 'sib-inrange', 'sib-range-end');
+                if (!start) return;
+                var cur = moment(dayElem.dateObj);
+                if (cur.isSame(start, 'day')) dayElem.classList.add('sib-range-start');
+                if (end && end.isAfter(start, 'day') && cur.isAfter(start, 'day') && cur.isBefore(end, 'day')) dayElem.classList.add('sib-inrange');
+                if (end && cur.isSame(end, 'day') && !cur.isSame(start, 'day')) dayElem.classList.add('sib-range-end');
+            }
+
+            /** Repaint every day of both calendars in place (no redraw). */
+            paintRange() {
+                var self = this;
+                [[this.siflatpickrend, true], [this.siflatpickrstart, false]].forEach(function (pair) {
+                    var fp = pair[0];
+                    if (!fp || !fp.days) return;
+                    var days = fp.days.querySelectorAll('.flatpickr-day');
+                    for (var i = 0; i < days.length; i++) self.paintDay(days[i], pair[1]);
+                });
+            }
+
+            onStartOpen() { this.updateDisabledDatesAll(); }
+
+            onChangeStart() {
+                this.say('');
+                var start = this.startDate();
+                var startKey = start ? start.format(R.DAY) : '';
+                if (startKey && this._lastStart && startKey !== this._lastStart) {
+                    // a new pick-up date: the return date and both times no longer apply
+                    if (this.siflatpickrend) this.siflatpickrend.clear();
+                    if (this.times) { this.times.setTime('from', '', true); this.times.setTime('to', '', true); }
+                    this.hoverEnd = null;
+                }
+                this._lastStart = startKey;
+                this.updateDisabledDatesAll();
+                if (this.startDate()) {
+                    // an end before the new start, or now beyond the cap, is dropped
+                    var end = this.endDate();
+                    var max = this.getMaxDate();
+                    if (end && (end.isBefore(this.startDate(), 'day') || (max && end.isAfter(moment(max, R.DAY), 'day')))) {
+                        this.siflatpickrend.clear();
+                    }
+                }
+                this.times && this.times.updateFromDisabledTimes();
+                this.completeStep('start');
+            }
+
+            onOpenEnd() {
+                if (!this.startDate()) { this.siflatpickrend.close(); return; }
+                this.applyDisable();
+                this.siflatpickrend.jumpToDate(this.startDate().toDate());
+            }
+
+            onChangeEnd() {
+                this.updateInputValues();
+                this.paintRange();
+                this.times && this.times.updateToDisabledTimes();
+                this.completeStep('end');
+            }
+
+            onCloseEnd() { this.updateInputValues(); this.render(); }
+
+            updateInputValues() {
+                var $hidden = $('#flatpickr2');
+                var end = this.endDate();
+                $hidden.val(end ? end.format(R.DAY) : '');
+                if (this.siflatpickrend && this.siflatpickrend.altInput) {
+                    this.siflatpickrend.altInput.value = end ? this.siflatpickrend.formatDate(end.toDate(), this.dateFormat) : '';
+                }
+            }
+
+            clearStartEndDate() {
+                this._lastStart = '';
+                if (this.siflatpickrstart) this.siflatpickrstart.clear();
+                if (this.siflatpickrend) this.siflatpickrend.clear();
+                if (this.times) { this.times.setTime('from', '', true); this.times.setTime('to', '', true); }
+                this.hoverEnd = null;
+                this.render();
+                this.goTo(0);
+            }
+
+            /* ---- session / global widget ---------------------------------- */
+
+            setInitialDates() {
+                var d = data();
+                if (!d.sessionFromDate || !d.sessionToDate || d.sessionFromDate === 'Invalid Date' || d.sessionToDate === 'Invalid Date') return;
+                var from = moment(d.sessionFromDate), to = moment(d.sessionToDate);
+                if (!from.isValid() || !to.isValid()) return;
+                // a remembered date that is now in the past (or before the padding) is stale:
+                // pre-filling it showed a start date the customer never chose
+                if (d.minDate && from.isBefore(moment(d.minDate), 'day')) return;
+                this.siflatpickrstart.setDate(from.format(R.DAY), false);
+                this.updateDisabledDatesAll();
+                this.siflatpickrend.setDate(to.format(R.DAY), false);
+                this.updateInputValues();
+                if (this.times) this.times.setInitialTimes();
+                this.afterInitialDates(from, to);
+                this._lastStart = from.format(R.DAY);
+                // the session already holds this range: do not post it straight back
+                this._rememberedKey = this.startDate() && this.endDate()
+                    ? this.startDate().format(R.DAY) + ' ' + (this.times ? (this.times.getTime('from') || '') : '') + '|' + this.endDate().format(R.DAY) + ' ' + (this.times ? (this.times.getTime('to') || '') : '')
+                    : '';
+                this.siflatpickrstart.jumpToDate(from.toDate());
+                this.siflatpickrend.jumpToDate(from.toDate());
+                this.render();
+                this.goTo(this.steps.length);
+                this.paintRange();
+            }
+
+            /** Remembered dates were just put in place (setInitialDates()): nothing more to do here. */
+            afterInitialDates(from, to) {}
+
+            widgetUpdate() {
+                if (!this.startDate() || !this.endDate()) { alert(__('Please first select your booking dates', 'sales-igniter-rentals-bookings-lite')); return; }
+                var $cal = $('#sibooking-calendar');
+                $cal.LoadingOverlay && $cal.LoadingOverlay('show');
+                var send = {
+                    fromDate: this.startDate().format(R.DAY),
+                    toDate: this.endDate().format(R.DAY),
+                    fromTime: this.times ? this.times.getTime('from') : '',
+                    toTime: this.times ? this.times.getTime('to') : '',
+                    action: 'sibooking_calendar_global',
+                    nonce: data().nonce
+                };
+                // JS-01: a failure used to leave the loading overlay up for good and say nothing
+                var done = function () { $cal.LoadingOverlay && $cal.LoadingOverlay('hide'); alert(__('Booking dates updated', 'sales-igniter-rentals-bookings-lite')); };
+                var failed = function (xhr) {
+                    if (xhr && xhr.statusText === 'abort') return; // replaced by a newer update
+                    $cal.LoadingOverlay && $cal.LoadingOverlay('hide');
+                    alert(__('Your dates could not be saved. Check your connection and try again.', 'sales-igniter-rentals-bookings-lite'));
+                };
+                if ($.ajaxq) {
+                    if ($.ajaxq.isRunning('sibookingGlobalCalendar')) $.ajaxq.abort('sibookingGlobalCalendar');
+                    $.ajaxq('sibookingGlobalCalendar', { url: data().ajaxurl, type: 'POST', data: send }).done(done).fail(failed);
+                } else {
+                    $.post(data().ajaxurl, send).done(done).fail(failed);
+                }
+            }
+
+            /* ---- guided flow ---------------------------------------------- */
+
+            /** Index of the furthest step the customer may jump to (completed + the next one). */
+            furthestStep() {
+                var i = 0;
+                for (; i < this.steps.length; i++) if (!this.isStepDone(this.steps[i])) break;
+                return Math.min(i, this.steps.length - 1);
+            }
+
+            isStepDone(step) {
+                switch (step) {
+                    case 'start': return !!this.startDate();
+                    case 'starttime': return !!(this.times && this.times.getTime('from'));
+                    case 'end': return !!this.endDate();
+                    case 'endtime': return !!(this.times && this.times.getTime('to'));
+                }
+                return false;
+            }
+
+            allDone() {
+                var self = this;
+                return this.steps.every(function (s) { return self.isStepDone(s); });
+            }
+
+            stepValue(step) {
+                var fmt = 'ddd D MMM';
+                switch (step) {
+                    case 'start': return this.startDate() ? this.startDate().format(fmt) : '';
+                    case 'end': return this.endDate() ? this.endDate().format(fmt) : '';
+                    case 'starttime': return this.times && this.times.getTime('from') ? this.times.label(this.times.getTime('from')) : '';
+                    case 'endtime': return this.times && this.times.getTime('to') ? this.times.label(this.times.getTime('to')) : '';
+                }
+                return '';
+            }
+
+            completeStep(step) {
+                var idx = this.steps.indexOf(step);
+                this.render();
+                if (idx === -1) return;
+                // auto-advance to the next unfinished step
+                var next = idx + 1;
+                while (next < this.steps.length && this.isStepDone(this.steps[next])) next++;
+                this.goTo(next);
+                if (this.allDone() && this.$root.hasClass('is-open')) {
+                    var self = this;
+                    setTimeout(function () { self.closePanel(); }, 350);
+                }
+            }
+
+            onTimePicked(side) {
+                if (side === 'from' && this.times) this.times.ensureValid('to');
+                this.completeStep(side === 'to' ? 'endtime' : 'starttime');
+            }
+
+            /**
+             * Go back to a step to change it. Everything that depended on it is
+             * reset: changing the pick-up date clears the return date and both
+             * times; changing the pick-up time clears the return time; changing
+             * the return date clears the return time.
+             */
+            changeStep(index) {
+                var step = this.steps[index];
+                var t = this.times;
+                if (step === 'start') {
+                    if (this.siflatpickrend && this.steps.indexOf('end') !== -1) this.siflatpickrend.clear();
+                    if (t) { t.setTime('from', '', true); t.setTime('to', '', true); }
+                    this.hoverEnd = null;
+                    this.updateInputValues();
+                } else if (step === 'starttime') {
+                    if (t) t.setTime('to', '', true);
+                } else if (step === 'end') {
+                    if (t) t.setTime('to', '', true);
+                    this.hoverEnd = null;
+                }
+                this.render();
+                this.goTo(index);
+            }
+
+            /** Show step `index` (steps.length = the summary / done state). */
+            goTo(index) {
+                this.stepIndex = Math.max(0, Math.min(index, this.steps.length));
+                var step = this.steps[this.stepIndex];
+                var $stage = this.$root.find('.sib-stage');
+                var showStart = step === 'start' || (!step && !this.steps.length);
+                // done: back to the start calendar, so a re-pick begins with the pick-up date
+                var dateSide = (step === 'end' || step === 'endtime') ? 'end' : 'start';
+                if (showStart) dateSide = 'start';
+                $(this.siflatpickrstart.calendarContainer).toggle(dateSide === 'start');
+                $(this.siflatpickrend.calendarContainer).toggle(dateSide === 'end');
+                if (dateSide === 'end' && this.startDate()) {
+                    // applyDisable() already ran in updateDisabledDatesAll(); jumpToDate redraws
+                    this.siflatpickrend.jumpToDate((this.endDate() || this.startDate()).toDate());
+                }
+                var timeSide = (step === 'endtime') ? 'to' : 'from';
+                if (this.times && this.times.enabled()) this.times.render(timeSide);
+                var active = (step === 'starttime' || step === 'endtime') ? 'time' : 'date';
+                if (step === undefined) active = 'done';
+                $stage.attr('data-active', active);
+                var head = step ? STEP_LABELS[step] : __('Your booking', 'sales-igniter-rentals-bookings-lite');
+                var ctx = '';
+                if (dateSide === 'end' && this.startDate()) {
+                    var fromLabel = this.startDate().format('ddd D MMM') + (this.times && this.times.getTime('from') ? ' · ' + this.times.label(this.times.getTime('from')) : '');
+                    // a stay of nights names its own first step ("Check-in Tue 10 Nov"), no new wording here
+                    ctx = '<span class="sib-pane-ctx">' + esc(data().nightly ? STEP_LABELS.start + ' ' + fromLabel : i18n.sprintf(__('Pick-up %s', 'sales-igniter-rentals-bookings-lite'), fromLabel)) + '</span>';
+                }
+                this.$root.find('.sib-pane--date .sib-pane-head').html('<span class="sib-h">' + esc(dateSide === 'end' ? STEP_LABELS.end : STEP_LABELS.start) + '</span>' + ctx);
+                this.$root.attr('data-step', step || 'done');
+                this.renderSteps(); // "Change" labels depend on which step is current
+                var $hint = this.$root.find('.sib-stage-hint');
+                $hint.text(step ? (this.stepHints()[step] || '') : '');
+                if (step === 'end' && this.startDate() && !this.endDate()) {
+                    // pre-select the earliest allowed return day so one tap confirms it
+                    var min = R.minEndDate(this.startDate(), data().minLength, !!data().nightly);
+                    if (!R.isDayDisabled(min, this.lists.end)) {
+                        this.hoverEnd = moment(min, R.DAY).toDate();
+                        this.paintRange();
+                    }
+                }
+                this.renderSummary();
+                $(document).trigger('sibooking:step', [step || 'done', this.$root]);
+            }
+
+            /** The hint under the calendar for each step. */
+            stepHints() {
+                return {
+                    start: __('Tap a day to continue. Greyed days are booked, closed, or too close to the next booking.', 'sales-igniter-rentals-bookings-lite'),
+                    end: __('Days before pick-up and past the next booking cannot be picked.', 'sales-igniter-rentals-bookings-lite'),
+                    starttime: __('Choosing a time moves straight to the return date.', 'sales-igniter-rentals-bookings-lite'),
+                    endtime: ''
+                };
+            }
+
+            /* ---- rendering ------------------------------------------------ */
+
+            render() {
+                this.renderSteps();
+                this.renderTrigger();
+                this.renderSummary();
+                this.rememberDates();
+            }
+
+            /**
+             * A finished range on a product page becomes the shop's dates (the
+             * WooCommerce session's fromdate / todate), so the next product opens
+             * on it and a date-filtered listing judges against it. Before this only
+             * an add-to-cart wrote them, so changing the return on one product
+             * left every other product on the old one.
+             *
+             * Only a range whose end the customer picked: an end that is worked out
+             * from the start is not a date to carry to other products. Sent once per
+             * distinct range; the pre-fill marks its own range as already sent.
+             */
+            rememberDates() {
+                var d = data();
+                if (!d.ajaxurl || d.isComposite) return;
+                if (this.steps.indexOf('end') === -1 || !this.allDone()) return;
+                var start = this.startDate(), end = this.endDate();
+                if (!start || !end || end.isBefore(start, 'day')) return;
+                var from = this.times ? (this.times.getTime('from') || '') : '';
+                var to = this.times ? (this.times.getTime('to') || '') : '';
+                var key = start.format(R.DAY) + ' ' + from + '|' + end.format(R.DAY) + ' ' + to;
+                if (key === this._rememberedKey) return;
+                this._rememberedKey = key;
+                $.post(d.ajaxurl, {
+                    action: 'sibooking_calendar_global',
+                    nonce: d.nonce,
+                    fromDate: start.format(R.DAY), toDate: end.format(R.DAY),
+                    fromTime: from, toTime: to
+                });
+            }
+
+            renderSteps() {
+                var $s = this.$root.find('.sib-steps');
+                if (!$s.length) return;
+                if (ui().showSteps === false) { $s.empty().hide(); return; }
+                $s.show();
+                var self = this;
+                var furthest = this.furthestStep();
+                $s.empty();
+                this.steps.forEach(function (step, i) {
+                    var done = self.isStepDone(step);
+                    var cls = 'sib-step' + (done ? ' is-done' : '') + (i === self.stepIndex ? ' is-on' : '') + (i <= furthest ? ' is-reachable' : '');
+                    var val = done ? self.stepValue(step) : (i === self.stepIndex ? __('Choose', 'sales-igniter-rentals-bookings-lite') : '');
+                    // no "Change" text: the cells are too narrow for it; a completed step is
+                    // clickable (pointer cursor, underlined value on hover) and the summary bar
+                    // carries "Start over"
+                    var title = done && i !== self.stepIndex ? ' title="' + esc(__('Change', 'sales-igniter-rentals-bookings-lite')) + '"' : '';
+                    $s.append('<div class="' + cls + '" data-index="' + i + '" role="button" tabindex="0"' + title + ' aria-label="' + esc(STEP_LABELS[step] + (done ? ': ' + val : '')) + '"><div class="sib-step-bar"></div><span class="sib-step-t">' + esc(STEP_LABELS[step]) + '</span><span class="sib-step-v">' + esc(val) + '</span></div>');
+                });
+            }
+
+            /** A time was set: nothing else shows it here (the steps and the summary do). */
+            updateVisibleTime(side) {}
+
+            /** Can the picked rental be priced? Every step done, a single product (not a composite), and an endpoint to ask. */
+            quotable() {
+                var d = data();
+                return !!(this.startDate() && this.endDate() && this.allDone() && !d.isComposite && d.ajaxurl);
+            }
+
+            /** The element the total is shown in: under the product's price, or in the summary bar. */
+            totalBox() {
+                var $t = $('.sib-rental-total');
+                if (!$t.length) {
+                    $t = $('<div class="sib-rental-total" aria-live="polite"></div>');
+                    // under the pricing details: this product's pricing card, or its price --
+                    // never one inside a product grid (a block theme has no .summary, and the
+                    // .product scope then holds the related products and their loop cards)
+                    var $scope = this.$root.closest('.summary, .product');
+                    var grid = '.products, .related, .upsells, .up-sells, .cross-sells, .wc-block-product-template, .wp-block-woocommerce-product-collection, .wp-block-woocommerce-related-products';
+                    var own = function ($els) { return $els.filter(function () { return !$(this).closest(grid).length; }); };
+                    var $price = own($scope.find('.sib-pricing').not('.sib-pricing--loop')).first();
+                    if (!$price.length) $price = own($scope.find('p.price')).first();
+                    if (!$price.length) $price = own($scope.find('.price')).first();
+                    if (!$price.length) $price = $('.single-product .summary p.price').first();
+                    if ($price.length) $price.after($t); else this.$root.find('.sib-summary').append($t);
+                }
+                return $t;
+            }
+
+            /** A quote arrived: "Total for your dates", faded in under the price. */
+            showQuote(q) {
+                var $t = this.totalBox();
+                var qty = q.quantity > 1 ? ' <span class="sib-rental-total-qty">× ' + q.quantity + '</span>' : '';
+                $t.html('<span class="sib-rental-total-label">' + esc(__('Total for your dates', 'sales-igniter-rentals-bookings-lite')) + qty + '</span><span class="sib-rental-total-amount">' + q.total_html + '</span>');
+                // reflow, then fade in
+                $t.removeClass('is-in');
+                void $t[0].offsetWidth;
+                $t.addClass('is-in');
+            }
+
+            /** No quote to show (dates incomplete, or the request failed). */
+            hideQuote() {
+                this.totalBox().removeClass('is-in');
+            }
+
+            /** The quote could not be loaded: say so, with a way to try again (html is escaped markup). */
+            showQuoteError(html) {
+                this.totalBox().html(html).addClass('is-in');
+            }
+
+            /** The same selection was rendered again: the quote on show stays as it is. */
+            quoteAgain(q) {}
+
+            /**
+             * The rental total for the picked dates, fetched from Ajax\Price and shown by
+             * showQuote(); the pricing card's head carries it too (showCardTotal()).
+             */
+            refreshPrice() {
+                var self = this;
+                var d = data();
+                var start = this.startDate(), end = this.endDate();
+                var hide = function () {
+                    self._priceKey = '';
+                    self.showCardTotal(null);
+                    self.hideQuote();
+                };
+                if (!this.quotable()) { hide(); return; }
+                var pid = $('input[name="variation_id"]').val() || $('button[name="add-to-cart"]').val() || $('input[name="add-to-cart"]').val() || $('.single_add_to_cart_button').val() || '';
+                if (!pid) { hide(); return; }
+                var send = {
+                    action: 'sibooking_rental_price', nonce: d.nonce, productid: pid,
+                    variationid: $('input[name="variation_id"]').val() || 0,
+                    from: start.format(R.DAY), to: end.format(R.DAY),
+                    fromtime: this.times ? this.times.getTime('from') : '', totime: this.times ? this.times.getTime('to') : '',
+                    quantity: this.inputQuantity
+                };
+                // the party (sibooking-guests.js): its fees are part of the line's price
+                $.extend(send, this.guestFields());
+                var key = JSON.stringify(send);
+                if (key === this._priceKey) {
+                    // same selection re-rendered (e.g. "Change" reopened the panes)
+                    if (this._lastQuote && this._lastQuoteKey === key) this.quoteAgain(this._lastQuote);
+                    return;
+                }
+                this._priceKey = key;
+                clearTimeout(this._priceTimer);
+                // JS-01: a quote that failed to arrive used to just hide the total, so the
+                // price silently never appeared. Now: a stale nonce is renewed and the quote
+                // sent again, any other failure is retried once, and if it still fails the
+                // customer is told, with a way to try again.
+                var failed = function () {
+                    if (self._priceKey !== key) return;
+                    hide();
+                    self.showQuoteError('<span class="sib-ajax-error" role="alert">' + esc(__('The price for these dates could not be loaded.', 'sales-igniter-rentals-bookings-lite')) +
+                        ' <a href="#" class="sib-ajax-retry">' + esc(__('Try again', 'sales-igniter-rentals-bookings-lite')) + '</a></span>');
+                };
+                if (!this._retryBound) {
+                    this._retryBound = true;
+                    $(document).on('click', '.sib-ajax-retry', function (e) { e.preventDefault(); self._priceKey = ''; self.refreshPrice(); });
+                }
+                var received = function (res) {
+                    if (self._priceKey !== key) return; // a newer selection is in flight
+                    if (!res || !res.success) { hide(); return; }
+                    self._lastQuote = res.data; self._lastQuoteKey = key;
+                    self.showCardTotal(res.data);
+                    self.showQuote(res.data);
+                };
+                var attempt = function (tries) {
+                    send.nonce = data().nonce; // renewed by sibAjax.renewNonce() or the fresh refresh
+                    var req = $.ajaxq ? $.ajaxq('sibookingPrice', { url: d.ajaxurl, type: 'POST', data: send }) : $.post(d.ajaxurl, send);
+                    req.done(received).fail(function (xhr) {
+                        if (self._priceKey !== key || (xhr && xhr.statusText === 'abort')) return;
+                        if (tries < 1) { failed(); return; }
+                        var again = function () { attempt(tries - 1); };
+                        if (window.sibAjax && window.sibAjax.isNonceFailure(xhr)) { window.sibAjax.renewNonce().then(again, failed); } else { setTimeout(again, 800); }
+                    });
+                };
+                this._priceTimer = setTimeout(function () { attempt(1); }, 120);
+            }
+
+            /**
+             * The pricing card's head, once the dates are priced: "$630 for 3 nights" in
+             * place of "From $210 / night" (the rates below stay). Done here, from the
+             * quote, rather than on the server: a cached page must not carry one
+             * visitor's total to the next. null puts the "From" price back.
+             */
+            showCardTotal(q) {
+                var $card = this.$root.closest('.product, .type-product, body').find('.sib-pricing').not('.sib-pricing--loop, .sib-pricing--custom').first();
+                if (!$card.length) return;
+                var $head = $card.find('.sib-pricing-head');
+                $head.find('.sib-pricing-total--live').remove();
+                if (!q || !q.total_html) { $card.removeClass('has-total has-live-total'); return; }
+                var hours = parseFloat(q.hours || 0), days = parseInt(q.days || 0, 10), label;
+                var timed = this.times && this.times.enabled() && this.times.getTime('from') && this.times.getTime('to');
+                var wholeDays = Math.floor(hours / 24), restHours = Math.ceil(Math.round((hours - wholeDays * 24) * 100) / 100);
+                if (timed && hours > 0 && hours < 24) {
+                    var h = Math.ceil(hours);
+                    label = i18n.sprintf(i18n._n('for %d hour', 'for %d hours', h, 'sales-igniter-rentals-bookings-lite'), h);
+                } else if (timed && wholeDays > 0 && restHours > 0 && (q.length_unit || data().lengthUnit) !== 'night') {
+                    // 25 hours is a day and an hour, not two days
+                    label = i18n.sprintf(
+                        /* translators: 1: "1 day", 2: "3 hours" */
+                        __('for %1$s %2$s', 'sales-igniter-rentals-bookings-lite'),
+                        i18n.sprintf(i18n._n('%d day', '%d days', wholeDays, 'sales-igniter-rentals-bookings-lite'), wholeDays),
+                        i18n.sprintf(i18n._n('%d hour', '%d hours', restHours, 'sales-igniter-rentals-bookings-lite'), restHours)
+                    );
+                } else if ((q.length_unit || data().lengthUnit) === 'night') {
+                    label = i18n.sprintf(i18n._n('for %d night', 'for %d nights', Math.max(1, days), 'sales-igniter-rentals-bookings-lite'), Math.max(1, days));
+                } else {
+                    label = i18n.sprintf(i18n._n('for %d day', 'for %d days', Math.max(1, days), 'sales-igniter-rentals-bookings-lite'), Math.max(1, days));
+                }
+                $('<span class="sib-pricing-total sib-pricing-total--live"><b class="sib-pricing-amt"></b> <span class="sib-pricing-total-label"></span></span>')
+                    .find('b').html(q.total_html).end()
+                    .find('.sib-pricing-total-label').text(label).end()
+                    .insertAfter($head.find('.sib-pricing-from'));
+                $card.addClass('has-total has-live-total');
+            }
+
+            /** "3 days" or, for a shop that prices per night, "3 nights". */
+            lengthText(n) {
+                if (data().lengthUnit === 'night') {
+                    return i18n.sprintf(i18n._n('%d night', '%d nights', n, 'sales-igniter-rentals-bookings-lite'), n);
+                }
+                return n === 1 ? __('1 day', 'sales-igniter-rentals-bookings-lite') : i18n.sprintf(__('%d days', 'sales-igniter-rentals-bookings-lite'), n);
+            }
+
+            /** The date format of the summary texts: the store's Date Formatting setting. */
+            summaryDateFormat() {
+                return this.dateFormatMoment || 'ddd D MMM';
+            }
+
+            /**
+             * The two texts of a finished booking -- {main: "2 days", sub: "Mon 14 Sep → Wed 16 Sep"}.
+             * null while a step is missing.
+             */
+            summaryParts() {
+                var start = this.startDate(), end = this.endDate();
+                if (!start || !end || !this.allDone()) return null;
+                var fmt = this.summaryDateFormat();
+                var useTime = this.times && this.times.enabled();
+                var from = start.format(fmt) + (useTime && this.times.getTime('from') ? ' ' + this.times.label(this.times.getTime('from')) : '');
+                var to = end.format(fmt) + (useTime && this.times.getTime('to') ? ' ' + this.times.label(this.times.getTime('to')) : '');
+                var days = R.dayCount(start, end, !!data().nightly);
+                var length;
+                var fromT = useTime ? this.times.getTime('from') : '', toT = useTime ? this.times.getTime('to') : '';
+                var wholeDays = !useTime || !fromT || !toT || ((fromT === '00:00') && (toT === '00:00' || toT === '23:59'));
+                var self = this;
+                var nDays = function (n) { return self.lengthText(n); };
+                if (!wholeDays) {
+                    var a = start.clone().set({ hour: parseInt(fromT.split(':')[0], 10), minute: parseInt(fromT.split(':')[1], 10) });
+                    var b = end.clone().set({ hour: parseInt(toT.split(':')[0], 10), minute: parseInt(toT.split(':')[1], 10) });
+                    var hours = b.diff(a, 'hours', true);
+                    if (hours < 24) {
+                        var h = Math.round(hours * 10) / 10;
+                        length = h === 1 ? __('1 hour', 'sales-igniter-rentals-bookings-lite') : i18n.sprintf(__('%s hours', 'sales-igniter-rentals-bookings-lite'), h);
+                    } else {
+                        length = nDays(Math.ceil(hours / 24));
+                    }
+                } else {
+                    length = nDays(days);
+                    // whole-day rentals: don't show 12:00 am on the summary
+                    from = start.format(fmt);
+                    to = end.format(fmt);
+                }
+                return { main: length, sub: from + ' ' + onward() + ' ' + to };
+            }
+
+            /** The "Start over" button, made once and placed after the summary text. */
+            resetButton($s) {
+                var $reset = this.$root.find('.sib-reset');
+                if (!$reset.length) {
+                    $reset = $('<button type="button" class="sib-reset" title="' + esc(__('Start over', 'sales-igniter-rentals-bookings-lite')) + '"><svg class="sib-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"></path><path d="M3 4v5h5"></path></svg><span>' + esc(__('Start over', 'sales-igniter-rentals-bookings-lite')) + '</span></button>');
+                    $s.after($reset);
+                }
+                return $reset;
+            }
+
+            renderSummary() {
+                this.refreshPrice();
+                var $s = this.$root.find('.sib-summary-text');
+                if (!$s.length) return;
+                this.resetButton($s).toggle(!!this.startDate());
+                var parts = this.summaryParts();
+                if (!parts) {
+                    $s.html('<span class="sib-summary-muted">' + esc(__('Select your dates to see the booking summary', 'sales-igniter-rentals-bookings-lite')) + '</span>');
+                    this.$root.removeClass('is-complete');
+                    return;
+                }
+                $s.html('<b>' + esc(parts.main) + '</b><small>' + esc(parts.sub) + '</small>');
+                this.$root.addClass('is-complete');
+            }
+
+            /* ---- popup panel ---------------------------------------------- */
+
+            togglePanel() { this.$root.hasClass('is-open') ? this.closePanel() : this.openPanel(); }
+
+            openPanel() {
+                this.$root.addClass('is-open').find('.sib-trigger').attr('aria-expanded', 'true');
+                // the first unfinished step; when everything is already chosen, the start date
+                this.goTo(this.allDone() ? 0 : this.furthestStep());
+                $('body').addClass('sib-panel-open');
+            }
+
+            closePanel() {
+                this.$root.removeClass('is-open').find('.sib-trigger').attr('aria-expanded', 'false');
+                $('body').removeClass('sib-panel-open');
+                this.renderTrigger();
+            }
+
+            renderTrigger() {
+                var $t = this.$root.find('.sib-trigger-text');
+                if (!$t.length) return;
+                var start = this.startDate(), end = this.endDate();
+                var fmt = this.dateFormatMoment || 'ddd D MMM';
+                if (!start) { $t.text(__('Select your dates', 'sales-igniter-rentals-bookings-lite')); this.$root.removeClass('has-dates'); return; }
+                var useTime = this.times && this.times.enabled();
+                var a = start.format(fmt) + (useTime && this.times.getTime('from') ? ' ' + this.times.label(this.times.getTime('from')) : '');
+                // start and end are separate non-breaking chunks: when the field is too narrow
+                // for both, the whole "→ End Date" moves to the next line instead of the end
+                // date breaking in the middle
+                var html = '<span class="sib-trigger-part">' + esc(a) + '</span>';
+                if (end && this.steps.indexOf('end') !== -1) {
+                    html += ' <span class="sib-trigger-part">' + onward() + ' ' + esc(end.format(fmt) + (useTime && this.times.getTime('to') ? ' ' + this.times.label(this.times.getTime('to')) : '')) + '</span>';
+                }
+                $t.html(html);
+                this.$root.addClass('has-dates');
+            }
+
+        }
+
+        // extensions (see the header): each may hand back a subclass to build the page with
+        var kit = {
+            Calendar: SibookingCalendarUi, TimeSlots: SibookingTimeSlots, R: R, i18n: i18n, __: __, esc: esc,
+            data: data, ui: ui, lowStock: lowStock, onward: onward, bidiLtr: bidiLtr,
+            STEP_LABELS: STEP_LABELS, ICON_CAL: ICON_CAL, ICON_CLOCK: ICON_CLOCK
+        };
+        (window.sibookingCalendarExtensions || []).forEach(function (extend) {
+            if (typeof extend !== 'function') return;
+            var Extended = extend(kit);
+            if (typeof Extended === 'function') kit.Calendar = Extended;
+        });
+        window.SibookingCalendar = new kit.Calendar();
+        window.SibookingCalendar.init();
+        // the time slots under their older global name
+        window.SibookingTimepicker = window.SibookingCalendar.times || {
+            timepickerfrom: $('#timepicker'), timepickerto: $('#timepicker2'),
+            setInitialTimes: function () {}, updateFromDisabledTimes: function () {}, updateToDisabledTimes: function () {}
+        };
+        if (window.SibookingCalendar.isdatepicker() && window.SibookingCalendar.$root.length) {
+            window.SibookingCalendar.setInitialDates();
+        }
+    });
+
+})(jQuery);

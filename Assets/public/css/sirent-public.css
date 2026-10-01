@@ -1,0 +1,128 @@
+/**
+ * All of the CSS for your public-facing functionality should be
+ * included in this file.
+ */
+
+.sibooking-from {
+    margin-inline-end: 8px;
+}
+
+.sibooking-to {
+    margin-inline-end: 8px;
+}
+
+
+.period-container {
+    margin-top:8px;
+}
+
+
+
+
+
+.sibooking-timeslot-label {
+    box-shadow: none;
+    background-color: #2c97de;
+    color: white;
+    margin-block: 0 6px; margin-inline: 0 6px;
+    padding: 4px 10px;
+    cursor:pointer;
+}
+
+.sibooking-timeslot-input {
+    width: auto !important;
+    border: none !important;
+    box-shadow: none;
+    position: absolute !important;
+    clip: rect(0,0,0,0);
+    pointer-events: none;
+}
+
+.sibooking-before-button-container {
+    height: 24px;
+}
+
+.sibooking-icon {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    stroke-width: 0;
+    stroke: currentColor;
+    fill: currentColor;
+    font-size: 48px;
+}
+
+.sibooking-datecontainer {
+    display: flex;
+    width: 100%;
+    align-items: center;
+}
+
+.sibooking-flex-label {
+    margin-bottom: 3px;
+    margin-top: 5px;
+    margin-inline-end: 10px;
+    word-break: normal;
+}
+
+.sibooking-dates-text {
+    margin-bottom:10px;
+}
+
+.sibooking-flex-time {
+    width: 25%;
+}
+
+
+
+.sibooking-datecontainer input {
+    padding:.25em;
+}
+
+.single_add_to_cart_button.button.sibooking-addtocart {
+    padding: 10px 40px;
+    margin: 0 10px ;
+}
+
+/*#sibooking-dates {*/
+/*    width:auto;*/
+/*}*/
+
+
+
+.dokan-right .dokan-btn.dokan-btn-theme {
+    font-size:12px !important;
+    margin-inline-end:5px;
+}
+
+.sibooking-disabled {
+    cursor: not-allowed;
+    color: rgba(57,57,57,0.1);
+}
+
+ul.sibooking-price {
+    list-style-type: none;
+    padding: 0;
+    margin: 0;
+}
+
+/* JS-02: shown until a date picker has built itself (LoadAssets::pickerStartedScript()
+   removes it); the second sentence only appears if the line is still there after a while */
+.sib-js-loading {
+    margin-block: 0 0.75em;
+    font-size: 0.9em;
+    opacity: 0.8;
+}
+.sib-js-loading-stuck {
+    visibility: hidden;
+    animation: sib-js-stuck 0s linear 8s forwards;
+}
+@keyframes sib-js-stuck {
+    to { visibility: visible; }
+}
+.sib-noscript {
+    padding: 0.75em 1em;
+    border-inline-start: 3px solid #965e00;
+    background: #fdf3e0;
+    color: #3d2a00;
+}

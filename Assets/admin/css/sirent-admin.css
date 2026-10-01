@@ -1,0 +1,116 @@
+/**
+ * All of the CSS for your admin-specific functionality should be
+ * included in this file.
+ */
+
+.sibooking_emaildays input[type="number"] {
+    width: 62px !important;
+}
+
+#dashboard-widgets .sibooking-dashboard h3 {
+    font-size:16px;
+    font-weight: 500;
+    margin-top: 15px;
+    margin-bottom: 15px;
+    color: rgb(60, 67, 74);
+}
+
+#siwidget-update {
+    margin-top: 15px;
+}
+
+.sibooking-navbuttons {
+    display: flex;
+    flex-direction: row;
+    justify-content:flex-end;
+}
+
+.wp-core-ui .sibooking-navbuttons button {
+    margin:5px;
+}
+
+.sib-wrap button,
+body.sib-admin button {
+    cursor: pointer;
+}
+
+table.sibookingwrapper.dataTable.hover tbody tr:hover {
+    background-color:#c5c5c5 !important;
+}
+
+
+
+#filterbutton {
+    cursor:pointer;
+    outline: none;
+}
+
+#filterhideshow {
+    margin-top: 23px;
+}
+
+body.sib-admin .acf-fields.acf-form-fields.-top {
+    display:none;
+}
+
+.acf-field.acf-field-group.acf-field-61ea299411ad8 {
+    padding:0;
+}
+
+input#icsurl {
+    width:600px;
+    min-height: 34px;
+    padding: 7px 8px;
+    font-size: 13px;
+    color: #333;
+    vertical-align: middle;
+    background-color: #fff;
+    background-repeat: no-repeat;
+    background-position: right 8px center;
+    border: 1px solid #ccc;
+    border-radius: 3px;
+    outline: none;
+    box-shadow: inset 0 1px 2px rgb(0 0 0 / 8%);
+}
+
+.icsurlbtn {
+    position: relative;
+    display: inline-block;
+    padding: 6px 12px;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 20px;
+    color: #333;
+    white-space: nowrap;
+    vertical-align: middle;
+    cursor: pointer;
+    background-color: #eee;
+    background-image: linear-gradient(#fcfcfc,#eee);
+    border: 1px solid #d5d5d5;
+    border-radius: 3px;
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+    -webkit-appearance: none;
+}
+
+ul.sibooking-price {
+    list-style-type: none;
+    padding: 0;
+    margin: 0;
+}
+
+/*
+ * Rentals > Settings > Advanced > "Delete rental data on uninstall" (Admin\DataRemovalSettings):
+ * a real checkbox with its label, drawn as Secure Custom Fields' on / off switch. The switch is
+ * this block's own markup (not an ACF true_false field, so SCF's script never toggles its -on
+ * class): its state comes from :checked, its focus ring from :focus-visible.
+ */
+.sib-data-removal .sib-data-removal-list { list-style: disc; padding-inline-start: 1.5em; }
+.sib-data-removal .sib-data-removal-on { color: #b3271f; }
+.sib-data-removal-switch { display: inline-flex; align-items: center; gap: 8px; position: relative; cursor: pointer; }
+.sib-data-removal-switch .acf-switch { flex: none; }
+.sib-data-removal-switch .acf-switch-input:checked + .acf-switch { background: #0d99d5; border-color: #007cba; }
+.sib-data-removal-switch .acf-switch-input:checked + .acf-switch .acf-switch-slider { inset-inline-start: 50%; inset-inline-end: 2px; border-color: #007cba; }
+.sib-data-removal-switch .acf-switch-input:focus-visible + .acf-switch { outline: 2px solid #2271b1; outline-offset: 2px; }

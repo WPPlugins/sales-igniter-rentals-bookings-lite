@@ -1,0 +1,1910 @@
+{
+    "key": "group_61d2ba5188b94",
+    "title": "Rentals & Bookings Settings",
+    "fields": [
+        {
+            "key": "field_61d2bea09d8f6",
+            "label": "Calendar",
+            "name": "",
+            "aria-label": "",
+            "type": "accordion",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "open": 0,
+            "multi_expand": 1,
+            "endpoint": 0
+        },
+        {
+            "key": "field_61d2bfd4998a1",
+            "label": "Store Open Time",
+            "name": "sibooking_store_open_time",
+            "aria-label": "",
+            "type": "time_picker",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "display_format": "g:i a",
+            "return_format": "H:i:s"
+        },
+        {
+            "key": "field_61d2bffe998a2",
+            "label": "Store Close Time",
+            "name": "sibooking_store_close_time",
+            "aria-label": "",
+            "type": "time_picker",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "display_format": "g:i a",
+            "return_format": "H:i:s"
+        },
+        {
+            "key": "field_68f6a00000011",
+            "label": "Stay type for date-only products",
+            "name": "sibooking_stay_type_default",
+            "aria-label": "",
+            "type": "select",
+            "instructions": "Nights: check-in and check-out; the check-out day can be booked by the next guest and lengths are counted in nights. Days: the item comes back on the last day. Each product can choose for itself.",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "choices": {
+                "days": "Days (the item comes back on the last day)",
+                "nights": "Nights (check-in and check-out)"
+            },
+            "default_value": "days",
+            "return_format": "value",
+            "multiple": 0,
+            "allow_null": 0,
+            "ui": 0,
+            "ajax": 0,
+            "placeholder": ""
+        },
+        {
+            "key": "field_68f6a00000012",
+            "label": "Check-in from",
+            "name": "sibooking_check_in_time_default",
+            "aria-label": "",
+            "type": "text",
+            "instructions": "Shown to guests of stays of nights, for example \"3:00 pm\". Text only: it does not change availability.",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "maxlength": 40,
+            "placeholder": "",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_68f6a00000013",
+            "label": "Check-out by",
+            "name": "sibooking_check_out_time_default",
+            "aria-label": "",
+            "type": "text",
+            "instructions": "For example \"11:00 am\".",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "maxlength": 40,
+            "placeholder": "",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_61db9e80c93a5",
+            "label": "Store Closed Days / Holidays",
+            "name": "sibooking_store_closed_days_holidays",
+            "aria-label": "",
+            "type": "repeater",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "collapsed": "",
+            "min": 0,
+            "max": 0,
+            "layout": "table",
+            "button_label": "Add Row",
+            "rows_per_page": 20,
+            "sub_fields": [
+                {
+                    "key": "field_61db9faec93a6",
+                    "label": "From",
+                    "name": "from",
+                    "aria-label": "",
+                    "type": "date_time_picker",
+                    "instructions": "",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "",
+                        "class": "",
+                        "id": ""
+                    },
+                    "display_format": "Y-m-d H:i:s",
+                    "return_format": "Y-m-d H:i:s",
+                    "first_day": 1,
+                    "parent_repeater": "field_61db9e80c93a5"
+                },
+                {
+                    "key": "field_61dba002c93a7",
+                    "label": "To",
+                    "name": "to",
+                    "aria-label": "",
+                    "type": "date_time_picker",
+                    "instructions": "",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "",
+                        "class": "",
+                        "id": ""
+                    },
+                    "display_format": "Y-m-d H:i:s",
+                    "return_format": "Y-m-d H:i:s",
+                    "first_day": 1,
+                    "parent_repeater": "field_61db9e80c93a5"
+                },
+                {
+                    "key": "field_61dba042c93a8",
+                    "label": "Repeats",
+                    "name": "repeats",
+                    "aria-label": "",
+                    "type": "select",
+                    "instructions": "",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "",
+                        "class": "",
+                        "id": ""
+                    },
+                    "choices": {
+                        "none": "None",
+                        "weekly": "Weekly",
+                        "monthly": "Monthly",
+                        "yearly": "Yearly"
+                    },
+                    "default_value": "none",
+                    "allow_null": 0,
+                    "multiple": 0,
+                    "ui": 0,
+                    "return_format": "value",
+                    "ajax": 0,
+                    "placeholder": "",
+                    "parent_repeater": "field_61db9e80c93a5"
+                },
+                {
+                    "key": "field_6785f47ff117a",
+                    "label": "Applies To",
+                    "name": "applies_to",
+                    "aria-label": "",
+                    "type": "select",
+                    "instructions": "",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "",
+                        "class": "",
+                        "id": ""
+                    },
+                    "choices": {
+                        "start": "Start Date",
+                        "end": "End Date",
+                        "both": "Both",
+                        "stays": "Every day in the range: nothing may be rented across it"
+                    },
+                    "default_value": "both",
+                    "return_format": "value",
+                    "multiple": 0,
+                    "allow_null": 0,
+                    "allow_in_bindings": 0,
+                    "ui": 0,
+                    "ajax": 0,
+                    "placeholder": "",
+                    "parent_repeater": "field_61db9e80c93a5"
+                },
+                {
+                    "key": "field_68bfca0100007",
+                    "label": "Reason",
+                    "name": "reason",
+                    "aria-label": "",
+                    "type": "text",
+                    "instructions": "Block out reason is optional. If you add it, it will show to the customer when they hover over those days that are disabled; otherwise the reason will just be \"Disabled\".",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "",
+                        "class": "",
+                        "id": ""
+                    },
+                    "default_value": "",
+                    "maxlength": 120,
+                    "placeholder": "e.g. Closed for stocktake",
+                    "prepend": "",
+                    "append": "",
+                    "parent_repeater": "field_61db9e80c93a5"
+                }
+            ]
+        },
+        {
+            "key": "field_61d2bf459d8f7",
+            "label": "Start Date Padding",
+            "name": "sibooking_start_date_padding_group",
+            "aria-label": "",
+            "type": "group",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "layout": "table",
+            "sub_fields": [
+                {
+                    "key": "field_61d2bf769d8f8",
+                    "label": "Start Date Padding",
+                    "name": "sibooking_start_date_padding",
+                    "aria-label": "",
+                    "type": "number",
+                    "instructions": "",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "",
+                        "class": "",
+                        "id": ""
+                    },
+                    "default_value": "",
+                    "placeholder": "",
+                    "prepend": "",
+                    "append": "",
+                    "min": "",
+                    "max": "",
+                    "step": ""
+                },
+                {
+                    "key": "field_61d2bf9b9d8f9",
+                    "label": "Type",
+                    "name": "sibooking_start_date_padding_type",
+                    "aria-label": "",
+                    "type": "select",
+                    "instructions": "",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "",
+                        "class": "",
+                        "id": ""
+                    },
+                    "choices": {
+                        "hours": "Hours",
+                        "days": "Days"
+                    },
+                    "default_value": "days",
+                    "allow_null": 0,
+                    "multiple": 0,
+                    "ui": 0,
+                    "return_format": "value",
+                    "ajax": 0,
+                    "placeholder": ""
+                }
+            ]
+        },
+        {
+            "key": "field_61d2c0ff81919",
+            "label": "Buffer Before Booking",
+            "name": "sibooking_buffer_before_booking_group",
+            "aria-label": "",
+            "type": "group",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "layout": "table",
+            "sub_fields": [
+                {
+                    "key": "field_61d2c0ff8191a",
+                    "label": "Buffer Before Booking",
+                    "name": "sibooking_buffer_before_booking",
+                    "aria-label": "",
+                    "type": "number",
+                    "instructions": "",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "",
+                        "class": "",
+                        "id": ""
+                    },
+                    "default_value": "",
+                    "placeholder": "",
+                    "prepend": "",
+                    "append": "",
+                    "min": "",
+                    "max": "",
+                    "step": ""
+                },
+                {
+                    "key": "field_61d2c0ff8191b",
+                    "label": "Type",
+                    "name": "sibooking_buffer_before_booking_type",
+                    "aria-label": "",
+                    "type": "select",
+                    "instructions": "",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "",
+                        "class": "",
+                        "id": ""
+                    },
+                    "choices": {
+                        "hours": "Hours",
+                        "days": "Days"
+                    },
+                    "default_value": "days",
+                    "allow_null": 0,
+                    "multiple": 0,
+                    "ui": 0,
+                    "return_format": "value",
+                    "ajax": 0,
+                    "placeholder": ""
+                }
+            ]
+        },
+        {
+            "key": "field_61d2c0fe81916",
+            "label": "Buffer After Booking",
+            "name": "sibooking_buffer_after_booking_group",
+            "aria-label": "",
+            "type": "group",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "layout": "table",
+            "sub_fields": [
+                {
+                    "key": "field_61d2c0fe81917",
+                    "label": "Buffer After Booking",
+                    "name": "sibooking_buffer_after_booking",
+                    "aria-label": "",
+                    "type": "number",
+                    "instructions": "",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "",
+                        "class": "",
+                        "id": ""
+                    },
+                    "default_value": "",
+                    "placeholder": "",
+                    "prepend": "",
+                    "append": "",
+                    "min": "",
+                    "max": "",
+                    "step": ""
+                },
+                {
+                    "key": "field_61d2c0fe81918",
+                    "label": "Type",
+                    "name": "sibooking_buffer_after_booking_type",
+                    "aria-label": "",
+                    "type": "select",
+                    "instructions": "",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "",
+                        "class": "",
+                        "id": ""
+                    },
+                    "choices": {
+                        "hours": "Hours",
+                        "days": "Days"
+                    },
+                    "default_value": "days",
+                    "allow_null": 0,
+                    "multiple": 0,
+                    "ui": 0,
+                    "return_format": "value",
+                    "ajax": 0,
+                    "placeholder": ""
+                }
+            ]
+        },
+        {
+            "key": "field_61d2c045ff71f",
+            "label": "Minimum Booking Length",
+            "name": "sibooking_minimum_booking_length_group",
+            "aria-label": "",
+            "type": "group",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "layout": "table",
+            "sub_fields": [
+                {
+                    "key": "field_61d2c05bff720",
+                    "label": "Minimum Booking Length",
+                    "name": "sibooking_minimum_booking_length",
+                    "aria-label": "",
+                    "type": "number",
+                    "instructions": "",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "",
+                        "class": "",
+                        "id": ""
+                    },
+                    "default_value": "",
+                    "placeholder": "",
+                    "prepend": "",
+                    "append": "",
+                    "min": "",
+                    "max": "",
+                    "step": ""
+                },
+                {
+                    "key": "field_61d2c06eff721",
+                    "label": "Type",
+                    "name": "sibooking_minimum_booking_length_type",
+                    "aria-label": "",
+                    "type": "select",
+                    "instructions": "",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "",
+                        "class": "",
+                        "id": ""
+                    },
+                    "choices": {
+                        "hours": "Hours",
+                        "days": "Days"
+                    },
+                    "default_value": "days",
+                    "allow_null": 0,
+                    "multiple": 0,
+                    "ui": 0,
+                    "return_format": "value",
+                    "ajax": 0,
+                    "placeholder": ""
+                }
+            ]
+        },
+        {
+            "key": "field_61d2c09c9e65c",
+            "label": "Maximum Booking Length",
+            "name": "sibooking_maximum_booking_length_group",
+            "aria-label": "",
+            "type": "group",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "layout": "table",
+            "sub_fields": [
+                {
+                    "key": "field_61d2c09c9e65d",
+                    "label": "Maximum Booking Length",
+                    "name": "sibooking_maximum_booking_length",
+                    "aria-label": "",
+                    "type": "number",
+                    "instructions": "",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "",
+                        "class": "",
+                        "id": ""
+                    },
+                    "default_value": "",
+                    "placeholder": "",
+                    "prepend": "",
+                    "append": "",
+                    "min": "",
+                    "max": "",
+                    "step": ""
+                },
+                {
+                    "key": "field_61d2c09c9e65e",
+                    "label": "Type",
+                    "name": "sibooking_maximum_booking_length_type",
+                    "aria-label": "",
+                    "type": "select",
+                    "instructions": "",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "",
+                        "class": "",
+                        "id": ""
+                    },
+                    "choices": {
+                        "hours": "Hours",
+                        "days": "Days"
+                    },
+                    "default_value": "days",
+                    "allow_null": 0,
+                    "multiple": 0,
+                    "ui": 0,
+                    "return_format": "value",
+                    "ajax": 0,
+                    "placeholder": ""
+                }
+            ]
+        },
+        {
+            "key": "field_61d2c347fbf09",
+            "label": "Maximum Days In The Future A Booking Is Allowed",
+            "name": "sibooking_maximum_days_future",
+            "aria-label": "",
+            "type": "number",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "placeholder": "",
+            "prepend": "",
+            "append": "",
+            "min": "",
+            "max": "",
+            "step": ""
+        },
+        {
+            "key": "field_62134c6499cb8",
+            "label": "Date Formatting",
+            "name": "",
+            "aria-label": "",
+            "type": "accordion",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "open": 0,
+            "multi_expand": 0,
+            "endpoint": 0
+        },
+        {
+            "key": "field_62134c7999cb9",
+            "label": "Customer Side Date Field Input",
+            "name": "sibooking_customer_side_date_field_input",
+            "aria-label": "",
+            "type": "select",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "choices": {
+                "Y-m-d": "Year-Month-Day (i.e. 2022-01-10)",
+                "F j, Y": "Month day, Year (i.e. January 10, 2022)",
+                "m/d/Y": "month/day/year (i.e. 01/10/2022)",
+                "d/m/Y": "day/month/year (i.e. 10/01/2022)",
+                "n/j/Y": "month/day/year, no leading zeros (i.e. 1/10/2022)",
+                "j/n/Y": "day/month/year, no leading zeros (i.e. 10/1/2022)",
+                "d.m.Y": "day.month.year (i.e. 10.01.2022)",
+                "d-m-Y": "day-month-year (i.e. 10-01-2022)",
+                "Y/m/d": "Year/Month/Day (i.e. 2022/01/10)",
+                "M j, Y": "Mon day, Year (i.e. Jan 10, 2022)",
+                "j M Y": "day Mon Year (i.e. 10 Jan 2022)",
+                "j F Y": "day Month Year (i.e. 10 January 2022)",
+                "D, M j, Y": "Weekday, Mon day, Year (i.e. Mon, Jan 10, 2022)",
+                "D j M Y": "Weekday day Mon Year (i.e. Mon 10 Jan 2022)",
+                "l, F j, Y": "Weekday, Month day, Year (i.e. Monday, January 10, 2022)"
+            },
+            "default_value": "F j, Y",
+            "return_format": "value",
+            "multiple": 0,
+            "allow_null": 0,
+            "ui": 0,
+            "ajax": 0,
+            "placeholder": ""
+        },
+        {
+            "key": "field_649a66cb52a71",
+            "label": "Customer Side Time Field",
+            "name": "sibooking_customer_side_time_field_input",
+            "aria-label": "",
+            "type": "select",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "choices": {
+                "g:i a": "4:33 am (am / pm)",
+                "g:i A": "4:33 AM (AM / PM)",
+                "H:i": "04:33 (24 hour time format)"
+            },
+            "default_value": "g:i a",
+            "return_format": "value",
+            "multiple": 0,
+            "allow_null": 0,
+            "ui": 0,
+            "ajax": 0,
+            "placeholder": ""
+        },
+        {
+            "key": "field_68d3c1a0b0020",
+            "label": "Daily rates are priced per",
+            "name": "sibooking_price_period_default",
+            "aria-label": "",
+            "type": "select",
+            "instructions": "How a daily rate is worded on product pages and in the booking bar. A holiday let is priced per night and a kayak per day; the arithmetic is the same (the 7th to the 10th is 3 nights or 3 days). A product can choose its own under Pricing.",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "choices": {
+                "day": "Day ($50 / day, 3 days)",
+                "night": "Night ($50 / night, 3 nights)"
+            },
+            "default_value": "day",
+            "return_format": "value",
+            "multiple": 0,
+            "allow_null": 0,
+            "ui": 0,
+            "ajax": 0,
+            "placeholder": ""
+        },
+        {
+            "key": "field_68d3d2b0c0101",
+            "label": "Guests",
+            "name": "",
+            "aria-label": "",
+            "type": "accordion",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "open": 0,
+            "multi_expand": 1,
+            "endpoint": 0
+        },
+        {
+            "key": "field_68d3d2b0c0108",
+            "label": "Which products ask for guests",
+            "name": "",
+            "aria-label": "",
+            "type": "message",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "message": "A product asks for guests once its Guests tab is not Off. These are the store's defaults for those products; a product can choose its own guest types.",
+            "new_lines": "",
+            "esc_html": 0
+        },
+        {
+            "key": "field_68d3d2b0c0102",
+            "label": "Guest types",
+            "name": "sibooking_guest_types_default",
+            "aria-label": "",
+            "type": "checkbox",
+            "instructions": "Adults are always asked for. Tick none for a single guest count.",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "choices": {
+                "children": "Children",
+                "infants": "Infants",
+                "pets": "Pets"
+            },
+            "default_value": [],
+            "return_format": "value",
+            "allow_custom": 0,
+            "layout": "horizontal",
+            "toggle": 0,
+            "save_custom": 0
+        },
+        {
+            "key": "field_68d3d2b0c0103",
+            "label": "Age note for adults",
+            "name": "sibooking_guest_note_adults",
+            "aria-label": "",
+            "type": "text",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "maxlength": 40,
+            "placeholder": "Ages 13 or above",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_68d3d2b0c0104",
+            "label": "Age note for children",
+            "name": "sibooking_guest_note_children",
+            "aria-label": "",
+            "type": "text",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "maxlength": 40,
+            "placeholder": "Ages 2–12",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_68d3d2b0c0105",
+            "label": "Age note for infants",
+            "name": "sibooking_guest_note_infants",
+            "aria-label": "",
+            "type": "text",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "maxlength": 40,
+            "placeholder": "Under 2",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_68d3d2b0c0106",
+            "label": "Note for pets",
+            "name": "sibooking_guest_note_pets",
+            "aria-label": "",
+            "type": "text",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "maxlength": 40,
+            "placeholder": "Bringing a service animal?",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_68d3d2b0c0107",
+            "label": "Infants take a seat",
+            "name": "sibooking_infants_take_seat",
+            "aria-label": "",
+            "type": "true_false",
+            "instructions": "For products whose guests each take a place (seats on a tour): an infant then takes a seat of their own, free of charge. Off: infants ride on a lap and take no seat.",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "message": "",
+            "default_value": 0,
+            "ui": 1,
+            "ui_on_text": "",
+            "ui_off_text": ""
+        },
+        {
+            "key": "field_63d752d79c698",
+            "label": "Advanced",
+            "name": "",
+            "aria-label": "",
+            "type": "accordion",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "open": 0,
+            "multi_expand": 0,
+            "endpoint": 0
+        },
+        {
+            "key": "field_63d752ef9c699",
+            "label": "Mode",
+            "name": "sibooking_mode",
+            "aria-label": "",
+            "type": "select",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "choices": {
+                "Production": "Production",
+                "Developer": "Developer"
+            },
+            "default_value": "Production",
+            "return_format": "value",
+            "multiple": 0,
+            "allow_null": 0,
+            "ui": 0,
+            "ajax": 0,
+            "placeholder": ""
+        },
+        {
+            "key": "field_68f1d0b000001",
+            "label": "Debug logging",
+            "name": "sibooking_debug_logging",
+            "aria-label": "",
+            "type": "true_false",
+            "instructions": "Also write the routine rental events (booking saves, checkout checks, upgrade steps) to WooCommerce > Status > Logs, source \"sibooking\". Errors and warnings are always logged; turn this on while you investigate a problem, then off again.",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "message": "",
+            "default_value": 0,
+            "ui": 1,
+            "ui_on_text": "",
+            "ui_off_text": ""
+        },
+        {
+            "key": "field_68f1d0b000002",
+            "label": "Delete rental data on uninstall",
+            "name": "",
+            "aria-label": "",
+            "type": "message",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "message": "",
+            "new_lines": "",
+            "esc_html": 0
+        },
+        {
+            "key": "field_6401b8c35b2d2",
+            "label": "ICS Export Security Keys",
+            "name": "sibooking_ics_export_secure_keys",
+            "aria-label": "",
+            "type": "repeater",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "layout": "row",
+            "pagination": 0,
+            "min": 0,
+            "max": 0,
+            "collapsed": "",
+            "button_label": "Add Row",
+            "rows_per_page": 20,
+            "sub_fields": [
+                {
+                    "key": "field_6401b9105b2d3",
+                    "label": "Key",
+                    "name": "sibooking_key",
+                    "aria-label": "",
+                    "type": "text",
+                    "instructions": "",
+                    "required": 1,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "",
+                        "class": "",
+                        "id": ""
+                    },
+                    "default_value": "",
+                    "maxlength": "",
+                    "placeholder": "",
+                    "prepend": "",
+                    "append": "",
+                    "parent_repeater": "field_6401b8c35b2d2"
+                }
+            ]
+        },
+        {
+            "key": "field_64ab54b3e8a86",
+            "label": "Emails",
+            "name": "",
+            "aria-label": "",
+            "type": "accordion",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "open": 0,
+            "multi_expand": 1,
+            "endpoint": 0
+        },
+        {
+            "key": "field_68cf0a1000001",
+            "label": "Pickup Reminder",
+            "name": "sibooking_pickup_reminder",
+            "aria-label": "",
+            "type": "repeater",
+            "instructions": "Remind the customer before their rental starts. How many reminders, and how far ahead, is set here; what the email says is set further down this section.",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "layout": "table",
+            "pagination": 0,
+            "min": 0,
+            "max": 0,
+            "collapsed": "",
+            "button_label": "Add Row",
+            "rows_per_page": 20,
+            "sub_fields": [
+                {
+                    "key": "field_68cf0a1000002",
+                    "label": "Active",
+                    "name": "sibooking_pickup_reminder_enabled",
+                    "aria-label": "",
+                    "type": "true_false",
+                    "instructions": "",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "10",
+                        "class": "",
+                        "id": ""
+                    },
+                    "message": "",
+                    "default_value": 1,
+                    "ui": 1,
+                    "ui_on_text": "",
+                    "ui_off_text": "",
+                    "parent_repeater": "field_68cf0a1000001"
+                },
+                {
+                    "key": "field_68cf0a1000003",
+                    "label": "Name",
+                    "name": "sibooking_pickup_reminder_label",
+                    "aria-label": "",
+                    "type": "text",
+                    "instructions": "Optional. A name for this reminder, shown on the settings summary and in the order note.",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "25",
+                        "class": "",
+                        "id": ""
+                    },
+                    "default_value": "",
+                    "maxlength": "",
+                    "placeholder": "",
+                    "prepend": "",
+                    "append": "",
+                    "parent_repeater": "field_68cf0a1000001"
+                },
+                {
+                    "key": "field_68cf0a1000004",
+                    "label": "Time before pickup",
+                    "name": "sibooking_pickup_reminder_amount",
+                    "aria-label": "",
+                    "type": "number",
+                    "instructions": "",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "20",
+                        "class": "sibooking_emaildays",
+                        "id": ""
+                    },
+                    "default_value": "",
+                    "min": 0,
+                    "max": 1000,
+                    "placeholder": "",
+                    "step": "",
+                    "prepend": "",
+                    "append": "",
+                    "parent_repeater": "field_68cf0a1000001"
+                },
+                {
+                    "key": "field_68cf0a1000005",
+                    "label": "Unit",
+                    "name": "sibooking_pickup_reminder_unit",
+                    "aria-label": "",
+                    "type": "select",
+                    "instructions": "",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "15",
+                        "class": "",
+                        "id": ""
+                    },
+                    "choices": {
+                        "days": "Days",
+                        "hours": "Hours"
+                    },
+                    "default_value": "days",
+                    "return_format": "value",
+                    "multiple": 0,
+                    "allow_null": 0,
+                    "ui": 0,
+                    "ajax": 0,
+                    "placeholder": "",
+                    "allow_custom": 0,
+                    "search_placeholder": "",
+                    "parent_repeater": "field_68cf0a1000001"
+                },
+                {
+                    "key": "field_68cf0a1000006",
+                    "label": "Send at (time of day)",
+                    "name": "sibooking_pickup_reminder_at_time",
+                    "aria-label": "",
+                    "type": "time_picker",
+                    "instructions": "Optional, and only for days: send at this time of day instead of exactly at the offset.",
+                    "required": 0,
+                    "conditional_logic": [
+                        [
+                            {
+                                "field": "field_68cf0a1000005",
+                                "operator": "==",
+                                "value": "days"
+                            }
+                        ]
+                    ],
+                    "wrapper": {
+                        "width": "20",
+                        "class": "",
+                        "id": ""
+                    },
+                    "display_format": "g:i a",
+                    "return_format": "H:i:s",
+                    "default_value": "",
+                    "parent_repeater": "field_68cf0a1000001"
+                }
+            ]
+        },
+        {
+            "key": "field_64ab54d9e8a87",
+            "label": "Return Reminder",
+            "name": "sibooking_return_reminder",
+            "aria-label": "",
+            "type": "repeater",
+            "instructions": "Remind the customer before the rental is due back. How many reminders, and how far ahead, is set here; what the email says is set further down this section.",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "layout": "table",
+            "pagination": 0,
+            "min": 0,
+            "max": 0,
+            "collapsed": "",
+            "button_label": "Add Row",
+            "rows_per_page": 20,
+            "sub_fields": [
+                {
+                    "key": "field_68cf0a1000011",
+                    "label": "Active",
+                    "name": "sibooking_return_reminder_enabled",
+                    "aria-label": "",
+                    "type": "true_false",
+                    "instructions": "",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "10",
+                        "class": "",
+                        "id": ""
+                    },
+                    "message": "",
+                    "default_value": 1,
+                    "ui": 1,
+                    "ui_on_text": "",
+                    "ui_off_text": "",
+                    "parent_repeater": "field_64ab54d9e8a87"
+                },
+                {
+                    "key": "field_68cf0a1000012",
+                    "label": "Name",
+                    "name": "sibooking_return_reminder_label",
+                    "aria-label": "",
+                    "type": "text",
+                    "instructions": "Optional. A name for this reminder, shown on the settings summary and in the order note.",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "25",
+                        "class": "",
+                        "id": ""
+                    },
+                    "default_value": "",
+                    "maxlength": "",
+                    "placeholder": "",
+                    "prepend": "",
+                    "append": "",
+                    "parent_repeater": "field_64ab54d9e8a87"
+                },
+                {
+                    "key": "field_64ab554080426",
+                    "label": "Time before the rental is due back",
+                    "name": "sibooking_days_before_return_reminder",
+                    "aria-label": "",
+                    "type": "number",
+                    "instructions": "",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "20",
+                        "class": "sibooking_emaildays",
+                        "id": ""
+                    },
+                    "default_value": "",
+                    "min": 0,
+                    "max": 1000,
+                    "placeholder": "",
+                    "step": "",
+                    "prepend": "",
+                    "append": "",
+                    "parent_repeater": "field_64ab54d9e8a87"
+                },
+                {
+                    "key": "field_68cf0a1000013",
+                    "label": "Unit",
+                    "name": "sibooking_return_reminder_unit",
+                    "aria-label": "",
+                    "type": "select",
+                    "instructions": "",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "15",
+                        "class": "",
+                        "id": ""
+                    },
+                    "choices": {
+                        "days": "Days",
+                        "hours": "Hours"
+                    },
+                    "default_value": "days",
+                    "return_format": "value",
+                    "multiple": 0,
+                    "allow_null": 0,
+                    "ui": 0,
+                    "ajax": 0,
+                    "placeholder": "",
+                    "allow_custom": 0,
+                    "search_placeholder": "",
+                    "parent_repeater": "field_64ab54d9e8a87"
+                },
+                {
+                    "key": "field_68cf0a1000014",
+                    "label": "Send at (time of day)",
+                    "name": "sibooking_return_reminder_at_time",
+                    "aria-label": "",
+                    "type": "time_picker",
+                    "instructions": "Optional, and only for days: send at this time of day instead of exactly at the offset.",
+                    "required": 0,
+                    "conditional_logic": [
+                        [
+                            {
+                                "field": "field_68cf0a1000013",
+                                "operator": "==",
+                                "value": "days"
+                            }
+                        ]
+                    ],
+                    "wrapper": {
+                        "width": "20",
+                        "class": "",
+                        "id": ""
+                    },
+                    "display_format": "g:i a",
+                    "return_format": "H:i:s",
+                    "default_value": "",
+                    "parent_repeater": "field_64ab54d9e8a87"
+                }
+            ]
+        },
+        {
+            "key": "field_68cf0a1000031",
+            "label": "Reminder status",
+            "name": "",
+            "aria-label": "",
+            "type": "message",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "message": "No rental reminders are configured yet.",
+            "new_lines": "",
+            "esc_html": 0
+        },
+        {
+            "key": "field_sibmail_intro",
+            "label": "",
+            "name": "",
+            "aria-label": "",
+            "type": "message",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "message": "",
+            "esc_html": 0,
+            "new_lines": ""
+        },
+        {
+            "key": "field_sibmail_wc_link",
+            "label": "",
+            "name": "",
+            "aria-label": "",
+            "type": "message",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "message": "",
+            "esc_html": 0,
+            "new_lines": ""
+        },
+        {
+            "key": "field_sibmail_pickup_intro",
+            "label": "",
+            "name": "",
+            "aria-label": "",
+            "type": "message",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "sib-email-block-start",
+                "id": ""
+            },
+            "message": "",
+            "esc_html": 0,
+            "new_lines": ""
+        },
+        {
+            "key": "field_sibmail_pickup_enabled",
+            "label": "Send this email",
+            "name": "sibooking_email_pickup_enabled",
+            "aria-label": "",
+            "type": "true_false",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "sib-email-block",
+                "id": ""
+            },
+            "message": "",
+            "default_value": 1,
+            "ui": 1,
+            "ui_on_text": "",
+            "ui_off_text": ""
+        },
+        {
+            "key": "field_sibmail_pickup_subject",
+            "label": "Subject",
+            "name": "sibooking_email_pickup_subject",
+            "aria-label": "",
+            "type": "text",
+            "instructions": "{site_title}, {order_date} and {order_number} work here.",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "sib-email-block",
+                "id": ""
+            },
+            "default_value": "",
+            "maxlength": "",
+            "placeholder": "",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_sibmail_pickup_heading",
+            "label": "Email heading",
+            "name": "sibooking_email_pickup_heading",
+            "aria-label": "",
+            "type": "text",
+            "instructions": "The line printed at the top of the email, inside the header.",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "sib-email-block",
+                "id": ""
+            },
+            "default_value": "",
+            "maxlength": "",
+            "placeholder": "",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_sibmail_pickup_body",
+            "label": "Email body",
+            "name": "sibooking_email_pickup_body",
+            "aria-label": "",
+            "type": "textarea",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "sib-email-block sib-email-body",
+                "id": ""
+            },
+            "default_value": "",
+            "placeholder": "",
+            "maxlength": "",
+            "rows": 7,
+            "new_lines": ""
+        },
+        {
+            "key": "field_sibmail_pickup_tags",
+            "label": "",
+            "name": "",
+            "aria-label": "",
+            "type": "message",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "sib-email-block sib-email-tags",
+                "id": ""
+            },
+            "message": "",
+            "new_lines": "",
+            "esc_html": 0
+        },
+        {
+            "key": "field_sibmail_pickup_bodies",
+            "label": "Other languages",
+            "name": "sibooking_email_pickup_bodies",
+            "aria-label": "",
+            "type": "repeater",
+            "instructions": "A customer is emailed in the language they booked in, in the wording we ship for that language — add a row only to change it.",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "sib-email-block",
+                "id": ""
+            },
+            "layout": "block",
+            "pagination": 0,
+            "min": 0,
+            "max": 0,
+            "collapsed": "",
+            "button_label": "Add a language",
+            "rows_per_page": 20,
+            "sub_fields": [
+                {
+                    "key": "field_sibmail_pickup_loc",
+                    "label": "Language",
+                    "name": "sibooking_email_locale",
+                    "aria-label": "",
+                    "type": "select",
+                    "instructions": "",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "30",
+                        "class": "",
+                        "id": ""
+                    },
+                    "choices": {},
+                    "default_value": "",
+                    "return_format": "value",
+                    "multiple": 0,
+                    "allow_null": 0,
+                    "ui": 0,
+                    "ajax": 0,
+                    "placeholder": "",
+                    "allow_custom": 0,
+                    "search_placeholder": "",
+                    "parent_repeater": "field_sibmail_pickup_bodies"
+                },
+                {
+                    "key": "field_sibmail_pickup_txt",
+                    "label": "Email body",
+                    "name": "sibooking_email_body",
+                    "aria-label": "",
+                    "type": "textarea",
+                    "instructions": "",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "70",
+                        "class": "",
+                        "id": ""
+                    },
+                    "default_value": "",
+                    "placeholder": "",
+                    "maxlength": "",
+                    "rows": 7,
+                    "new_lines": "",
+                    "parent_repeater": "field_sibmail_pickup_bodies"
+                }
+            ]
+        },
+        {
+            "key": "field_sibmail_pickup_additional",
+            "label": "Additional content",
+            "name": "sibooking_email_pickup_additional",
+            "aria-label": "",
+            "type": "textarea",
+            "instructions": "Printed under the products, above the footer. Merge tags work here too.",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "sib-email-block",
+                "id": ""
+            },
+            "default_value": "",
+            "placeholder": "",
+            "maxlength": "",
+            "rows": 3,
+            "new_lines": ""
+        },
+        {
+            "key": "field_sibmail_pickup_bcc",
+            "label": "BCC admin recipient(s)",
+            "name": "sibooking_email_pickup_bcc",
+            "aria-label": "",
+            "type": "text",
+            "instructions": "Comma separated. Leave empty to send only to the customer.",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "sib-email-block",
+                "id": ""
+            },
+            "default_value": "",
+            "maxlength": "",
+            "placeholder": "",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_sibmail_pickup_type",
+            "label": "Email type",
+            "name": "sibooking_email_pickup_type",
+            "aria-label": "",
+            "type": "select",
+            "instructions": "Which format to send. Multipart sends both and lets the mail client choose.",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "sib-email-block",
+                "id": ""
+            },
+            "choices": {
+                "plain": "Plain text",
+                "html": "HTML",
+                "multipart": "Multipart"
+            },
+            "default_value": "html",
+            "return_format": "value",
+            "multiple": 0,
+            "allow_null": 0,
+            "ui": 0,
+            "ajax": 0,
+            "placeholder": "",
+            "allow_custom": 0,
+            "search_placeholder": ""
+        },
+        {
+            "key": "field_sibmail_return_intro",
+            "label": "",
+            "name": "",
+            "aria-label": "",
+            "type": "message",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "sib-email-block-start",
+                "id": ""
+            },
+            "message": "",
+            "esc_html": 0,
+            "new_lines": ""
+        },
+        {
+            "key": "field_sibmail_return_enabled",
+            "label": "Send this email",
+            "name": "sibooking_email_return_enabled",
+            "aria-label": "",
+            "type": "true_false",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "sib-email-block",
+                "id": ""
+            },
+            "message": "",
+            "default_value": 1,
+            "ui": 1,
+            "ui_on_text": "",
+            "ui_off_text": ""
+        },
+        {
+            "key": "field_sibmail_return_subject",
+            "label": "Subject",
+            "name": "sibooking_email_return_subject",
+            "aria-label": "",
+            "type": "text",
+            "instructions": "{site_title}, {order_date} and {order_number} work here.",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "sib-email-block",
+                "id": ""
+            },
+            "default_value": "",
+            "maxlength": "",
+            "placeholder": "",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_sibmail_return_heading",
+            "label": "Email heading",
+            "name": "sibooking_email_return_heading",
+            "aria-label": "",
+            "type": "text",
+            "instructions": "The line printed at the top of the email, inside the header.",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "sib-email-block",
+                "id": ""
+            },
+            "default_value": "",
+            "maxlength": "",
+            "placeholder": "",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_sibmail_return_body",
+            "label": "Email body",
+            "name": "sibooking_email_return_body",
+            "aria-label": "",
+            "type": "textarea",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "sib-email-block sib-email-body",
+                "id": ""
+            },
+            "default_value": "",
+            "placeholder": "",
+            "maxlength": "",
+            "rows": 7,
+            "new_lines": ""
+        },
+        {
+            "key": "field_sibmail_return_tags",
+            "label": "",
+            "name": "",
+            "aria-label": "",
+            "type": "message",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "sib-email-block sib-email-tags",
+                "id": ""
+            },
+            "message": "",
+            "new_lines": "",
+            "esc_html": 0
+        },
+        {
+            "key": "field_sibmail_return_bodies",
+            "label": "Other languages",
+            "name": "sibooking_email_return_bodies",
+            "aria-label": "",
+            "type": "repeater",
+            "instructions": "A customer is emailed in the language they booked in, in the wording we ship for that language — add a row only to change it.",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "sib-email-block",
+                "id": ""
+            },
+            "layout": "block",
+            "pagination": 0,
+            "min": 0,
+            "max": 0,
+            "collapsed": "",
+            "button_label": "Add a language",
+            "rows_per_page": 20,
+            "sub_fields": [
+                {
+                    "key": "field_sibmail_return_loc",
+                    "label": "Language",
+                    "name": "sibooking_email_locale",
+                    "aria-label": "",
+                    "type": "select",
+                    "instructions": "",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "30",
+                        "class": "",
+                        "id": ""
+                    },
+                    "choices": {},
+                    "default_value": "",
+                    "return_format": "value",
+                    "multiple": 0,
+                    "allow_null": 0,
+                    "ui": 0,
+                    "ajax": 0,
+                    "placeholder": "",
+                    "allow_custom": 0,
+                    "search_placeholder": "",
+                    "parent_repeater": "field_sibmail_return_bodies"
+                },
+                {
+                    "key": "field_sibmail_return_txt",
+                    "label": "Email body",
+                    "name": "sibooking_email_body",
+                    "aria-label": "",
+                    "type": "textarea",
+                    "instructions": "",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "70",
+                        "class": "",
+                        "id": ""
+                    },
+                    "default_value": "",
+                    "placeholder": "",
+                    "maxlength": "",
+                    "rows": 7,
+                    "new_lines": "",
+                    "parent_repeater": "field_sibmail_return_bodies"
+                }
+            ]
+        },
+        {
+            "key": "field_sibmail_return_additional",
+            "label": "Additional content",
+            "name": "sibooking_email_return_additional",
+            "aria-label": "",
+            "type": "textarea",
+            "instructions": "Printed under the products, above the footer. Merge tags work here too.",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "sib-email-block",
+                "id": ""
+            },
+            "default_value": "",
+            "placeholder": "",
+            "maxlength": "",
+            "rows": 3,
+            "new_lines": ""
+        },
+        {
+            "key": "field_sibmail_return_bcc",
+            "label": "BCC admin recipient(s)",
+            "name": "sibooking_email_return_bcc",
+            "aria-label": "",
+            "type": "text",
+            "instructions": "Comma separated. Leave empty to send only to the customer.",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "sib-email-block",
+                "id": ""
+            },
+            "default_value": "",
+            "maxlength": "",
+            "placeholder": "",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_sibmail_return_type",
+            "label": "Email type",
+            "name": "sibooking_email_return_type",
+            "aria-label": "",
+            "type": "select",
+            "instructions": "Which format to send. Multipart sends both and lets the mail client choose.",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "sib-email-block",
+                "id": ""
+            },
+            "choices": {
+                "plain": "Plain text",
+                "html": "HTML",
+                "multipart": "Multipart"
+            },
+            "default_value": "html",
+            "return_format": "value",
+            "multiple": 0,
+            "allow_null": 0,
+            "ui": 0,
+            "ajax": 0,
+            "placeholder": "",
+            "allow_custom": 0,
+            "search_placeholder": ""
+        }
+    ],
+    "location": [
+        [
+            {
+                "param": "options_page",
+                "operator": "==",
+                "value": "sibooking-settings"
+            }
+        ]
+    ],
+    "menu_order": 0,
+    "position": "normal",
+    "style": "default",
+    "label_placement": "top",
+    "instruction_placement": "label",
+    "hide_on_screen": "",
+    "active": true,
+    "description": "",
+    "show_in_rest": 0,
+    "private": true,
+    "modified": 1790560775
+}

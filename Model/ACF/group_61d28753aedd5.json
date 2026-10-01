@@ -1,0 +1,1354 @@
+{
+    "key": "group_61d28753aedd5",
+    "title": "Rentals & Bookings",
+    "fields": [
+        {
+            "key": "field_61d287f90381a",
+            "label": "General",
+            "name": "",
+            "aria-label": "",
+            "type": "tab",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "placement": "left",
+            "endpoint": 0,
+            "selected": 0
+        },
+        {
+            "key": "field_61d2877003819",
+            "label": "Enable Booking",
+            "name": "sibooking_enable_booking",
+            "aria-label": "",
+            "type": "true_false",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "message": "",
+            "default_value": 0,
+            "ui": 0,
+            "ui_on_text": "",
+            "ui_off_text": ""
+        },
+        {
+            "key": "field_61f3b4d913992",
+            "label": "Allow Purchase",
+            "name": "sibooking_allow_purchase",
+            "aria-label": "",
+            "type": "true_false",
+            "instructions": "Allow purchase of a booking product.",
+            "required": 0,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_61d2877003819",
+                        "operator": "==",
+                        "value": "1"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "message": "",
+            "default_value": 0,
+            "ui": 0,
+            "ui_on_text": "",
+            "ui_off_text": ""
+        },
+        {
+            "key": "field_61d28a385f491",
+            "label": "Rental Type",
+            "name": "sibooking_rental_type",
+            "aria-label": "",
+            "type": "select",
+            "instructions": "Date - customer selects start and end date\r\nDate and Time - customer selects start date and time and end date and time",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "choices": {
+                "date": "Date",
+                "datetime": "Date and Time"
+            },
+            "default_value": "date",
+            "return_format": "value",
+            "multiple": 0,
+            "allow_null": 0,
+            "ui": 0,
+            "ajax": 0,
+            "placeholder": ""
+        },
+        {
+            "key": "field_68f6a00000001",
+            "label": "Stay type",
+            "name": "sibooking_stay_type",
+            "aria-label": "",
+            "type": "select",
+            "instructions": "Nights: check-in and check-out, the check-out day can be booked again the same day, and the length is counted in nights. Days: the item comes back on the last day, which stays booked.",
+            "required": 0,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_61d28a385f491",
+                        "operator": "==",
+                        "value": "date"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "choices": {
+                "default": "Use the store default",
+                "days": "Days (the item comes back on the last day)",
+                "nights": "Nights (check-in and check-out)"
+            },
+            "default_value": "default",
+            "return_format": "value",
+            "multiple": 0,
+            "allow_null": 0,
+            "ui": 0,
+            "ajax": 0,
+            "placeholder": ""
+        },
+        {
+            "key": "field_68f6a00000002",
+            "label": "Check-in from",
+            "name": "sibooking_check_in_time",
+            "aria-label": "",
+            "type": "text",
+            "instructions": "Shown to the guest, for example \"3:00 pm\". Empty: the store's. Only for stays of nights.",
+            "required": 0,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_68f6a00000001",
+                        "operator": "!=",
+                        "value": "days"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "maxlength": 40,
+            "placeholder": "",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_68f6a00000003",
+            "label": "Check-out by",
+            "name": "sibooking_check_out_time",
+            "aria-label": "",
+            "type": "text",
+            "instructions": "Shown to the guest, for example \"11:00 am\". Empty: the store's.",
+            "required": 0,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_68f6a00000001",
+                        "operator": "!=",
+                        "value": "days"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "maxlength": 40,
+            "placeholder": "",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_61d2888df0c1e",
+            "label": "Pricing",
+            "name": "",
+            "aria-label": "",
+            "type": "tab",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "placement": "left",
+            "endpoint": 0,
+            "selected": 0
+        },
+        {
+            "key": "field_61dff379ab9e9",
+            "label": "Fixed Price",
+            "name": "sibooking_fixed_price",
+            "aria-label": "",
+            "type": "number",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "min": "",
+            "max": "",
+            "placeholder": "",
+            "step": "",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_61d2a068ab4ca",
+            "label": "Hourly Price",
+            "name": "sibooking_hourly_price",
+            "aria-label": "",
+            "type": "number",
+            "instructions": "",
+            "required": false,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "min": "",
+            "max": "",
+            "step": "",
+            "placeholder": "",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_61d288bdf0c1f",
+            "label": "Daily Price",
+            "name": "sibooking_daily_price",
+            "aria-label": "",
+            "type": "number",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "min": "",
+            "max": "",
+            "placeholder": "",
+            "step": "",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_68d3c1a0b0010",
+            "label": "Headline price",
+            "name": "sibooking_price_display",
+            "aria-label": "",
+            "type": "select",
+            "instructions": "What the product page and the shop show as this product's price.",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "choices": {
+                "rates": "From the rates (From $50 / day)",
+                "custom": "Your own text"
+            },
+            "default_value": "rates",
+            "return_format": "value",
+            "multiple": 0,
+            "allow_null": 0,
+            "ui": 0,
+            "ajax": 0,
+            "placeholder": ""
+        },
+        {
+            "key": "field_68d3c1a0b0011",
+            "label": "Price shown per",
+            "name": "sibooking_price_period",
+            "aria-label": "",
+            "type": "select",
+            "instructions": "The headline reads \"From $145 / night\". Week and month show what a whole week or month costs at your rates ($449 / week). Night and event change only the word: a stay from the 7th to the 10th is 3 nights, charged as 3 days.",
+            "required": 0,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_68d3c1a0b0010",
+                        "operator": "!=",
+                        "value": "custom"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "choices": {
+                "auto": "Automatic: the store's day or night (an hourly-only rate shows per hour)",
+                "hour": "Hour",
+                "day": "Day",
+                "night": "Night",
+                "week": "Week",
+                "month": "Month",
+                "event": "Event"
+            },
+            "default_value": "auto",
+            "return_format": "value",
+            "multiple": 0,
+            "allow_null": 0,
+            "ui": 0,
+            "ajax": 0,
+            "placeholder": ""
+        },
+        {
+            "key": "field_620cef88bb57a",
+            "label": "Your own price text",
+            "name": "sibooking_custom_price_html_text",
+            "aria-label": "",
+            "type": "textarea",
+            "instructions": "Replaces the price wherever a customer sees it. HTML is allowed. {price} is the headline amount and {period} its period, for example: <strong>{price}</strong> per {period}, cleaning included.",
+            "required": 0,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_68d3c1a0b0010",
+                        "operator": "==",
+                        "value": "custom"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "maxlength": "",
+            "allow_in_bindings": 1,
+            "rows": "",
+            "placeholder": "",
+            "new_lines": ""
+        },
+        {
+            "key": "field_68d3c1a0b0001",
+            "label": "Guests",
+            "name": "",
+            "aria-label": "",
+            "type": "tab",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "placement": "left",
+            "endpoint": 0,
+            "selected": 0
+        },
+        {
+            "key": "field_68d3c1a0b0002",
+            "label": "Guests",
+            "name": "sibooking_guests_mode",
+            "aria-label": "",
+            "type": "select",
+            "instructions": "Off leaves the product as it is: the quantity is the number of units. \"Each unit holds guests\" checks the party against the maximum per unit: a cottage that sleeps 4, or a room type for 2 with 5 in stock, where 5 guests need 3 rooms. \"Each guest takes one place\" makes the quantity the number of guests: seats on a cruise or a tour.",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "choices": {
+                "off": "Off: the quantity is all that is asked",
+                "unit": "Each unit holds up to a number of guests",
+                "person": "Each guest takes one place (seats)"
+            },
+            "default_value": "off",
+            "return_format": "value",
+            "multiple": 0,
+            "allow_null": 0,
+            "ui": 0,
+            "ajax": 0,
+            "placeholder": ""
+        },
+        {
+            "key": "field_68d3c1a0b0003",
+            "label": "Maximum guests",
+            "name": "sibooking_guests_max",
+            "aria-label": "",
+            "type": "number",
+            "instructions": "Per unit when each unit holds guests (a cottage that sleeps 4: 4). Per booking when each guest takes a place; leave empty to allow up to the stock.",
+            "required": 0,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_68d3c1a0b0002",
+                        "operator": "!=",
+                        "value": "off"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "min": "1",
+            "max": "",
+            "placeholder": "",
+            "step": "1",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_68d3c1a0b0004",
+            "label": "Minimum guests per booking",
+            "name": "sibooking_guests_min",
+            "aria-label": "",
+            "type": "number",
+            "instructions": "The fewest guests one booking may have (a private tour for at least 2).",
+            "required": 0,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_68d3c1a0b0002",
+                        "operator": "!=",
+                        "value": "off"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "default_value": 1,
+            "min": "1",
+            "max": "",
+            "placeholder": "",
+            "step": "1",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_68d3c1a0b0005",
+            "label": "What guests are called",
+            "name": "sibooking_guests_label",
+            "aria-label": "",
+            "type": "text",
+            "instructions": "Shown beside the guest count on the product page, for example Riders or Passengers. Leave empty for Guests.",
+            "required": 0,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_68d3c1a0b0002",
+                        "operator": "!=",
+                        "value": "off"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "maxlength": 30,
+            "placeholder": "Guests",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_68d3d2b0c0001",
+            "label": "Use the store's guest types",
+            "name": "sibooking_use_default_guest_types",
+            "aria-label": "",
+            "type": "true_false",
+            "instructions": "Rentals > Settings > Guests sets which guests are asked for: a single count, or adults with children, infants and pets.",
+            "required": 0,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_68d3c1a0b0002",
+                        "operator": "!=",
+                        "value": "off"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "message": "",
+            "default_value": 1,
+            "ui": 1,
+            "ui_on_text": "",
+            "ui_off_text": ""
+        },
+        {
+            "key": "field_68d3d2b0c0002",
+            "label": "Guest types",
+            "name": "sibooking_guest_types",
+            "aria-label": "",
+            "type": "checkbox",
+            "instructions": "Adults are always asked for. Tick none for a single guest count.",
+            "required": 0,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_68d3c1a0b0002",
+                        "operator": "!=",
+                        "value": "off"
+                    },
+                    {
+                        "field": "field_68d3d2b0c0001",
+                        "operator": "!=",
+                        "value": "1"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "choices": {
+                "children": "Children",
+                "infants": "Infants",
+                "pets": "Pets"
+            },
+            "default_value": [],
+            "return_format": "value",
+            "allow_custom": 0,
+            "layout": "horizontal",
+            "toggle": 0,
+            "save_custom": 0
+        },
+        {
+            "key": "field_68d3d2b0c0003",
+            "label": "Most infants",
+            "name": "sibooking_infants_max",
+            "aria-label": "",
+            "type": "number",
+            "instructions": "Per unit booked, or per booking when each guest takes a place. On top of the maximum guests. Empty: no limit. 0: this rental does not take infants (steep stairs, a boat).",
+            "required": 0,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_68d3c1a0b0002",
+                        "operator": "!=",
+                        "value": "off"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "min": "0",
+            "max": "",
+            "placeholder": "",
+            "step": "1",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_68d3d2b0c0004",
+            "label": "Most pets",
+            "name": "sibooking_pets_max",
+            "aria-label": "",
+            "type": "number",
+            "instructions": "Per unit booked, or per booking when each guest takes a place. On top of the maximum guests. Empty: no limit. 0: no pets.",
+            "required": 0,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_68d3c1a0b0002",
+                        "operator": "!=",
+                        "value": "off"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "min": "0",
+            "max": "",
+            "placeholder": "",
+            "step": "1",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_61d2a25688b99",
+            "label": "Calendar Rules",
+            "name": "",
+            "aria-label": "",
+            "type": "tab",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "placement": "left",
+            "endpoint": 0,
+            "selected": 0
+        },
+        {
+            "key": "field_61f3658c1d13a",
+            "label": "Use Default Store Closed Days / Holidays",
+            "name": "use_default_store_closed_days__holidays",
+            "aria-label": "",
+            "type": "true_false",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "message": "",
+            "default_value": 1,
+            "ui": 0,
+            "ui_on_text": "",
+            "ui_off_text": ""
+        },
+        {
+            "key": "field_61f3653dca1d1",
+            "label": "Store Closed Days / Holidays",
+            "name": "sibooking_store_closed_days_holidays",
+            "aria-label": "",
+            "type": "repeater",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_61f3658c1d13a",
+                        "operator": "!=",
+                        "value": "1"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "collapsed": "",
+            "min": 0,
+            "max": 0,
+            "layout": "table",
+            "button_label": "Add Row",
+            "rows_per_page": 20,
+            "sub_fields": [
+                {
+                    "key": "field_61f3653dca1d2",
+                    "label": "From",
+                    "name": "from",
+                    "aria-label": "",
+                    "type": "date_time_picker",
+                    "instructions": "",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "",
+                        "class": "",
+                        "id": ""
+                    },
+                    "display_format": "Y-m-d H:i:s",
+                    "return_format": "Y-m-d H:i:s",
+                    "first_day": 1,
+                    "parent_repeater": "field_61f3653dca1d1"
+                },
+                {
+                    "key": "field_61f3653dca1d3",
+                    "label": "To",
+                    "name": "to",
+                    "aria-label": "",
+                    "type": "date_time_picker",
+                    "instructions": "",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "",
+                        "class": "",
+                        "id": ""
+                    },
+                    "display_format": "Y-m-d H:i:s",
+                    "return_format": "Y-m-d H:i:s",
+                    "first_day": 1,
+                    "parent_repeater": "field_61f3653dca1d1"
+                },
+                {
+                    "key": "field_61f3653dca1d4",
+                    "label": "Repeats",
+                    "name": "repeats",
+                    "aria-label": "",
+                    "type": "select",
+                    "instructions": "",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "",
+                        "class": "",
+                        "id": ""
+                    },
+                    "choices": {
+                        "none": "None",
+                        "weekly": "Weekly",
+                        "monthly": "Monthly",
+                        "yearly": "Yearly"
+                    },
+                    "default_value": "none",
+                    "allow_null": 0,
+                    "multiple": 0,
+                    "ui": 0,
+                    "ajax": 0,
+                    "return_format": "value",
+                    "placeholder": "",
+                    "parent_repeater": "field_61f3653dca1d1"
+                },
+                {
+                    "key": "field_6785f11a90db2",
+                    "label": "Applies To",
+                    "name": "applies_to",
+                    "aria-label": "",
+                    "type": "select",
+                    "instructions": "",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "",
+                        "class": "",
+                        "id": ""
+                    },
+                    "choices": {
+                        "start": "Start Date",
+                        "end": "End Date",
+                        "both": "Both",
+                        "stays": "Every day in the range: nothing may be rented across it"
+                    },
+                    "default_value": "both",
+                    "return_format": "value",
+                    "multiple": 0,
+                    "allow_null": 0,
+                    "allow_in_bindings": 0,
+                    "ui": 0,
+                    "ajax": 0,
+                    "placeholder": "",
+                    "parent_repeater": "field_61f3653dca1d1"
+                },
+                {
+                    "key": "field_68bfca0100008",
+                    "label": "Reason",
+                    "name": "reason",
+                    "aria-label": "",
+                    "type": "text",
+                    "instructions": "Block out reason is optional. If you add it, it will show to the customer when they hover over those days that are disabled; otherwise the reason will just be \"Disabled\".",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "",
+                        "class": "",
+                        "id": ""
+                    },
+                    "default_value": "",
+                    "maxlength": 120,
+                    "placeholder": "e.g. Closed for stocktake",
+                    "prepend": "",
+                    "append": "",
+                    "parent_repeater": "field_61f3653dca1d1"
+                }
+            ]
+        },
+        {
+            "key": "field_61d2a37f0d2bf",
+            "label": "Use Default Start Date Padding",
+            "name": "sibooking_use_default_start_date_padding",
+            "aria-label": "",
+            "type": "true_false",
+            "instructions": "This is the padding starting from now that you don't want to accept bookings for. For example if you set this to 2 days and today is January 1, the customer would not be able to select a start date until January 3. This is different than buffer before start date below in that it is not actually blocked out before the booked dates for future orders.",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "message": "",
+            "default_value": 1,
+            "ui": 0,
+            "ui_on_text": "",
+            "ui_off_text": ""
+        },
+        {
+            "key": "field_61d2a63743e25",
+            "label": "Start Date Padding",
+            "name": "sibooking_start_date_padding_group",
+            "aria-label": "",
+            "type": "group",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_61d2a37f0d2bf",
+                        "operator": "!=",
+                        "value": "1"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "layout": "table",
+            "sub_fields": [
+                {
+                    "key": "field_61d2a67143e26",
+                    "label": "Start Date Padding",
+                    "name": "sibooking_start_date_padding",
+                    "aria-label": "",
+                    "type": "number",
+                    "instructions": "",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "",
+                        "class": "",
+                        "id": ""
+                    },
+                    "default_value": "",
+                    "placeholder": "",
+                    "prepend": "",
+                    "append": "",
+                    "min": "",
+                    "max": "",
+                    "step": ""
+                },
+                {
+                    "key": "field_61d2a68243e27",
+                    "label": "Type",
+                    "name": "sibooking_start_date_padding_type",
+                    "aria-label": "",
+                    "type": "select",
+                    "instructions": "",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "",
+                        "class": "",
+                        "id": ""
+                    },
+                    "choices": {
+                        "hours": "Hours",
+                        "days": "Days"
+                    },
+                    "default_value": "days",
+                    "allow_null": 0,
+                    "multiple": 0,
+                    "ui": 0,
+                    "return_format": "value",
+                    "ajax": 0,
+                    "placeholder": ""
+                }
+            ]
+        },
+        {
+            "key": "field_61d2a28588b9a",
+            "label": "Use Default Buffer Before Booking",
+            "name": "sibooking_use_default_buffer_before_booking",
+            "aria-label": "",
+            "type": "true_false",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "message": "",
+            "default_value": 1,
+            "ui": 0,
+            "ui_on_text": "",
+            "ui_off_text": ""
+        },
+        {
+            "key": "field_61d2a8c130167",
+            "label": "Buffer Before Booking",
+            "name": "sibooking_buffer_before_booking_group",
+            "aria-label": "",
+            "type": "group",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_61d2a28588b9a",
+                        "operator": "!=",
+                        "value": "1"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "layout": "table",
+            "sub_fields": [
+                {
+                    "key": "field_61d2a8c230168",
+                    "label": "Buffer Before Booking",
+                    "name": "sibooking_buffer_before_booking",
+                    "aria-label": "",
+                    "type": "number",
+                    "instructions": "",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "",
+                        "class": "",
+                        "id": ""
+                    },
+                    "default_value": "",
+                    "placeholder": "",
+                    "prepend": "",
+                    "append": "",
+                    "min": "",
+                    "max": "",
+                    "step": ""
+                },
+                {
+                    "key": "field_61d2a8c230169",
+                    "label": "Type",
+                    "name": "sibooking_buffer_before_booking_type",
+                    "aria-label": "",
+                    "type": "select",
+                    "instructions": "",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "",
+                        "class": "",
+                        "id": ""
+                    },
+                    "choices": {
+                        "hours": "Hours",
+                        "days": "Days"
+                    },
+                    "default_value": "days",
+                    "allow_null": 0,
+                    "multiple": 0,
+                    "ui": 0,
+                    "return_format": "value",
+                    "ajax": 0,
+                    "placeholder": ""
+                }
+            ]
+        },
+        {
+            "key": "field_61d2a34788b9b",
+            "label": "Use Default Buffer After Booking",
+            "name": "sibooking_use_default_buffer_after_booking",
+            "aria-label": "",
+            "type": "true_false",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "message": "",
+            "default_value": 1,
+            "ui": 0,
+            "ui_on_text": "",
+            "ui_off_text": ""
+        },
+        {
+            "key": "field_61f3dc13d2c9e",
+            "label": "Buffer After Booking",
+            "name": "sibooking_buffer_after_booking_group",
+            "aria-label": "",
+            "type": "group",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_61d2a34788b9b",
+                        "operator": "!=",
+                        "value": "1"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "layout": "table",
+            "sub_fields": [
+                {
+                    "key": "field_61f3dc13d2c9f",
+                    "label": "Buffer After Booking",
+                    "name": "sibooking_buffer_after_booking",
+                    "aria-label": "",
+                    "type": "number",
+                    "instructions": "",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "",
+                        "class": "",
+                        "id": ""
+                    },
+                    "default_value": "",
+                    "placeholder": "",
+                    "prepend": "",
+                    "append": "",
+                    "min": "",
+                    "max": "",
+                    "step": ""
+                },
+                {
+                    "key": "field_61f3dc13d2ca0",
+                    "label": "Type",
+                    "name": "sibooking_buffer_after_booking_type",
+                    "aria-label": "",
+                    "type": "select",
+                    "instructions": "",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "",
+                        "class": "",
+                        "id": ""
+                    },
+                    "choices": {
+                        "hours": "Hours",
+                        "days": "Days"
+                    },
+                    "default_value": "days",
+                    "allow_null": 0,
+                    "multiple": 0,
+                    "ui": 0,
+                    "return_format": "value",
+                    "ajax": 0,
+                    "placeholder": ""
+                }
+            ]
+        },
+        {
+            "key": "field_61d2a4a77d91f",
+            "label": "Use Default Minimum Booking Length",
+            "name": "sibooking_use_default_minimum_booking_length",
+            "aria-label": "",
+            "type": "true_false",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "message": "",
+            "default_value": 1,
+            "ui": 0,
+            "ui_on_text": "",
+            "ui_off_text": ""
+        },
+        {
+            "key": "field_61f778f54e96a",
+            "label": "Minimum Booking Length",
+            "name": "sibooking_minimum_booking_length_group",
+            "aria-label": "",
+            "type": "group",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_61d2a4a77d91f",
+                        "operator": "!=",
+                        "value": "1"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "layout": "table",
+            "sub_fields": [
+                {
+                    "key": "field_61f778f54e96b",
+                    "label": "Minimum Booking Length",
+                    "name": "sibooking_minimum_booking_length",
+                    "aria-label": "",
+                    "type": "number",
+                    "instructions": "",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "",
+                        "class": "",
+                        "id": ""
+                    },
+                    "default_value": "",
+                    "placeholder": "",
+                    "prepend": "",
+                    "append": "",
+                    "min": "",
+                    "max": "",
+                    "step": ""
+                },
+                {
+                    "key": "field_61f778f54e96c",
+                    "label": "Type",
+                    "name": "sibooking_minimum_booking_length_type",
+                    "aria-label": "",
+                    "type": "select",
+                    "instructions": "",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "",
+                        "class": "",
+                        "id": ""
+                    },
+                    "choices": {
+                        "hours": "Hours",
+                        "days": "Days"
+                    },
+                    "default_value": "days",
+                    "allow_null": 0,
+                    "multiple": 0,
+                    "ui": 0,
+                    "return_format": "value",
+                    "ajax": 0,
+                    "placeholder": ""
+                }
+            ]
+        },
+        {
+            "key": "field_61d2a4c3910b9",
+            "label": "Use Default Maximum Booking Length",
+            "name": "sibooking_use_default_maximum_booking_length",
+            "aria-label": "",
+            "type": "true_false",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "message": "",
+            "default_value": 1,
+            "ui": 0,
+            "ui_on_text": "",
+            "ui_off_text": ""
+        },
+        {
+            "key": "field_61f7790859164",
+            "label": "Maximum Booking Length",
+            "name": "sibooking_maximum_booking_length_group",
+            "aria-label": "",
+            "type": "group",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_61d2a4c3910b9",
+                        "operator": "!=",
+                        "value": "1"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "layout": "table",
+            "sub_fields": [
+                {
+                    "key": "field_61f7790859165",
+                    "label": "Maximum Booking Length",
+                    "name": "sibooking_maximum_booking_length",
+                    "aria-label": "",
+                    "type": "number",
+                    "instructions": "",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "",
+                        "class": "",
+                        "id": ""
+                    },
+                    "default_value": "",
+                    "placeholder": "",
+                    "prepend": "",
+                    "append": "",
+                    "min": "",
+                    "max": "",
+                    "step": ""
+                },
+                {
+                    "key": "field_61f7790859166",
+                    "label": "Type",
+                    "name": "sibooking_maximum_booking_length_type",
+                    "aria-label": "",
+                    "type": "select",
+                    "instructions": "",
+                    "required": 0,
+                    "conditional_logic": 0,
+                    "wrapper": {
+                        "width": "",
+                        "class": "",
+                        "id": ""
+                    },
+                    "choices": {
+                        "hours": "Hours",
+                        "days": "Days"
+                    },
+                    "default_value": "days",
+                    "allow_null": 0,
+                    "multiple": 0,
+                    "ui": 0,
+                    "ajax": 0,
+                    "return_format": "value",
+                    "placeholder": ""
+                }
+            ]
+        },
+        {
+            "key": "field_61d2c2aeb0ff2",
+            "label": "Maximum Days In The Future A Booking Is Allowed",
+            "name": "sibooking_maximum_future_days",
+            "aria-label": "",
+            "type": "number",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_61d2c2ffb0ff3",
+                        "operator": "!=",
+                        "value": "1"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "placeholder": "",
+            "prepend": "",
+            "append": "",
+            "min": "",
+            "max": "",
+            "step": ""
+        },
+        {
+            "key": "field_61d2c2ffb0ff3",
+            "label": "Use Default Maximum Days In The Future A Booking Is Allowed",
+            "name": "sibooking_use_default_maximum_days_future",
+            "aria-label": "",
+            "type": "true_false",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "message": "",
+            "default_value": 1,
+            "ui": 0,
+            "ui_on_text": "",
+            "ui_off_text": ""
+        }
+    ],
+    "location": [
+        [
+            {
+                "param": "post_type",
+                "operator": "==",
+                "value": "product"
+            }
+        ]
+    ],
+    "menu_order": 0,
+    "position": "normal",
+    "style": "default",
+    "label_placement": "left",
+    "instruction_placement": "label",
+    "hide_on_screen": "",
+    "active": true,
+    "description": "",
+    "show_in_rest": 0,
+    "private": true,
+    "modified": 1790560775
+}

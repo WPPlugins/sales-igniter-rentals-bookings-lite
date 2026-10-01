@@ -1,0 +1,258 @@
+<?php
+
+namespace Sibooking\Ajax;
+
+use Sibooking\Vendor\Carbon\Carbon;
+use Sibooking\Model\PriceCalculation;
+use Sibooking\Includes\Price as PriceHtml;
+
+/**
+ * Rental total for the dates a customer has just picked, shown under the price
+ * on the product page by the new date pickers (sibookingCalendarUi.js,
+ * refreshPrice()). Same arithmetic as the cart: PriceCalculation::calculatePrice()
+ * on the product (or variation) for the exact start / end datetimes, times the
+ * quantity. Date-only products get the same end-of-day / start-of-day treatment
+ * DatesCart::getDatesPostorGlobal() applies, so the number matches the cart line.
+ *
+ * Composite and bundle parents are skipped (their price is the sum of the
+ * configured components, which the cart works out per line).
+ */
+class Price {
+
+    public function init() {
+        add_action( 'wp_ajax_sibooking_rental_price', [ $this, 'rental_price' ] );
+        add_action( 'wp_ajax_nopriv_sibooking_rental_price', [ $this, 'rental_price' ] );
+    }
+
+    /** The longest rental a public quote prices, in days (filter `sibooking_quote_max_days`). */
+    const MAX_DAYS = 731;
+
+    public function rental_price() {
+        check_ajax_referer( 'sibooking-calendar', 'nonce' );
+        // Kevin's answer to review Q10: open to visitors, rate limited per client
+        if ( ! \Sibooking\Model\RateLimit::hit( 'quote' ) ) {
+            \Sibooking\Model\RateLimit::refuse();
+        }
+        $variation = isset( $_POST['variationid'] ) ? absint( wp_unslash( $_POST['variationid'] ) ) : 0;
+        $productid = $variation > 0 ? $variation : ( isset( $_POST['productid'] ) ? absint( wp_unslash( $_POST['productid'] ) ) : 0 );
+        $quantity  = max( 1, isset( $_POST['quantity'] ) ? absint( wp_unslash( $_POST['quantity'] ) ) : 1 );
+        $from      = isset( $_POST['from'] ) ? sanitize_text_field( wp_unslash( $_POST['from'] ) ) : '';
+        $to        = isset( $_POST['to'] ) ? sanitize_text_field( wp_unslash( $_POST['to'] ) ) : '';
+        $fromtime  = isset( $_POST['fromtime'] ) ? sanitize_text_field( wp_unslash( $_POST['fromtime'] ) ) : '';
+        $totime    = isset( $_POST['totime'] ) ? sanitize_text_field( wp_unslash( $_POST['totime'] ) ) : '';
+        // the party from the booking bar's guest stepper (sibooking-guests, -adults, ...), each a count
+        $party = [];
+        foreach ( \Sibooking\Model\Guests::KEYS as $key ) {
+            $name = \Sibooking\Model\Guests::PREFIX . $key;
+            if ( isset( $_POST[ $name ] ) ) {
+                $party[ $name ] = absint( wp_unslash( $_POST[ $name ] ) );
+            }
+        }
+        $guests = \Sibooking\Model\Guests::normalize( $party );
+        // SEC-05: the date span is capped, or one request could ask for a price over decades
+        if ( self::spanDays( $from, $to ) > (int) apply_filters( 'sibooking_quote_max_days', self::MAX_DAYS ) ) {
+            wp_send_json_error( [ 'message' => 'too long', 'code' => 'span' ], 400 );
+        }
+        $guestArg = \Sibooking\Model\Guests::isEmpty( $guests ) ? [] : $guests;
+        $result   = \Sibooking\Model\ResponseCache::remember( 'quote', [ $productid, $from, $to, $fromtime, $totime, $quantity, $guestArg ], static function () use ( $productid, $from, $to, $fromtime, $totime, $quantity, $guestArg ) {
+            return self::quote( $productid, $from, $to, $fromtime, $totime, $quantity, $guestArg );
+        }, [ 'pricing' ] );
+        if ( $result === null ) {
+            wp_send_json_error( [ 'message' => 'no price' ] );
+        }
+        wp_send_json_success( $result );
+    }
+
+    /** Days between two Y-m-d dates, or PHP_INT_MAX for something that is not a pair of dates. */
+    public static function spanDays( $from, $to ) {
+        if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', (string) $from ) || ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', (string) $to ) ) {
+            return 0; // quote() refuses these itself
+        }
+        return (int) abs( ( strtotime( $to . ' 00:00:00 UTC' ) - strtotime( $from . ' 00:00:00 UTC' ) ) / DAY_IN_SECONDS );
+    }
+
+    /**
+     * Besides the total, the reply carries what the booking bar prints as the
+     * breakdown: `days` / `hours` of the rental and `lines[]`, each
+     * {label, amount, amount_html, kind: rate|discount|adjustment}. The rate
+     * lines mirror PriceCalculation's own arithmetic (daily x days + hourly x
+     * hours); whatever an add-on's engine adds on top of that is one
+     * "adjustment" / "discount" line, so the lines always sum to the unit
+     * price and the bar never shows a breakdown that disagrees with the total.
+     *
+     * With a party ($guests, Model\Guests shape) the party's extra lines (free infants, a
+     * plugin's guest fees) come back as
+     * `extra_lines`, printed after the quantity line, and are in the total: the whole
+     * line is priced by PriceCalculation::linePrice(), the same call the cart makes.
+     *
+     * @return array{total: float, total_html: string, unit: float, unit_html: string, quantity: int, start: string, end: string, days: int, hours: float, lines: array, extra_lines: array, guests: array, length_unit: string, nights: int|null}|null
+     */
+    public static function quote( $productid, $from, $to, $fromtime = '', $totime = '', $quantity = 1, array $guests = [] ) {
+        $product = $productid ? wc_get_product( $productid ) : null;
+        if ( ! $product || ! sibooking_is_booking( $product ) ) {
+            return null;
+        }
+        // a variation is priced by its product's rates and settings, as the cart prices it
+        if ( $product->is_type( 'variation' ) && $product->get_parent_id() ) {
+            $product = wc_get_product( $product->get_parent_id() );
+            if ( ! $product ) {
+                return null;
+            }
+        }
+        if ( in_array( $product->get_type(), [ 'composite', 'bundle' ], true ) ) {
+            return null;
+        }
+        if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $from ) || ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $to ) ) {
+            return null;
+        }
+        if ( $guests ) {
+            // the units the party takes, as the cart books them: its seats, or at least
+            // the rooms it needs -- never whatever quantity the page happened to send
+            $config = \Sibooking\Model\Guests::config( $product->get_id() );
+            if ( \Sibooking\Model\Guests::MODE_OFF !== $config['mode'] ) {
+                $party    = \Sibooking\Model\Guests::resolve( $config, $guests, $quantity );
+                $quantity = \Sibooking\Model\Guests::unitsNeeded( $config, $party, $quantity );
+            }
+        }
+        // a stay of nights is at least one night: the check-out day after the check-in day
+        $nightly = \Sibooking\Model\Stay::nightly( $product->get_id() );
+        if ( $nightly && \Sibooking\Model\Stay::nights( $from, $to ) < 1 ) {
+            return null;
+        }
+        try {
+            $start = $from . ( $fromtime !== '' ? ' ' . Carbon::parse( $fromtime )->format( 'H:i:s' ) : '' );
+            if ( $totime !== '' ) {
+                $end = $to . ' ' . Carbon::parse( $totime )->format( 'H:i:s' );
+            } else {
+                // date-only rentals run to the end of the last day when it is the same day, else to midnight (as the cart does)
+                $end = Carbon::parse( $to )->diffInDays( Carbon::parse( $from ) ) < 1 ? $to . ' 23:59:00' : $to . ' 00:00:00';
+            }
+            if ( Carbon::parse( $end )->lessThan( Carbon::parse( $start ) ) ) {
+                return null;
+            }
+            $dates = apply_filters( 'sibooking_adjustdates_beforeproductprice', [ 'start' => $start, 'end' => $end ], $product );
+            $line  = ( new PriceCalculation() )->linePrice( $product->get_id(), $dates['start'], $dates['end'], $quantity, $guests, [ 'source' => 'quote' ] );
+        } catch ( \Throwable $e ) {
+            return null;
+        }
+        $unit  = (float) $line['unit'];
+        $total = (float) $line['total'];
+        $breakdown = self::breakdown( $product, $dates['start'], $dates['end'], $unit );
+        $extra = [];
+        foreach ( $line['lines'] as $l ) {
+            $amount  = round( (float) ( $l['amount'] ?? 0 ), 2 );
+            $extra[] = [
+                'label'       => (string) ( $l['label'] ?? '' ),
+                'amount'      => $amount,
+                'amount_html' => wc_price( $amount ),
+                'kind'        => in_array( $l['kind'] ?? '', [ 'fee', 'discount' ], true ) ? $l['kind'] : ( $amount < 0 ? 'discount' : 'fee' ),
+            ];
+        }
+        return [
+            'total'       => $total,
+            'total_html'  => wc_price( $total ),
+            'unit'        => $unit,
+            'unit_html'   => wc_price( $unit ),
+            'quantity'    => (int) $line['quantity'],
+            'start'       => $dates['start'],
+            'end'         => $dates['end'],
+            'days'        => $breakdown['days'],
+            'hours'       => $breakdown['hours'],
+            'lines'       => $breakdown['lines'],
+            'extra_lines' => $extra,
+            'guests'      => $line['guests'],
+            'length_unit' => PriceHtml::lengthUnit( $product->get_id() ),
+            // stays of nights (Model\Stay): the nights between the two dates, else null
+            'nights'      => $nightly ? \Sibooking\Model\Stay::nights( $from, $to ) : null,
+        ];
+    }
+
+    /**
+     * @return array{days:int, hours:float, lines:array}
+     */
+    public static function breakdown( $product, $start, $end, $unit ) {
+        $id      = $product->get_id();
+        $from    = Carbon::parse( $start );
+        $to      = Carbon::parse( $end );
+        $minutes = max( 0, $from->diffInMinutes( $to ) );
+        $hours   = round( $minutes / 60, 2 );
+        $days    = $minutes >= 1440 ? (int) ceil( $minutes / 1440 ) : ( $minutes > 0 ? 1 : 0 );
+        $lines   = [];
+        $html    = new PriceHtml();
+        $line    = function ( $label, $amount, $kind = 'rate' ) {
+            return [ 'label' => $label, 'amount' => round( (float) $amount, 2 ), 'amount_html' => wc_price( $amount ), 'kind' => $kind ];
+        };
+        $lengthUnit = PriceHtml::lengthUnit( $id );
+        $nDays  = function ( $n ) use ( $lengthUnit ) { return PriceHtml::lengthText( $n, $lengthUnit ); };
+        $nHours = function ( $h ) { return sprintf( /* translators: %s: hours */ _n( '%s hour', '%s hours', (int) ceil( $h ), 'sales-igniter-rentals-bookings-lite' ), rtrim( rtrim( number_format( $h, 2, '.', '' ), '0' ), '.' ) ); };
+
+        /**
+         * Lets an add-on supply the breakdown lines for its own pricing (price
+         * points, say). Each line is {label, amount,
+         * amount_html, kind}; null leaves the daily / hourly lines below.
+         *
+         * @param array|null  $lines
+         * @param \WC_Product $product
+         * @param int         $minutes length of the rental
+         * @param callable    $line    builds a line: ( $label, $amount, $kind = 'rate' )
+         * @param string      $start   the rental's start, Y-m-d H:i:s
+         * @param string      $end     its end
+         * @param float       $unit    the unit price the lines add up to
+         */
+        $addon = apply_filters( 'sibooking_price_breakdown_lines', null, $product, $minutes, $line, $start, $end, (float) $unit );
+        if ( is_array( $addon ) ) {
+            $lines = $addon;
+        } else {
+            $rates  = \Sibooking\Model\PriceTypes::rates( $id );
+            $daily  = $rates['daily'];
+            $hourly = $rates['hourly'];
+            $totalDays = $minutes / 1440;
+            $left      = $minutes;
+            if ( $daily !== '' && $daily !== null && $daily !== false && (float) $daily > 0 ) {
+                // as PriceCalculation::calculateRegularPriceRule(): whole days, rounded up when there is no hourly price
+                $d = ( empty( $hourly ) && floor( $totalDays ) != $totalDays ) ? ceil( $totalDays ) : round( $totalDays );
+                if ( $d > 0 ) {
+                    $lines[] = $line( sprintf( '%1$s × %2$s', $nDays( (int) $d ), PriceHtml::priceText( $daily ) ), $d * (float) $daily );
+                    $left = max( 0, $minutes - $d * 1440 );
+                }
+            }
+            if ( ! empty( $hourly ) && $left >= 60 ) {
+                $h = $left / 60;
+                $lines[] = $line( sprintf( '%1$s × %2$s', $nHours( $h ), PriceHtml::priceText( $hourly ) ), $h * (float) $hourly );
+            }
+        }
+        /**
+         * Lines an add-on accounts for inside the unit price on top of the rate lines
+         * above -- a location's price adjustment, a one-way fee -- each built with
+         * $line( $label, $amount, $kind ). They are listed before the catch-all
+         * adjustment line, which then covers only what nobody named, so the lines
+         * still sum to the unit price. Nothing in this plugin listens.
+         *
+         * @param array[]     $extra   lines to append
+         * @param \WC_Product $product
+         * @param string      $start
+         * @param string      $end
+         * @param float       $unit    the unit price the lines must add up to
+         * @param callable    $line    builds a line: ( $label, $amount, $kind = 'rate' )
+         */
+        $extra = apply_filters( 'sibooking_price_breakdown_extra_lines', [], $product, $start, $end, (float) $unit, $line );
+        foreach ( is_array( $extra ) ? $extra : [] as $l ) {
+            if ( is_array( $l ) && isset( $l['label'], $l['amount'] ) ) {
+                $lines[] = $l;
+            }
+        }
+        $sum  = 0.0;
+        foreach ( $lines as $l ) {
+            $sum += $l['amount'];
+        }
+        $diff = round( (float) $unit - $sum, 2 );
+        if ( abs( $diff ) >= 0.005 ) {
+            if ( ! $lines ) {
+                $lines[] = $line( __( 'Rental', 'sales-igniter-rentals-bookings-lite' ), $diff );
+            } else {
+                $lines[] = $line( $diff < 0 ? __( 'Discount', 'sales-igniter-rentals-bookings-lite' ) : __( 'Rate adjustment', 'sales-igniter-rentals-bookings-lite' ), $diff, $diff < 0 ? 'discount' : 'adjustment' );
+            }
+        }
+        return [ 'days' => $days, 'hours' => $hours, 'lines' => $lines ];
+    }
+}

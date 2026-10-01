@@ -1,0 +1,73 @@
+/* Rentals -> Calendar Styler (Admin\CalendarStyler). Sits on the admin design
+   system tokens (body.sib-admin, sibooking-admin.css); everything here is
+   scoped under .sib-styler. */
+
+.sib-styler .sib-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; }
+.sib-styler .sib-title-row h1 { margin: 0 0 4px; }
+.sib-styler .sib-title-row .description { max-width: 760px; margin: 0; }
+.sib-styler .sib-inline-notice { margin: 0; }
+
+.sib-styler-grid { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); gap: 20px; align-items: start; margin-top: 12px; }
+@media (max-width: 1100px) { .sib-styler-grid { grid-template-columns: minmax(0, 1fr); } }
+
+.sib-styler .sib-card { background: #fff; border: 1px solid var(--sib-line, #dcdcde); border-radius: 10px; padding: 16px 18px; margin: 0 0 14px; }
+.sib-styler .sib-card h2 { font-size: 14px; margin: 0 0 12px; padding: 0 0 8px; border-bottom: 1px solid #f0f0f1; }
+
+/* choice cards */
+.sib-choice-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.sib-choice-grid--styles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.sib-choice-grid--layouts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 782px) { .sib-choice-grid--layouts { grid-template-columns: minmax(0, 1fr); } }
+.sib-choice--layout { padding: 12px 14px; }
+.sib-styler #sib-layout-card > .description { margin: 10px 0 0; font-size: 12px; }
+@media (max-width: 782px) { .sib-choice-grid--styles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.sib-choice { display: flex; flex-direction: column; gap: 8px; border: 1px solid #c3c4c7; border-radius: 8px; padding: 10px; background: #fff; cursor: pointer; position: relative; transition: border-color .12s, box-shadow .12s; }
+.sib-choice:hover { border-color: #8c8f94; }
+.sib-choice.is-on { border-color: var(--sib-accent, #d9660f); box-shadow: 0 0 0 3px rgba(217, 102, 15, .18); }
+.sib-choice input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.sib-choice-thumb { display: block; aspect-ratio: 4 / 3; background: #f6f7f9; border-radius: 6px; overflow: hidden; border: 1px solid #f0f0f1; }
+.sib-choice--style .sib-choice-thumb { aspect-ratio: 1 / 1; }
+.sib-choice-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.sib-choice-thumb.is-missing img { display: none; }
+.sib-choice-thumb.is-missing { background: repeating-linear-gradient(135deg, #f0f0f1 0 6px, #fafafa 6px 12px); }
+.sib-choice-name { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: #1d2327; }
+.sib-radio { width: 16px; height: 16px; border-radius: 50%; border: 1px solid #8c8f94; box-sizing: border-box; flex: 0 0 auto; background: #fff; }
+.sib-choice.is-on .sib-radio { border: 5px solid var(--sib-accent, #d9660f); }
+.sib-choice-help { font-size: 12px; color: #646970; line-height: 1.45; }
+
+/* rows */
+.sib-styler .sib-row { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid #f6f7f7; }
+.sib-styler .sib-row:first-of-type { border-top: 0; }
+.sib-styler .sib-row > label { font-weight: 600; font-size: 13px; }
+.sib-styler .sib-row .description { display: block; margin-top: 4px; font-size: 12px; }
+.sib-color-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sib-styler input[type="color"] { width: 44px; height: 34px; padding: 2px; border: 1px solid #8c8f94; border-radius: 4px; background: #fff; cursor: pointer; }
+.sib-styler .sib-hex { width: 100px; font-family: ui-monospace, Menlo, monospace; }
+/* the availability badge colours sit under the main colour in the same card */
+.sib-styler .sib-subhead { font-size: 13px; font-weight: 600; margin: 18px 0 2px; padding-top: 14px; border-top: 1px solid #f0f0f1; }
+.sib-styler .sib-subhead + .sib-row { border-top: 0; }
+.sib-swatches { display: flex; gap: 6px; }
+.sib-swatch { width: 28px; height: 28px; border-radius: 6px; border: 1px solid rgba(0, 0, 0, .12); cursor: pointer; padding: 0; }
+.sib-swatch.is-on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #1d2327; }
+.sib-range-wrap { display: flex; align-items: center; gap: 12px; }
+.sib-range-wrap input[type="range"] { flex: 1 1 auto; max-width: 260px; }
+.sib-range-wrap output { font-family: ui-monospace, Menlo, monospace; font-size: 13px; min-width: 40px; }
+.sib-switch { position: relative; display: inline-block; width: 38px; height: 22px; vertical-align: middle; margin-inline-end: 8px; }
+.sib-switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+.sib-switch span { position: absolute; inset: 0; background: #8c8f94; border-radius: 999px; transition: background .15s; }
+.sib-switch span::after { content: ""; position: absolute; top: 3px; inset-inline-start: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .15s; }
+.sib-switch input:checked + span { background: var(--sib-accent, #d9660f); }
+.sib-switch input:checked + span::after { inset-inline-start: 19px; }
+.sib-styler-actions { display: flex; gap: 10px; align-items: center; margin-top: 4px; }
+
+/* preview */
+.sib-styler-preview { position: sticky; top: 46px; }
+.sib-preview-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.sib-preview-head h2 { margin: 0; padding: 0; border: 0; }
+.sib-device-toggle { display: inline-flex; border: 1px solid #c3c4c7; border-radius: 6px; overflow: hidden; }
+.sib-device-toggle button { border: 0; background: #fff; padding: 5px 10px; font-size: 12px; cursor: pointer; color: #50575e; }
+.sib-device-toggle button + button { border-inline-start: 1px solid #c3c4c7; }
+.sib-device-toggle button.is-on { background: #1d2327; color: #fff; }
+.sib-preview-frame-wrap { background: #f0f0f1; border-radius: 8px; padding: 14px; overflow: auto; display: flex; justify-content: center; }
+#sib-preview { display: block; border: 0; background: #fff; border-radius: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, .08); height: 640px; max-width: 100%; transition: width .2s; }
+.sib-preview-card > .description { margin: 10px 0 0; }

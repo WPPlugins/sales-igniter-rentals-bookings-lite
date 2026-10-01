@@ -1,0 +1,40 @@
+/* Rentals > Upgrade and the Upgrade tab of Rentals > Settings (Admin\Upgrade).
+   Tokens come from sibooking-admin.css (--sib-*). Logical properties only: see RtlLayoutTest. */
+.sib-upgrade{padding:8px 24px 28px;max-width:1080px;font-family:var(--sib-font);color:var(--sib-ink)}
+.sib-extra-tab .sib-upgrade{padding-inline:8px}
+.sib-upgrade-head{padding-block:18px 8px;max-width:70ch}
+.sib-upgrade-eyebrow{display:block;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--sib-accent-ink)}
+.sib-upgrade-head h1{margin:6px 0 10px;padding:0;font-size:24px;line-height:1.2;font-weight:600;letter-spacing:-.01em;color:var(--sib-ink);text-wrap:balance}
+.sib-upgrade-head p{margin:0;font-size:14px;line-height:1.55;color:var(--sib-ink-2)}
+
+.sib-upgrade-h2{margin:26px 0 0;padding:0;font-size:17px;font-weight:600;color:var(--sib-ink)}
+.sib-cmp-scroll{overflow-x:auto;margin-block:12px 6px;border:1px solid var(--sib-line);border-radius:var(--sib-radius);background:var(--sib-surface)}
+.sib-cmp{width:100%;min-width:720px;border-collapse:separate;border-spacing:0;font-size:13px}
+.sib-cmp thead th{position:sticky;top:0;background:var(--sib-surface-2);border-bottom:1px solid var(--sib-line);padding:14px 16px;text-align:center;vertical-align:bottom}
+.sib-cmp thead th.sib-cmp-feature{text-align:start}
+.sib-cmp-edname{display:block;font-size:15px;font-weight:700;color:var(--sib-ink)}
+.sib-cmp-edsub{display:block;font-size:11.5px;font-weight:400;color:var(--sib-ink-3);margin-top:2px}
+.sib-cmp-ed--regular .sib-cmp-edname{color:var(--sib-accent-ink)}
+.sib-cmp-ed{width:17%}
+.sib-cmp-section th{background:var(--sib-ground);color:var(--sib-ink-3);font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;padding:9px 16px;text-align:start;border-top:1px solid var(--sib-line);border-bottom:1px solid var(--sib-line)}
+.sib-cmp tbody th.sib-cmp-feature{font-weight:500;color:var(--sib-ink);text-align:start;padding:10px 16px;line-height:1.45;max-width:46ch}
+.sib-cmp tbody td{padding:10px 16px;text-align:center;vertical-align:middle;border-inline-start:1px solid var(--sib-line)}
+.sib-cmp tbody tr:not(.sib-cmp-section):not(:last-child) th,.sib-cmp tbody tr:not(.sib-cmp-section):not(:last-child) td{border-bottom:1px solid var(--sib-line)}
+.sib-cmp tbody td:nth-child(3){background:var(--sib-accent-soft)}
+.sib-cmp-mark svg{display:inline-block;vertical-align:middle}
+.sib-cmp-dash{color:var(--sib-line-strong);font-size:16px}
+.sib-cmp-text{font-size:12.5px;color:var(--sib-ink-2);line-height:1.4}
+
+.sib-upgrade-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:18px 0 0}
+.sib-upgrade-actions .button-hero{margin:0}
+.sib-upgrade-link{color:var(--sib-accent-ink);font-weight:500}
+
+.sib-signup{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(280px,1fr);gap:20px 32px;align-items:center;margin-block:14px 8px;padding:22px 24px;border:1px solid var(--sib-accent-line);border-radius:var(--sib-radius);background:linear-gradient(135deg,var(--sib-accent-soft),var(--sib-surface) 70%)}
+@media (max-width:900px){.sib-signup{grid-template-columns:1fr}}
+.sib-signup h2{margin:0 0 6px;padding:0;font-size:17px;font-weight:600;color:var(--sib-ink);text-wrap:balance}
+.sib-signup p{margin:0;font-size:13px;line-height:1.55;color:var(--sib-ink-2)}
+.sib-signup-form{display:flex;flex-wrap:wrap;gap:8px}
+.sib-signup-form input[type=email]{flex:1 1 200px;min-height:36px;border-radius:6px;border:1px solid var(--sib-line-strong);padding:0 12px;font-size:13px}
+.sib-signup-form .button-primary{min-height:36px;margin:0}
+.sib-signup-note{flex-basis:100%;font-size:11.5px;color:var(--sib-ink-3);line-height:1.5}
+.sib-signup-note a{color:var(--sib-accent-ink)}

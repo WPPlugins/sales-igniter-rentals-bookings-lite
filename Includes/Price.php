@@ -1,0 +1,994 @@
+<?php
+
+namespace Sibooking\Includes;
+
+use Sibooking\Vendor\Carbon\Carbon;
+use Sibooking\Vendor\Carbon\CarbonInterval;
+use Sibooking\Vendor\Carbon\CarbonPeriod;
+use Sibooking\Vendor\League\Period\Period;
+use Sibooking\Model\PriceCalculation;
+use Sibooking\Model\CalendarStyle;
+use Sibooking\Includes\DatesCart;
+
+
+class Price {
+
+    private $priceCalculation;
+    private $datesCart;
+
+    public function __construct(){
+        $this->priceCalculation = new PriceCalculation();
+        $this->datesCart = new DatesCart();
+    }
+
+
+    public function init( ) {
+        add_filter('woocommerce_product_get_price', [$this, 'set_rental_price_product'], 99, 3);
+        add_filter('woocommerce_get_price_html', [$this, 'get_rental_html_price'], 10, 2 );
+        add_filter('woocommerce_add_cart_item', [$this,  'set_rental_price_cart'], 10, 3);
+        add_filter( 'woocommerce_get_cart_item_from_session', array( $this, 'woocommerce_get_cart_item_from_session' ), 99, 3 );
+        // a line with a party is priced for its quantity (fees per stay spread over the
+        // units), so a quantity change re-prices it in the same request -- the block
+        // cart's update-item would otherwise total the old average x the new quantity
+        add_action( 'woocommerce_after_cart_item_quantity_update', array( $this, 'reprice_after_quantity_update' ), 10, 4 );
+        add_filter('sibooking_rental_price',[$this,'replace_price_html']);
+        // Order editor > Add item(s): WooCommerce passes each new line item through this
+        // *filter*. (Not wp_ajax_woocommerce_add_order_item: that action carries no item,
+        // and WooCommerce's own handler on it answers and exits first.)
+        add_filter('woocommerce_ajax_order_item', [$this, 'set_rental_price_admin_order'], 10, 1);
+
+        // Modern pricing (Calendar Styler > Product page layout): the pricing card is printed as a
+        // block right after the theme's <p class="price"> instead of inside it -- a <div>
+        // / <table> inside a <p> is invalid and the browser closes the paragraph early.
+        // Astra prints the price from its own structure loop (astra_woo_single_price_after);
+        // any other theme gets the WooCommerce hook one priority after the price. The
+        // callback prints once per product, so both hooks can be registered.
+        add_action('astra_woo_single_price_after', [$this, 'print_pricing_card'], 5);
+        add_action('woocommerce_single_product_summary', [$this, 'print_pricing_card'], 11);
+        add_filter('body_class', [$this, 'body_class']);
+        // Headline price: a product saved before the choice existed shows "Your own text"
+        // when its custom price text is filled in, which is how it behaved then
+        add_filter('acf/load_value/key=field_68d3c1a0b0010', [$this, 'price_display_value'], 10, 2);
+
+    }
+
+    /** acf/load_value for "Headline price": nothing stored = what the product did before the field existed. */
+    public function price_display_value($value, $postId) {
+        if (!is_numeric($postId)) {
+            return $value;
+        }
+        // ACF has already put the field's default in place of a missing value, so ask the
+        // meta itself whether a choice was ever stored
+        $stored = get_post_meta((int) $postId, 'sibooking_price_display', true);
+        if ($stored === 'rates' || $stored === 'custom') {
+            return $stored;
+        }
+        $text = get_post_meta((int) $postId, 'sibooking_custom_price_html_text', true);
+        return (is_string($text) && trim($text) !== '') ? 'custom' : 'rates';
+    }
+
+    /** @var array<int,bool> product ids whose card was printed on this page */
+    private static $cardPrinted = [];
+
+    /** Forget which cards were printed (tests render several pages in one process). */
+    public static function resetPrinted() {
+        self::$cardPrinted = [];
+    }
+
+    /* ------------------------------------------------------------ headline price */
+
+    /** The periods a product's headline price can be quoted per (sibooking_price_period). */
+    const PERIODS = ['hour', 'day', 'night', 'week', 'month', 'event'];
+
+    /**
+     * day | night: how the store words a daily rate (Rentals > Settings > Date
+     * Formatting, "Daily rates are priced per"). The arithmetic never changes: a
+     * stay from the 7th to the 10th is charged as 3 days and worded as 3 nights.
+     */
+    public static function defaultPeriod() {
+        // the stored row itself: get_field() would answer the field's default ('day') for
+        // a store that never saved it, and "never saved" is what the add-on needs to know
+        $saved = get_option('options_sibooking_price_period_default', null);
+        $value = in_array($saved, ['day', 'night'], true) ? $saved : 'day';
+        /**
+         * The store's wording for a daily rate.
+         *
+         * @param string $value day | night
+         * @param bool   $saved false when the setting was never saved (the add-on then
+         *                      answers from its older Maps setting)
+         */
+        $value = (string) apply_filters('sibooking_price_period_default', $value, in_array($saved, ['day', 'night'], true));
+        return 'night' === $value ? 'night' : 'day';
+    }
+
+    /** The product's own "Price shown per" choice: one of PERIODS, or 'auto'. */
+    public static function productPeriod($productId) {
+        $id = \Sibooking\Model\Guests::fieldsId($productId);
+        $v  = $id ? (string) \Sibooking\Model\Config::field('sibooking_price_period', $id) : '';
+        return in_array($v, self::PERIODS, true) ? $v : 'auto';
+    }
+
+    /**
+     * night | day: the noun a rental LENGTH is counted in ("3 nights") -- the
+     * product's own day / night choice, else the store's. Week, month, hour and
+     * event are headline wording only; lengths stay in days (or nights).
+     */
+    public static function lengthUnit($productId) {
+        $own = self::productPeriod($productId);
+        if (in_array($own, ['day', 'night'], true)) {
+            return $own;
+        }
+        // a stay of nights is counted in nights (Model\Stay)
+        if ($productId && \Sibooking\Model\Stay::nightly($productId)) {
+            return 'night';
+        }
+        return self::defaultPeriod();
+    }
+
+    /**
+     * The period a product's headline price is quoted per: hour | day | night |
+     * week | month | event | person.
+     *
+     *   1. the product's own choice (Pricing > Price shown per), when not Automatic;
+     *   2. person, for a product whose guests each take a place (Guests tab);
+     *   3. hour, when the product's shortest rate is an hourly one;
+     *   4. the store's day or night.
+     *
+     * @param int|string $productId
+     * @param string     $rateUnit  hour | day: the unit of the product's shortest rate
+     */
+    public static function pricePeriod($productId, $rateUnit = 'day') {
+        $own = self::productPeriod($productId);
+        if ('auto' !== $own) {
+            $period = $own;
+        } elseif (\Sibooking\Model\Guests::MODE_PERSON === \Sibooking\Model\Guests::mode($productId)) {
+            $period = 'person';
+        } elseif ('hour' === $rateUnit) {
+            $period = 'hour';
+        } elseif ($productId && \Sibooking\Model\Stay::nightly($productId)) {
+            $period = 'night'; // a stay of nights is priced per night
+        } else {
+            $period = self::defaultPeriod();
+        }
+        /**
+         * The period a product's headline price is quoted per.
+         *
+         * @param string $period   hour|day|night|week|month|event|person
+         * @param int    $productId
+         * @param string $rateUnit hour|day
+         */
+        $period = (string) apply_filters('sibooking_price_period_for_product', $period, (int) $productId, $rateUnit);
+        return in_array($period, array_merge(self::PERIODS, ['person']), true) ? $period : 'day';
+    }
+
+    /** "night", "week", "person": the headline period in lower case. */
+    public static function periodName($period) {
+        switch ($period) {
+            case 'hour':   return __('hour', 'sales-igniter-rentals-bookings-lite');
+            case 'night':  return __('night', 'sales-igniter-rentals-bookings-lite');
+            case 'week':   return __('week', 'sales-igniter-rentals-bookings-lite');
+            case 'month':  return __('month', 'sales-igniter-rentals-bookings-lite');
+            /* translators: the price covers one event (a party, a wedding) */
+            case 'event':  return __('event', 'sales-igniter-rentals-bookings-lite');
+            /* translators: the price is per guest */
+            case 'person': return __('person', 'sales-igniter-rentals-bookings-lite');
+        }
+        return __('day', 'sales-igniter-rentals-bookings-lite');
+    }
+
+    /** Minutes in one headline period, for the ones whose AMOUNT differs from the daily rate. */
+    public static function periodMinutes($period) {
+        switch ($period) {
+            case 'hour':  return 60;
+            case 'week':  return 7 * 1440;
+            case 'month': return 30 * 1440;
+        }
+        return 1440;
+    }
+
+    /** "3 nights" / "3 days". */
+    public static function lengthText($days, $unit = 'day') {
+        $days = (int) $days;
+        return 'night' === $unit
+            /* translators: %d: number of nights */
+            ? sprintf(_n('%d night', '%d nights', $days, 'sales-igniter-rentals-bookings-lite'), $days)
+            /* translators: %d: number of days */
+            : sprintf(_n('%d day', '%d days', $days, 'sales-igniter-rentals-bookings-lite'), $days);
+    }
+
+    /**
+     * What a rental of $minutes costs at the product's rates, date rules left out:
+     * the headline's "$449 / week". The add-on answers for its price points
+     * (sibooking_headline_amount); Lite runs the plain-rate arithmetic
+     * PriceCalculation uses.
+     *
+     * @return float|null
+     */
+    public static function periodAmount($product, $minutes, array $rows = []) {
+        /**
+         * The price of a rental of $minutes for a product priced by an add-on.
+         *
+         * @param float|null  $amount null: price it on the plain rates
+         * @param \WC_Product $product
+         * @param int         $minutes
+         * @param array       $rows    the pricing card's rows
+         */
+        $amount = apply_filters('sibooking_headline_amount', null, $product, (int) $minutes, $rows);
+        if (null !== $amount) {
+            return (float) $amount;
+        }
+        $rates = \Sibooking\Model\PriceTypes::rates($product->get_id());
+        if (('' === (string) $rates['daily'] || null === $rates['daily']) && ('' === (string) $rates['hourly'] || null === $rates['hourly'])) {
+            return null;
+        }
+        $start    = new Carbon('2000-01-03 00:00:00');
+        $interval = $start->diffAsCarbonInterval($start->copy()->addMinutes((int) $minutes));
+        $price    = (new PriceCalculation())->calculateRegularPriceRule($interval, ['daily_price' => $rates['daily'], 'hourly_price' => $rates['hourly']]);
+        return $price > 0 ? (float) $price : null;
+    }
+
+    /**
+     * The product's headline: the amount, the period it is quoted per, and whether
+     * "From" goes in front. Built from the card's rows (pricingCardData()).
+     *
+     * "From" is dropped only when the product chose its period itself and has
+     * exactly one rate, which is that period's own price ("$449 / week" for a skip
+     * with a single one-week price) -- anywhere else the shop has other rates, rules
+     * or longer tiers, and the figure really is a floor.
+     *
+     * @return array{amount:float,period:string,label:string,prefix:bool}
+     */
+    public function headline($product, array $rows, array $shortest, $fromAmount) {
+        $id     = $product->get_id();
+        $period = self::pricePeriod($id, $shortest['unit']);
+        $amount = (float) $fromAmount;
+        $exact  = null;
+        $want   = ['hour' => ['h', 1], 'week' => ['w', 1], 'month' => ['m', 1]];
+        if (isset($want[$period])) {
+            foreach ($rows as $r) {
+                if (($r['period'] ?? '') === $want[$period][0] && (int) ($r['number'] ?? 0) === $want[$period][1]) {
+                    $exact = $r;
+                    break;
+                }
+            }
+            if ($exact) {
+                $amount = (float) $exact['price'];
+            } elseif (!('hour' === $period && 'hour' === $shortest['unit'])) {
+                $computed = self::periodAmount($product, self::periodMinutes($period), $rows);
+                if (null !== $computed) {
+                    $amount = $computed;
+                }
+            }
+        } elseif (in_array($period, ['day', 'night'], true) && 'hour' === $shortest['unit']) {
+            // an hourly-only product the shop words per day: what a whole day costs
+            $computed = self::periodAmount($product, 1440, $rows);
+            if (null !== $computed) {
+                $amount = $computed;
+            }
+        }
+        $explicit = 'auto' !== self::productPeriod($id);
+        $single   = count($rows) === 1 && ($exact || (isset($rows[0]['unit']) && ($rows[0]['unit'] === 'day') === !in_array($period, ['hour', 'week', 'month'], true)));
+        return [
+            'amount' => round($amount, 2),
+            'period' => $period,
+            'label'  => self::periodName($period),
+            'prefix' => !($explicit && $single),
+        ];
+    }
+
+    /**
+     * Does the product show its own price text instead of the rates? "Headline
+     * price" = Your own text, or -- for a product saved before that choice existed --
+     * a filled-in custom price text, which is how it worked until then.
+     */
+    public static function usesCustomText($productId) {
+        $id = \Sibooking\Model\Guests::fieldsId($productId);
+        if (!$id || !function_exists('get_field')) {
+            return false;
+        }
+        $display = \Sibooking\Model\Config::field('sibooking_price_display', $id);
+        if ('rates' === $display) {
+            return false;
+        }
+        $text = \Sibooking\Model\Config::field('sibooking_custom_price_html_text', $id);
+        $text = is_string($text) ? trim($text) : '';
+        if ('custom' === $display) {
+            return '' !== $text;
+        }
+        return '' !== $text;
+    }
+
+    /**
+     * The product's own price text with {price} and {period} filled in, or '' when
+     * the product shows its rates.
+     *
+     * @param \WC_Product $product
+     * @param array|null  $card    pricingCardData(), when the caller has it
+     */
+    public function customText($product, $card = null) {
+        if (!$product || !self::usesCustomText($product->get_id())) {
+            return '';
+        }
+        $text = trim((string) \Sibooking\Model\Config::field('sibooking_custom_price_html_text', \Sibooking\Model\Guests::fieldsId($product->get_id())));
+        if (false === strpos($text, '{')) {
+            return $text;
+        }
+        $card = is_array($card) ? $card : $this->pricingCardData($product, true);
+        $amount = $card ? self::priceShort($card['from']['amount']) : '';
+        $period = $card ? (string) ($card['from']['label'] ?? '') : '';
+        return strtr($text, ['{price}' => $amount, '{period}' => esc_html($period)]);
+    }
+
+    /** True when the Calendar Styler's product page layout shows the pricing card (the layout's `card`). */
+    public function isModernLayout() {
+        return (new CalendarStyle())->hasModernPricing();
+    }
+
+    /** body.sib-pricing-modern on a booking product's page, so the stylesheet can hide the theme's empty p.price. */
+    public function body_class($classes) {
+        if (function_exists('is_product') && is_product() && $this->isModernLayout()) {
+            $product = wc_get_product();
+            if ($product && sibooking_is_booking($product)) {
+                $classes[] = 'sib-pricing-modern';
+            }
+        }
+        return $classes;
+    }
+
+    /** True when $product is the product this single product page is about (the card is printed by print_pricing_card(), not inside p.price). */
+    private function isMainProductOnItsPage($product) {
+        return function_exists('is_product') && is_product() && (int) get_queried_object_id() === (int) $product->get_id();
+    }
+
+    /**
+     * woocommerce_single_product_summary (priority 11) / astra_woo_single_price_after:
+     * the pricing card under the title, modern pricing only.
+     */
+    public function print_pricing_card() {
+        if (!function_exists('is_product') || !is_product() || !$this->isModernLayout()) {
+            return;
+        }
+        $product = wc_get_product();
+        if (!$product || !sibooking_is_booking($product) || !$this->isMainProductOnItsPage($product)) {
+            return;
+        }
+        if (!empty(self::$cardPrinted[$product->get_id()])) {
+            return;
+        }
+        // a rent-or-buy product shows its card in the Rent view (Includes\RentBuy)
+        if (RentBuy::applies($product)) {
+            return;
+        }
+        self::$cardPrinted[$product->get_id()] = true;
+        echo wp_kses($this->pricingCardHtml($product), self::cardAllowedHtml());
+    }
+
+    /**
+     * A real admin page render (not the front end, and not AJAX).
+     *
+     * `wp_doing_ajax()` is excluded deliberately: admin-ajax.php sets is_admin() true for
+     * *front-end* requests too (cart fragments, composite and bundle refreshes), and those
+     * must keep the storefront markup.
+     */
+    private function isAdminScreen() {
+        return is_admin() && ! wp_doing_ajax();
+    }
+
+    /**
+     * One line for an admin Price column: "$46.03 / day", or "From $46.03 / day (4 rates)"
+     * for a product with a rate grid.
+     *
+     * Deliberately ignores the product's custom price html text and the sibooking_rental_price
+     * filter: both are storefront display overrides and can be arbitrary markup, which is the
+     * thing this method exists to keep out of the column. All rate rows are counted, not just
+     * the ones the shop's "number of price points" setting would show.
+     */
+    public function adminPriceHtml($product) {
+        $card = $this->pricingCardData($product, true);
+        if (!$card) {
+            return '';
+        }
+        $amount = wc_price($card['from']['amount']);
+        $unit   = isset($card['from']['label']) ? $card['from']['label'] : ($card['from']['unit'] === 'hour' ? __('hour', 'sales-igniter-rentals-bookings-lite') : __('day', 'sales-igniter-rentals-bookings-lite'));
+        if ($card['type'] !== 'tiers') {
+            return sprintf(
+                /* translators: 1: price, 2: "day" or "hour" */
+                _x('%1$s / %2$s', 'admin product list price', 'sales-igniter-rentals-bookings-lite'), $amount, $unit);
+        }
+        $html = sprintf(
+            /* translators: 1: price, 2: "day" or "hour" */
+            _x('From %1$s / %2$s', 'admin product list price', 'sales-igniter-rentals-bookings-lite'), $amount, $unit);
+        $rates = count($card['rows']);
+        if ($rates > 1) {
+            $html .= ' <small>' . sprintf(
+                /* translators: %d: number of rental rate tiers */
+                _n('(%d rate)', '(%d rates)', $rates, 'sales-igniter-rentals-bookings-lite'), $rates) . '</small>';
+        }
+        return $html;
+    }
+
+    public function get_rental_html_price($price_html, $product)
+    {
+        // the product WooCommerce passes (PERF-02): re-loading it with wc_get_product() on
+        // every price shown cost a product load per loop item for nothing
+        if (!$product instanceof \WC_Product) {
+            return $price_html;
+        }
+
+        if (sibooking_is_booking($product) === true) {
+
+            // a variation of a rental: its product's card or price line says what it costs;
+            // WooCommerce's variation price (a purchase price) would only mislead
+            if ($product->is_type('variation')) {
+                return $this->isAdminScreen() ? $price_html : '';
+            }
+
+            // Admin list tables call get_price_html() for their Price column. The pricing
+            // card does not belong in a narrow cell with none of the
+            // front-end CSS loaded -- the card alone is ~1 KB ending in a <table>, which
+            // renders as an unreadable run-on ("From$46.03/ dayRatesPeriodPricePer day...").
+            if ($this->isAdminScreen()) {
+                return $this->adminPriceHtml($product);
+            }
+
+            if (!$this->isModernLayout()) {
+                /**
+                 * The price HTML of a rental product under a product page layout that does
+                 * not show the pricing card: the plugin that registered that layout (see
+                 * CalendarStyle::layouts()) returns it.
+                 *
+                 * @param string      $price_html what WooCommerce would print
+                 * @param \WC_Product $product
+                 */
+                return (string) apply_filters('sibooking_layout_price_html', $price_html, $product);
+            }
+            // a theme's sticky add-to-cart bar (Storefront, under the footer): the lowest rate,
+            // the card itself does not fit there
+            if (doing_action('storefront_after_footer')) {
+                return RentBuy::rentFromHtml($product);
+            }
+            // the page's own product gets its card printed after p.price (print_pricing_card);
+            // variations, loops and everything else get the card inline
+            return $this->isMainProductOnItsPage($product) ? '' : $this->pricingCardHtml($product);
+        } else {
+            return $price_html;
+        }
+    }
+
+    /**
+     * Convert price period to human readable format if $pricenumber is > 1 make it plural
+     *
+     * @param $pricenumber
+     * @param $period
+     * @return string
+     */
+    public function convertPricePeriod($pricenumber,$period){
+        switch ($period) {
+            case 'h':
+                return _n('Hour', 'Hours', $pricenumber, 'sales-igniter-rentals-bookings-lite');
+            case 'd':
+                return _n('Day', 'Days', $pricenumber, 'sales-igniter-rentals-bookings-lite');
+            case 'n':
+                // a day, worded as a night (Price shown per: night)
+                return _n('Night', 'Nights', $pricenumber, 'sales-igniter-rentals-bookings-lite');
+            case 'w':
+                return _n('Week', 'Weeks', $pricenumber, 'sales-igniter-rentals-bookings-lite');
+            case 'm':
+                return _n('Month', 'Months', $pricenumber, 'sales-igniter-rentals-bookings-lite');
+            case 'y':
+                return _n('Year', 'Years', $pricenumber, 'sales-igniter-rentals-bookings-lite');
+            default:
+                return '';
+        }
+    }
+
+    /**
+     * The default callback of `sibooking_rental_price`: the product's own price text
+     * (Pricing > Headline price = Your own text) in place of the generated one.
+     *
+     * Returns null for a product whose text field was never saved, as it always
+     * has (get_field() is null there); pricingCardHtml() ignores that reply.
+     */
+    public function replace_price_html($price_html){
+        $product = wc_get_product();
+        if(is_object($product)){
+            $raw = \Sibooking\Model\Config::field('sibooking_custom_price_html_text',$product->get_id());
+            if (null === $raw) {
+                return null;
+            }
+            if (self::usesCustomText($product->get_id())) {
+                $price_html = $this->customText($product);
+            }
+        }
+        return $price_html;
+    }
+
+    // Seems most powerful
+
+    /**
+     * @param $price
+     * @param \WC_Product $product
+     * @return int|mixed|null
+     */
+    public function set_rental_price_product($price = null, $product = null) {
+        $isbooking = sibooking_is_booking($product);
+        $isbookingpurchase = !empty($product->get_meta['_sibooking-isbookingpurchase']) ? true : false;
+        if(!$isbooking || $isbookingpurchase == true){
+            return $price;
+        }
+
+        $startDate = $product->get_meta('sibooking-from');
+        $endDate = $product->get_meta('sibooking-to');
+
+        if($startDate == '') {
+            return $price;
+        }
+
+        $dates = apply_filters('sibooking_adjustdates_beforeproductprice', ['start' => $startDate, 'end' => $endDate], $product);
+        $startDate = $dates['start'];
+        $endDate = $dates['end'];
+
+        $price = $this->priceCalculation->linePrice($product->get_id(), $startDate, $endDate, 1, [], ['product' => $product])['total'];
+
+        return $price;
+    }
+
+
+    /**
+     * @param $cart_item
+     * @return int|mixed
+     */
+    public function set_rental_price_cart($cart_item, $cart_item_key) {
+        $product = wc_get_product($cart_item['product_id']);
+        $isbooking = sibooking_is_booking($product);
+        $isbookingpurchase = !empty($cart_item['_sibooking-isbookingpurchase']) ? true : false;
+        if(!$isbooking || $isbookingpurchase == true){
+            return $cart_item;
+        }
+
+        $startDate = $cart_item['sibooking-from'];
+        $endDate = $cart_item['sibooking-to'];
+
+        $dates = apply_filters('sibooking_adjustdates_beforecartprice', ['start' => $startDate, 'end' => $endDate], $cart_item);
+
+        $startDate = $dates['start'];
+        $endDate = $dates['end'];
+
+        // the line's price for its quantity and party, spread over the units: WooCommerce
+        // prices a cart line as unit x quantity
+        $line  = $this->priceCalculation->linePrice($product->get_id(), $startDate, $endDate, $cart_item['quantity'] ?? 1, \Sibooking\Model\Guests::fromCartItem($cart_item), ['cart_item' => $cart_item]);
+        $price = PriceCalculation::averageUnit($line);
+
+        $product->set_price($price);
+
+
+
+        $cart_item['data'] = $product;
+
+        return $cart_item;
+    }
+
+    /**
+     * Re-price a line with a party after its quantity changed (woocommerce_after_cart_item_quantity_update).
+     * Lines without a party keep their unit price, as before: it does not depend on the quantity.
+     */
+    public function reprice_after_quantity_update($cartItemKey, $quantity, $oldQuantity = 0, $cart = null) {
+        $cart = $cart ?: (function_exists('WC') ? WC()->cart : null);
+        if (!$cart || empty($cart->cart_contents[$cartItemKey]) || (int) $quantity <= 0) {
+            return;
+        }
+        $item = $cart->cart_contents[$cartItemKey];
+        if (empty($item['sibooking-from']) || !empty($item['_sibooking-isbookingpurchase']) || empty($item['data']) || !\Sibooking\Model\Guests::fromCartItem($item)) {
+            return;
+        }
+        $dates = apply_filters('sibooking_adjustdates_beforecartprice', ['start' => $item['sibooking-from'], 'end' => $item['sibooking-to']], $item);
+        $line  = $this->priceCalculation->linePrice((int) $item['product_id'], $dates['start'], $dates['end'], (int) $quantity, \Sibooking\Model\Guests::fromCartItem($item));
+        $item['data']->set_price(PriceCalculation::averageUnit($line));
+    }
+
+    /**
+     * Set correct price for Booking.
+     *
+     * @param array  $session_data  The session data.
+     * @param array  $cart_item     The cart item.
+     * @param string $cart_item_key The cart item key.
+     *
+     * @return array
+     */
+    public function woocommerce_get_cart_item_from_session( $session_data, $cart_item, $cart_item_key ) {
+
+        $product = wc_get_product($cart_item['product_id']);
+        $isbooking = sibooking_is_booking($product);
+        $isbookingpurchase = !empty($cart_item['_sibooking-isbookingpurchase']) ? true : false;
+        if(!$isbooking || $isbookingpurchase == true){
+            return $session_data;
+        }
+
+        $startDate = $cart_item['sibooking-from'];
+        $endDate = $cart_item['sibooking-to'];
+
+        $dates = apply_filters('sibooking_adjustdates_beforecartsession', ['start' => $startDate, 'end' => $endDate], $cart_item);
+
+        $startDate = $dates['start'];
+        $endDate = $dates['end'];
+
+        $line  = $this->priceCalculation->linePrice($product->get_id(), $startDate, $endDate, $session_data['quantity'] ?? ($cart_item['quantity'] ?? 1), \Sibooking\Model\Guests::fromCartItem($cart_item), ['cart_item' => $cart_item]);
+        $price = PriceCalculation::averageUnit($line);
+
+        $session_data['data']->set_price($price);
+
+//        $session_data['data'] = $product;
+
+        return $session_data;
+    }
+
+    /**
+     * woocommerce_ajax_order_item filter: price a rental line item added in the order
+     * editor for the dates posted with it (or the shop-wide dates), if there are any.
+     * Always hands the item back -- WooCommerce passes the return value on to
+     * woocommerce_ajax_add_order_item_meta and woocommerce_ajax_order_items_added.
+     *
+     * @param \WC_Order_Item_Product|mixed $item
+     * @return \WC_Order_Item_Product|mixed
+     */
+    public function set_rental_price_admin_order($item) {
+        if (!$item instanceof \WC_Order_Item_Product) {
+            return $item;
+        }
+        $product = $item->get_product();
+        if (!$product) {
+            return $item;
+        }
+
+        $isbooking = sibooking_is_booking($product);
+        $isbookingpurchase = !empty($item->get_meta('_sibooking-isbookingpurchase')) ? true : false;
+        
+        if (!$isbooking || $isbookingpurchase == true) {
+            return $item;
+        }
+
+        $dates = $this->datesCart->getDatesPostorGlobal();
+        $startDate = $dates[0] ?? '';
+        $endDate = $dates[1] ?? '';
+
+        if (empty($startDate) || empty($endDate)) {
+            return $item;
+        }
+
+        $dates = apply_filters('sibooking_adjustdates_beforeadminorder', ['start' => $startDate, 'end' => $endDate], $item);
+
+        $startDate = $dates['start'];
+        $endDate = $dates['end'];
+
+        // the whole line: its quantity and party (this set one unit's price as the line
+        // total before, which under-charged a line of more than one)
+        // a variation is priced by its product's rates, as the cart prices it
+        $priceId = $product->is_type('variation') && $product->get_parent_id() ? $product->get_parent_id() : $product->get_id();
+        $line  = $this->priceCalculation->linePrice($priceId, $startDate, $endDate, $item->get_quantity(), \Sibooking\Model\Guests::fromOrderItem($item), ['order_item' => $item]);
+        $price = $line['total'];
+
+        $item->set_subtotal($price);
+        $item->set_total($price);
+        $item->save();
+        return $item;
+    }
+
+
+
+
+
+
+    /* ------------------------------------------------------------------ modern layout: pricing card */
+
+    /**
+     * Days in one price period, for the per-day equivalent column. Months and
+     * years are display approximations only; the cart prices with Carbon.
+     */
+    public static function periodDays($number, $period) {
+        $n = (float) $number;
+        switch ($period) {
+            case 'h': return $n / 24;
+            case 'd': return $n;
+            case 'n': return $n;
+            case 'w': return $n * 7;
+            case 'm': return $n * 30;
+            case 'y': return $n * 365;
+        }
+        return 0.0;
+    }
+
+    /** The translated period word in lower case: "day", "weeks". */
+    public function periodWord($number, $period) {
+        $word = $this->convertPricePeriod((int) $number, $period);
+        return function_exists('mb_strtolower') ? mb_strtolower($word) : strtolower($word);
+    }
+
+    /** "1 day", "2 weeks", "3 hours" from the plugin's period notation. */
+    public function periodLabel($number, $period) {
+        return trim((int) $number . ' ' . $this->periodWord($number, $period));
+    }
+
+    /** Plain-text price for use inside a label: "$20.00" (entities decoded, no markup). */
+    public static function priceText($amount) {
+        return html_entity_decode(wp_strip_all_tags(wc_price($amount)), ENT_QUOTES, 'UTF-8');
+    }
+
+    /** wc_price() without the decimals when the amount is whole ("$50", "$12.50"). */
+    public static function priceShort($amount) {
+        $amount = (float) $amount;
+        return wc_price($amount, ['decimals' => abs($amount - round($amount)) < 0.005 ? 0 : wc_get_price_decimals()]);
+    }
+
+    /**
+     * The rows and headline of the pricing card for a product: a "Per day"
+     * (and/or "Per hour") row from the plain rates, or whatever rows an add-on
+     * supplies for a product it prices itself (sibooking_pricing_card_rows).
+     *
+     * @return array|null null when the product has no rental price at all
+     */
+    /**
+     * @param \WC_Product $product
+     * @param bool        $allRows true for the REST API: every rate row, never the
+     *                             sibooking_pricepoints display cap
+     */
+    public function pricingCardData($product, $allRows = false) {
+        $id        = $product->get_id();
+        $rows      = [];
+        // "on its own page" = this product (or a variation's parent) is the queried product;
+        // is_product() alone is also true while the related-products loop renders
+        $queried       = function_exists('is_product') && is_product() ? (int) get_queried_object_id() : 0;
+        $isProductPage = $queried > 0 && ((int) $product->get_id() === $queried || (int) $product->get_parent_id() === $queried);
+        /**
+         * Lets an add-on supply the card's rows for a product it prices itself
+         * (one row per price point, say). Each row is
+         * {label, price, days, unit, number, period, addon|null}.
+         *
+         * @param array|null  $rows
+         * @param \WC_Product $product
+         * @param bool        $allRows       every row, never the display cap
+         * @param bool        $isProductPage the product's own page
+         */
+        $addonRows = apply_filters('sibooking_pricing_card_rows', null, $product, $allRows, $isProductPage);
+        $night     = self::lengthUnit($id) === 'night';
+        if (is_array($addonRows)) {
+            $rows = $addonRows;
+            if ($night) {
+                // "3 nights" rather than "3 days" for a shop that words its rates per night
+                foreach ($rows as $i => $r) {
+                    if (($r['period'] ?? '') === 'd' && ($r['label'] ?? '') === $this->periodLabel($r['number'] ?? 1, 'd')) {
+                        $rows[$i]['label'] = $this->periodLabel($r['number'] ?? 1, 'n');
+                    }
+                }
+            }
+        } else {
+            $rates  = \Sibooking\Model\PriceTypes::rates($id);
+            $daily  = $rates['daily'];
+            $hourly = $rates['hourly'];
+            if ($hourly !== '' && $hourly !== null && $hourly !== false) {
+                $rows[] = ['label' => __('Per hour', 'sales-igniter-rentals-bookings-lite'), 'price' => (float) $hourly, 'days' => 1 / 24, 'unit' => 'hour', 'number' => 1, 'period' => 'h', 'addon' => null];
+            }
+            if ($daily !== '' && $daily !== null && $daily !== false) {
+                $rows[] = ['label' => $night ? __('Per night', 'sales-igniter-rentals-bookings-lite') : __('Per day', 'sales-igniter-rentals-bookings-lite'), 'price' => (float) $daily, 'days' => 1, 'unit' => 'day', 'number' => 1, 'period' => 'd', 'addon' => null];
+            }
+        }
+        if (!$rows) {
+            return null;
+        }
+        // headline: the shortest period's price in its own unit ("From $50 / day"); the
+        // sub-line names the cheapest per-day equivalent when a longer tier beats it
+        $shortest = null;
+        foreach ($rows as $r) {
+            if ($shortest === null || $r['days'] < $shortest['days']) {
+                $shortest = $r;
+            }
+        }
+        // daily headline when there is a daily row (regular pricing lists hour then day)
+        foreach ($rows as $r) {
+            if (!is_array($addonRows) && $r['unit'] === 'day') {
+                $shortest = $r;
+            }
+        }
+        $fromAmount = $shortest['unit'] === 'hour' ? $shortest['price'] / max(1, $shortest['number']) : $shortest['price'] / max(1, $shortest['days']);
+        $best = null;
+        foreach ($rows as $r) {
+            if ($r['days'] >= 1) {
+                $perDay = $r['price'] / $r['days'];
+                if ($best === null || $perDay < $best['perDay'] - 0.005) {
+                    $best = ['perDay' => $perDay, 'row' => $r];
+                }
+            }
+        }
+        $headline = $this->headline($product, $rows, $shortest, $fromAmount);
+        $sub = '';
+        // "as low as" only against a daily headline: a week's or an event's price is not a per-day figure
+        if ($best && $shortest['unit'] === 'day' && in_array($headline['period'], ['day', 'night', 'person'], true) && $best['perDay'] < $fromAmount - 0.005) {
+            $sub = $night
+                ? sprintf(/* translators: 1: price per night, 2: period label */ __('As low as %1$s / night on %2$s', 'sales-igniter-rentals-bookings-lite'), wc_price($best['perDay']), $best['row']['label'])
+                : sprintf(/* translators: 1: price per day, 2: period label */ __('As low as %1$s / day on %2$s', 'sales-igniter-rentals-bookings-lite'), wc_price($best['perDay']), $best['row']['label']);
+        }
+        $units = null;
+        if ((new CalendarStyle())->showUnitsLeft() && $product->managing_stock()) {
+            $units = (int) $product->get_stock_quantity();
+        }
+        return [
+            // tiers: rows another plugin supplied (sibooking_pricing_card_rows); regular: the day / hour rates
+            'type'   => is_array($addonRows) ? 'tiers' : 'regular',
+            // amount / period / label / prefix: the headline the card prints (per night, week,
+            // event ...); rate / unit: the product's shortest rate and its unit, which is what
+            // amount used to be (the REST API's `from` reads rate / unit)
+            'from'   => ['amount' => $headline['amount'], 'unit' => $shortest['unit'], 'rate' => $fromAmount, 'period' => $headline['period'], 'label' => $headline['label'], 'prefix' => $headline['prefix']],
+            'sub'    => $sub,
+            'rows'   => $rows,
+            'units'  => $units,
+            'style'  => (new CalendarStyle())->getCalendarStyle(),
+            'open'   => $isProductPage ? 'auto' : 'false',
+            'loop'   => !$isProductPage,
+            'custom' => '',
+            'length_unit' => $night ? 'night' : 'day',
+            // the price for the visitor's dates, when something fills it in (sibooking_pricing_card)
+            'total'  => null,
+        ];
+    }
+
+    /**
+     * The modern pricing card for a product, or '' when it has no rental price.
+     * Honours the product's "custom price html text" and the sibooking_rental_price
+     * filter (whose default callback, replace_price_html(), returns null for a
+     * product where that text field was never saved -- such a reply is ignored).
+     */
+    public function pricingCardHtml($product) {
+        $card = $this->pricingCardData($product);
+        if ($card === null) {
+            return '';
+        }
+        // a card on the storefront needs its stylesheet and Rates toggle, wherever it renders
+        if (!is_admin() || wp_doing_ajax()) {
+            LoadAssets::ensure_pricing_card_assets();
+        }
+        $custom = $this->customText($product, $card);
+        $card['custom'] = $custom;
+        /**
+         * Change the card's rows / headline before it is rendered.
+         *
+         * @param array       $card    see pricingCardData()
+         * @param \WC_Product $product
+         */
+        $card = apply_filters('sibooking_pricing_card', $card, $product);
+        $html = self::renderCard($card);
+        $filtered = apply_filters('sibooking_rental_price', $html);
+        if (is_string($filtered) && $filtered !== '' && $filtered !== $html && $filtered !== $custom) {
+            $html = $filtered;
+        }
+        return $html;
+    }
+
+    /** Sample card for the Calendar Styler's preview frame: an hourly and a daily rate. */
+    public static function sampleCard(CalendarStyle $style) {
+        return [
+            'type'   => 'regular',
+            'from'   => ['amount' => 50, 'unit' => 'day'],
+            'sub'    => '',
+            'rows'   => [
+                ['label' => __('Per hour', 'sales-igniter-rentals-bookings-lite'), 'price' => 8, 'days' => 1 / 24, 'unit' => 'hour', 'number' => 1, 'period' => 'h', 'addon' => null],
+                ['label' => __('Per day', 'sales-igniter-rentals-bookings-lite'), 'price' => 50, 'days' => 1, 'unit' => 'day', 'number' => 1, 'period' => 'd', 'addon' => null],
+            ],
+            'units'  => $style->showUnitsLeft() ? 3 : null,
+            'style'  => $style->getCalendarStyle(),
+            'open'   => 'auto',
+            'loop'   => false,
+            'custom' => '',
+        ];
+    }
+
+    /**
+     * The tags the pricing card may contain when it is printed: WordPress's post tags
+     * (the shop's own custom price HTML is already limited to those), plus the Rates
+     * toggle with its chevron icon and <bdi>, which wc_price() wraps every amount in.
+     *
+     * @return array<string, array<string, bool>>
+     */
+    public static function cardAllowedHtml() {
+        $tags = wp_kses_allowed_html('post');
+        $tags['bdi'] = [];
+        $tags['button'] = array_merge(isset($tags['button']) ? $tags['button'] : [], ['type' => true, 'class' => true, 'aria-expanded' => true, 'aria-controls' => true]);
+        $tags['svg'] = ['viewbox' => true, 'width' => true, 'height' => true, 'class' => true, 'aria-hidden' => true, 'focusable' => true, 'fill' => true, 'stroke' => true];
+        $tags['path'] = ['d' => true, 'fill' => true, 'stroke' => true, 'stroke-width' => true, 'stroke-linecap' => true, 'stroke-linejoin' => true];
+        return $tags;
+    }
+
+    /**
+     * Markup of the pricing card:
+     *
+     *   <div class="sib-pricing sib-style-airy" data-open="auto">
+     *     <div class="sib-pricing-head">From <b>$50</b> / day · [n available] · [sub-line] · Rates ▾</div>
+     *     <table class="sib-rates">period | price | per-day equivalent or "then $20 / extra day"</table>
+     *   </div>
+     *
+     * data-open: "true" / "false", or "auto" = open on wide screens, folded under 640px
+     * (sibookingCalendarUi.js turns auto into an explicit value on load).
+     */
+    public static function renderCard(array $card) {
+        $cls = 'sib-pricing sib-style-' . sanitize_html_class($card['style'] ?? 'airy') . (!empty($card['loop']) ? ' sib-pricing--loop' : '');
+        if (!empty($card['total']) && is_array($card['total'])) {
+            $cls .= ' has-total';
+        }
+        if (!empty($card['custom'])) {
+            return '<div class="' . esc_attr($cls) . ' sib-pricing--custom"><div class="sib-pricing-head"><span class="sib-pricing-custom">' . wp_kses_post($card['custom']) . '</span></div></div>';
+        }
+        $unitLabel = isset($card['from']['label']) ? $card['from']['label'] : (($card['from']['unit'] ?? 'day') === 'hour' ? __('hour', 'sales-igniter-rentals-bookings-lite') : __('day', 'sales-igniter-rentals-bookings-lite'));
+        $night     = ($card['length_unit'] ?? 'day') === 'night';
+        $h  = '<div class="' . esc_attr($cls) . '" data-open="' . esc_attr($card['open'] ?? 'auto') . '" data-period="' . esc_attr($card['from']['period'] ?? (($card['from']['unit'] ?? 'day') === 'hour' ? 'hour' : 'day')) . '" data-length-unit="' . esc_attr($night ? 'night' : 'day') . '">';
+        $h .= '<div class="sib-pricing-head">';
+        $pre = !isset($card['from']['prefix']) || $card['from']['prefix'] ? '<span class="sib-pricing-pre">' . esc_html__('From', 'sales-igniter-rentals-bookings-lite') . '</span>' : '';
+        $h .= '<span class="sib-pricing-from">' . $pre . '<b class="sib-pricing-amt">' . self::priceShort($card['from']['amount']) . '</b><span class="sib-pricing-unit">/ ' . esc_html($unitLabel) . '</span></span>';
+        // the price for the visitor's dates: filled in for a loop by whatever knows the
+        // dates (sibooking_pricing_card), and on the product page by the picker's quote
+        if (!empty($card['total']) && is_array($card['total'])) {
+            $h .= '<span class="sib-pricing-total"><b class="sib-pricing-amt">' . self::priceShort($card['total']['amount']) . '</b> <span class="sib-pricing-total-label">' . esc_html($card['total']['label'] ?? '') . '</span></span>';
+        }
+        if (isset($card['units']) && $card['units'] !== null) {
+            $n = (int) $card['units'];
+            $availCls = $n <= 0 ? ' out' : ($n <= 2 ? ' low' : '');
+            $availTxt = $n <= 0 ? __('Booked out', 'sales-igniter-rentals-bookings-lite') : sprintf(/* translators: %d: units available */ _n('%d unit available', '%d units available', $n, 'sales-igniter-rentals-bookings-lite'), $n);
+            $h .= '<span class="sib-pricing-avail' . $availCls . '"><i></i>' . esc_html($availTxt) . '</span>';
+        }
+        if (!empty($card['sub'])) {
+            $h .= '<span class="sib-pricing-sub">' . wp_kses_post($card['sub']) . '</span>';
+        }
+        // what the price covers, from whatever knows (the add-on: "Price for up to 2
+        // guests · $25 per extra guest per night")
+        if (!empty($card['notes']) && is_array($card['notes'])) {
+            foreach ($card['notes'] as $note) {
+                $h .= '<span class="sib-pricing-sub sib-pricing-note">' . wp_kses_post($note) . '</span>';
+            }
+        }
+        $h .= '<button type="button" class="sib-pricing-toggle" aria-expanded="true">' . esc_html__('Rates', 'sales-igniter-rentals-bookings-lite') . '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>';
+        $h .= '</div>';
+        $hasAddon = false;
+        foreach ($card['rows'] as $r) {
+            if (!empty($r['addon'])) {
+                $hasAddon = true;
+            }
+        }
+        if ($night) {
+            $perHead = $hasAddon ? __('Per night / extra', 'sales-igniter-rentals-bookings-lite') : __('Per night', 'sales-igniter-rentals-bookings-lite');
+        } else {
+            $perHead = $hasAddon ? __('Per day / extra', 'sales-igniter-rentals-bookings-lite') : __('Per day', 'sales-igniter-rentals-bookings-lite');
+        }
+        // the third column (the per-day equivalent, "then $20 / extra day") only when a row has one
+        $pers = [];
+        foreach ($card['rows'] as $i => $r) {
+            $per = '';
+            if (!empty($r['addon'])) {
+                // "then $20 / extra day" -- the add-on period in the singular
+                $addonPeriod = ($night && $r['addon']['period'] === 'd') ? 'n' : $r['addon']['period'];
+                $addonUnit = (new self())->periodWord(1, $addonPeriod);
+                $per = sprintf(/* translators: 1: add-on price, 2: add-on period */ __('then %1$s / extra %2$s', 'sales-igniter-rentals-bookings-lite'), wc_price($r['addon']['price']), ($r['addon']['number'] > 1 ? $r['addon']['number'] . ' ' : '') . $addonUnit);
+            } elseif ($r['unit'] === 'hour') {
+                $per = $r['number'] > 1 ? sprintf(/* translators: %s: price */ __('%s / hour', 'sales-igniter-rentals-bookings-lite'), wc_price($r['price'] / max(1, $r['number']))) : '';
+            } elseif ($r['days'] > 1) {
+                $per = $night
+                    ? sprintf(/* translators: %s: price */ __('%s / night', 'sales-igniter-rentals-bookings-lite'), wc_price($r['price'] / $r['days']))
+                    : sprintf(/* translators: %s: price */ __('%s / day', 'sales-igniter-rentals-bookings-lite'), wc_price($r['price'] / $r['days']));
+            }
+            $pers[$i] = $per;
+        }
+        $showPer = '' !== implode('', $pers);
+        $h .= '<table class="sib-rates' . ($showPer ? '' : ' sib-rates--two') . '"><thead><tr><th>' . esc_html__('Period', 'sales-igniter-rentals-bookings-lite') . '</th><th>' . esc_html__('Price', 'sales-igniter-rentals-bookings-lite') . '</th>' . ($showPer ? '<th>' . esc_html($perHead) . '</th>' : '') . '</tr></thead><tbody>';
+        foreach ($card['rows'] as $i => $r) {
+            $h .= '<tr' . (!empty($r['best']) ? ' class="best"' : '') . '><td>' . esc_html($r['label']) . '</td><td>' . wc_price($r['price']) . '</td>' . ($showPer ? '<td class="per">' . wp_kses_post($pers[$i]) . '</td>' : '') . '</tr>';
+        }
+        // fees on top of the rates (the add-on's extra guest, pet, child price): label | price | how it is charged
+        if (!empty($card['extra_rows']) && is_array($card['extra_rows'])) {
+            foreach ($card['extra_rows'] as $r) {
+                $price = (isset($r['price']) && null !== $r['price'] && '' !== $r['price']) ? wc_price($r['price']) : '';
+                // "per night" / "per stay" with the price: the third column is the rates' per-day figure
+                $per   = (string) ($r['per'] ?? '');
+                $h .= '<tr class="sib-rates-extra"><td>' . esc_html((string) ($r['label'] ?? '')) . '</td><td>' . $price . ('' !== $per ? ' <span class="sib-rates-per">' . esc_html($per) . '</span>' : '') . '</td>' . ($showPer ? '<td class="per"></td>' : '') . '</tr>';
+            }
+        }
+        $h .= '</tbody></table></div>';
+        return $h;
+    }
+
+}

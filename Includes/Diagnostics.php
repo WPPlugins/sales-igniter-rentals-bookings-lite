@@ -1,0 +1,446 @@
+<?php
+
+namespace Sibooking\Includes;
+
+use Sibooking\ActivateDeactivate;
+use Sibooking\Model\AdminAlerts;
+use Sibooking\Model\DataRemoval;
+use Sibooking\Model\Log;
+use Sibooking\Model\Migrations;
+use Sibooking\Model\Schema;
+
+/**
+ * Support diagnostics (review finding OBS-02): a "Rentals" section in WooCommerce >
+ * Status (and so in the system status report a shop pastes into a ticket), the same
+ * facts in Site Health > Info, and Site Health tests for what breaks bookings silently.
+ *
+ * Everything comes from report(), one list of rows [ key, label, value, status ]; an
+ * add-on appends its own rows on `sibooking_diagnostics`. The integrity checks are
+ * bounded queries (indexes, LIMIT), run only when one of these screens is opened.
+ * Nothing here prints a secret: no licence key, no API credential, no customer data
+ * beyond order numbers.
+ */
+class Diagnostics {
+
+    const OK    = 'ok';
+    const WARN  = 'warn';
+    const ERROR = 'error';
+
+    /** How far back a rental's end may be for its missing booking row to matter. */
+    const LOOKBACK_DAYS = 30;
+
+    public function init() {
+        add_action( 'woocommerce_system_status_report', [ $this, 'wc_status' ] );
+        add_filter( 'debug_information', [ $this, 'site_health_info' ] );
+        add_filter( 'site_status_tests', [ $this, 'site_health_tests' ] );
+    }
+
+    /* ------------------------------------------------------------ the rows */
+
+    /**
+     * @return array<int, array{key: string, label: string, value: string, status: string}>
+     */
+    public static function report() {
+        $rows = [];
+        $add  = static function ( $key, $label, $value, $status = self::OK ) use ( &$rows ) {
+            $rows[] = [ 'key' => $key, 'label' => $label, 'value' => (string) $value, 'status' => $status ];
+        };
+
+        // which copy of the base plugin is running
+        $root    = wp_normalize_path( untrailingslashit( SIBOOKING_PLUGIN_ROOT ) );
+        $rel     = ltrim( str_replace( wp_normalize_path( WP_PLUGIN_DIR ), '', $root ), '/' );
+        $bundled = function_exists( 'sibooking_lite_is_bundled' ) && sibooking_lite_is_bundled();
+        $add( 'lite_version', __( 'Base plugin (Lite)', 'sales-igniter-rentals-bookings-lite' ), sprintf(
+            /* translators: 1: version, 2: "bundled" or "standalone", 3: folder */
+            __( '%1$s, %2$s, in %3$s', 'sales-igniter-rentals-bookings-lite' ),
+            SIBOOKING_VERSION,
+            $bundled ? __( 'bundled in another plugin', 'sales-igniter-rentals-bookings-lite' ) : __( 'standalone', 'sales-igniter-rentals-bookings-lite' ),
+            $rel
+        ) );
+
+        // the custom-fields plugin every setting is read through
+        $add( 'custom_fields', __( 'Custom fields plugin', 'sales-igniter-rentals-bookings-lite' ), self::customFields() );
+
+        // tables: the schema stamp, verified before it was written (Model\Schema)
+        $failed = Schema::failure( 'lite' );
+        $stamp  = (string) get_option( 'sibooking_db_version' );
+        $noDbError = __( 'no database error recorded', 'sales-igniter-rentals-bookings-lite' );
+
+        $add( 'lite_schema', __( 'Base tables', 'sales-igniter-rentals-bookings-lite' ), $failed
+            ? sprintf( /* translators: 1: what is missing, 2: database error */ __( 'upgrade incomplete, missing %1$s (%2$s)', 'sales-igniter-rentals-bookings-lite' ), implode( ', ', (array) $failed['missing'] ), $failed['error'] ? $failed['error'] : $noDbError )
+            : ( ActivateDeactivate::schema_stamp() === $stamp ? sprintf( /* translators: %s: schema stamp */ __( 'up to date (%s)', 'sales-igniter-rentals-bookings-lite' ), $stamp ) : sprintf( /* translators: 1: stored stamp, 2: expected stamp */ __( 'upgrade pending (%1$s, expected %2$s)', 'sales-igniter-rentals-bookings-lite' ), $stamp ? $stamp : '-', ActivateDeactivate::schema_stamp() ) ),
+            $failed ? self::ERROR : ( ActivateDeactivate::schema_stamp() === $stamp ? self::OK : self::WARN )
+        );
+        foreach ( [ 'sibooking_bookings', 'sibooking_reminders' ] as $table ) {
+            $count = self::rows( $table );
+            $missingText = __( 'missing', 'sales-igniter-rentals-bookings-lite' );
+
+            $add( 'table_' . $table, sprintf( /* translators: %s: table name */ __( 'Table %s', 'sales-igniter-rentals-bookings-lite' ), $table ), null === $count ? $missingText : sprintf( /* translators: %s: number of rows */ _n( '%s row', '%s rows', $count, 'sales-igniter-rentals-bookings-lite' ), number_format_i18n( $count ) ), null === $count ? self::ERROR : self::OK );
+        }
+
+        // the migration runner, per plugin
+        foreach ( Migrations::steps() as $plugin => $steps ) {
+            $state   = Migrations::state( $plugin );
+            $pending = array_values( array_diff( array_keys( $steps ), array_keys( $state['done'] ) ) );
+            $value   = sprintf( /* translators: 1: steps done, 2: steps registered */ __( '%1$d of %2$d steps done', 'sales-igniter-rentals-bookings-lite' ), count( array_intersect( array_keys( $steps ), array_keys( $state['done'] ) ) ), count( $steps ) );
+            $status  = self::OK;
+            if ( $state['failed'] ) {
+                $errors = [];
+                foreach ( $state['failed'] as $id => $f ) {
+                    $errors[] = $id . ': ' . ( $f['error'] ?? '' );
+                }
+                $value .= '; ' . sprintf( /* translators: %s: step ids and errors */ __( 'failed: %s', 'sales-igniter-rentals-bookings-lite' ), implode( '; ', $errors ) );
+                $status = self::ERROR;
+            } elseif ( $pending ) {
+                $value .= '; ' . sprintf( /* translators: %s: step ids */ __( 'pending: %s', 'sales-igniter-rentals-bookings-lite' ), implode( ', ', $pending ) );
+                $status = self::WARN;
+            }
+            $add( 'migrations_' . $plugin, sprintf( /* translators: %s: plugin slug */ __( 'Upgrade steps (%s)', 'sales-igniter-rentals-bookings-lite' ), $plugin ), $value, $status );
+        }
+
+        // scheduled jobs
+        $missing = Scheduler::missing();
+        $jobs    = [];
+        if ( function_exists( 'as_next_scheduled_action' ) ) {
+            $next   = as_next_scheduled_action( Reminders::HOOK_SWEEP, [], Reminders::GROUP );
+            $jobs[] = Reminders::HOOK_SWEEP . ' ' . self::when( is_int( $next ) ? $next : 0 );
+        }
+        foreach ( Scheduler::cronHooks() as $hook ) {
+            $jobs[] = $hook . ' ' . self::when( (int) wp_next_scheduled( $hook ) );
+        }
+        $add( 'jobs', __( 'Reminder jobs (next run)', 'sales-igniter-rentals-bookings-lite' ), implode( '; ', $jobs ), $missing ? self::ERROR : self::OK );
+        $add( 'last_sweep', __( 'Last reminder sweep', 'sales-igniter-rentals-bookings-lite' ), self::lastSweep() );
+
+        // clock and checkout
+        $add( 'timezone', __( 'Store timezone', 'sales-igniter-rentals-bookings-lite' ), sprintf( /* translators: 1: timezone, 2: UTC offset, 3: store date and time now */ __( '%1$s (UTC%2$s), store time now %3$s', 'sales-igniter-rentals-bookings-lite' ), wp_timezone_string(), wp_date( 'P' ), \Sibooking\Model\Clock::nowString() ), '' === (string) get_option( 'timezone_string' ) ? self::WARN : self::OK );
+        // (a line between: a translators comment reaches the calls on the next line too)
+        $add( 'hpos', __( 'Order storage', 'sales-igniter-rentals-bookings-lite' ), self::hpos() ? __( 'High-performance order storage (HPOS)', 'sales-igniter-rentals-bookings-lite' ) : __( 'WordPress posts', 'sales-igniter-rentals-bookings-lite' ) );
+        $add( 'checkout', __( 'Checkout page', 'sales-igniter-rentals-bookings-lite' ), self::blockCheckout() ? __( 'Checkout block', 'sales-igniter-rentals-bookings-lite' ) : __( 'Classic shortcode', 'sales-igniter-rentals-bookings-lite' ) );
+
+        $add( 'debug_logging', __( 'Debug logging', 'sales-igniter-rentals-bookings-lite' ), Log::debugEnabled() ? __( 'on', 'sales-igniter-rentals-bookings-lite' ) : __( 'off (errors and warnings are always logged)', 'sales-igniter-rentals-bookings-lite' ) );
+
+        // problems the plugin raised itself
+        $alerts = AdminAlerts::all();
+        $add( 'alerts', __( 'Open alerts', 'sales-igniter-rentals-bookings-lite' ), $alerts ? implode( ' | ', array_map( static function ( $key, $a ) {
+            return $key . ' x' . (int) $a['count'] . ' (' . wp_date( 'Y-m-d H:i', (int) $a['last'] ) . ')';
+        }, array_keys( $alerts ), $alerts ) ) : __( 'none', 'sales-igniter-rentals-bookings-lite' ), $alerts ? self::WARN : self::OK );
+        $failures = self::initFailures();
+        $add( 'init_failures', __( 'Features that failed to start (24 h)', 'sales-igniter-rentals-bookings-lite' ), $failures ? implode( ' | ', $failures ) : __( 'none', 'sales-igniter-rentals-bookings-lite' ), $failures ? self::ERROR : self::OK );
+
+        // integrity
+        $noRow = self::linesWithoutBooking();
+        $add( 'lines_without_booking', __( 'Rental order lines without a booking row', 'sales-igniter-rentals-bookings-lite' ), $noRow ? sprintf( /* translators: 1: count, 2: order numbers */ __( '%1$d (orders %2$s)', 'sales-igniter-rentals-bookings-lite' ), count( $noRow ), implode( ', ', array_slice( array_unique( $noRow ), 0, 10 ) ) ) : '0', $noRow ? self::ERROR : self::OK );
+        $orphans = self::rowsOfDeletedOrders();
+        $add( 'orphan_rows', __( 'Booking rows of deleted orders', 'sales-igniter-rentals-bookings-lite' ), (string) $orphans, $orphans ? self::WARN : self::OK );
+        $reversed = self::rowsEndingBeforeStart();
+        $add( 'reversed_rows', __( 'Booking rows ending before they start', 'sales-igniter-rentals-bookings-lite' ), (string) $reversed, $reversed ? self::WARN : self::OK );
+        $clashes = self::clashedOrders();
+        $add( 'clashes', __( 'Orders flagged as double bookings (90 days)', 'sales-igniter-rentals-bookings-lite' ), $clashes ? implode( ', ', $clashes ) : '0', $clashes ? self::WARN : self::OK );
+
+        // the double opt-in that deletes everything (Kevin's answer to review Q8)
+        $warning = DataRemoval::warning();
+        $add( 'data_removal', __( 'Delete rental data on uninstall', 'sales-igniter-rentals-bookings-lite' ), $warning ? $warning : __( 'off: deleting the plugin keeps the data', 'sales-igniter-rentals-bookings-lite' ), $warning ? self::WARN : self::OK );
+
+        /**
+         * Rows of the Rentals diagnostics (WooCommerce > Status, Site Health > Info).
+         * Each: key, label, value (plain text), status ok | warn | error. Never a secret.
+         *
+         * @param array $rows
+         */
+        $rows = (array) apply_filters( 'sibooking_diagnostics', $rows );
+        return array_values( array_filter( $rows, static function ( $r ) {
+            return is_array( $r ) && isset( $r['key'], $r['label'], $r['value'] );
+        } ) );
+    }
+
+    /* ------------------------------------------------------------- screens */
+
+    public function wc_status() {
+        $rows = self::report();
+        ?>
+        <table class="wc_status_table widefat" cellspacing="0" id="status-sibooking">
+            <thead>
+                <tr><th colspan="3" data-export-label="Rentals"><h2><?php esc_html_e( 'Rentals', 'sales-igniter-rentals-bookings-lite' ); ?></h2></th></tr>
+            </thead>
+            <tbody>
+            <?php foreach ( $rows as $row ) : ?>
+                <tr>
+                    <td data-export-label="<?php echo esc_attr( $row['key'] ); ?>"><?php echo esc_html( $row['label'] ); ?>:</td>
+                    <td class="help">&nbsp;</td>
+                    <td>
+                        <?php if ( self::ERROR === ( $row['status'] ?? '' ) ) : ?>
+                            <mark class="error"><span class="dashicons dashicons-warning"></span> <?php echo esc_html( $row['value'] ); ?></mark>
+                        <?php elseif ( self::WARN === ( $row['status'] ?? '' ) ) : ?>
+                            <mark class="error" style="color:#996800"><span class="dashicons dashicons-info"></span> <?php echo esc_html( $row['value'] ); ?></mark>
+                        <?php else : ?>
+                            <?php echo esc_html( $row['value'] ); ?>
+                        <?php endif; ?>
+                    </td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+        <?php
+    }
+
+    /** @param array $info */
+    public function site_health_info( $info ) {
+        $fields = [];
+        foreach ( self::report() as $row ) {
+            $fields[ $row['key'] ] = [
+                'label' => $row['label'],
+                'value' => ( self::OK === $row['status'] ? '' : ( self::ERROR === $row['status'] ? '[!] ' : '[?] ' ) ) . $row['value'],
+            ];
+        }
+        $info['sibooking'] = [
+            'label'  => __( 'Rentals', 'sales-igniter-rentals-bookings-lite' ),
+            'fields' => $fields,
+        ];
+        return $info;
+    }
+
+    /** @param array $tests */
+    public function site_health_tests( $tests ) {
+        $tests['direct']['sibooking_reminder_jobs'] = [ 'label' => __( 'Rental reminder jobs are scheduled', 'sales-igniter-rentals-bookings-lite' ), 'test' => [ $this, 'test_jobs' ] ];
+        $tests['direct']['sibooking_tables']        = [ 'label' => __( 'Rental tables are up to date', 'sales-igniter-rentals-bookings-lite' ), 'test' => [ $this, 'test_tables' ] ];
+        $tests['direct']['sibooking_init']          = [ 'label' => __( 'Every rental feature started', 'sales-igniter-rentals-bookings-lite' ), 'test' => [ $this, 'test_init' ] ];
+        return $tests;
+    }
+
+    public function test_jobs() {
+        $missing = Scheduler::missing();
+        return self::result( 'sibooking_reminder_jobs', $missing ? 'critical' : 'good',
+            $missing ? __( 'Some rental reminder jobs are not scheduled', 'sales-igniter-rentals-bookings-lite' ) : __( 'Rental reminder jobs are scheduled', 'sales-igniter-rentals-bookings-lite' ),
+            $missing
+                ? sprintf( /* translators: %s: job names */ __( 'Missing: %s. Pickup and return reminders are not sent until they are. They are scheduled again automatically on the next admin page load; if this stays, check that WP-Cron and Action Scheduler run.', 'sales-igniter-rentals-bookings-lite' ), implode( ', ', $missing ) )
+                : __( 'The hourly reminder sweep and the daily reminder jobs are scheduled.', 'sales-igniter-rentals-bookings-lite' )
+        );
+    }
+
+    public function test_tables() {
+        $problems = [];
+        /**
+         * The plugins whose tables go through Model\Schema (a plugin built on this one
+         * adds its own slug), checked here for a failed upgrade.
+         *
+         * @param string[] $plugins
+         */
+        $plugins = (array) apply_filters( 'sibooking_schema_plugins', [ 'lite' ] );
+        foreach ( array_unique( array_filter( $plugins, 'is_string' ) ) as $plugin ) {
+            $failed = Schema::failure( $plugin );
+            if ( $failed ) {
+                $problems[] = $plugin . ': ' . implode( ', ', (array) $failed['missing'] );
+            }
+        }
+        foreach ( Migrations::steps() as $plugin => $steps ) {
+            foreach ( Migrations::state( $plugin )['failed'] as $id => $f ) {
+                $problems[] = $plugin . ' ' . $id . ': ' . ( $f['error'] ?? '' );
+            }
+        }
+        foreach ( [ 'sibooking_bookings' ] as $table ) {
+            if ( null === self::rows( $table ) ) {
+                $problems[] = $table;
+            }
+        }
+        return self::result( 'sibooking_tables', $problems ? 'critical' : 'good',
+            $problems ? __( 'The rental tables could not be upgraded', 'sales-igniter-rentals-bookings-lite' ) : __( 'Rental tables are up to date', 'sales-igniter-rentals-bookings-lite' ),
+            $problems
+                ? sprintf( /* translators: %s: what failed */ __( 'Problem: %s. Bookings keep working; the upgrade is retried every hour. WooCommerce > Status > Logs, source "sibooking", has the database error.', 'sales-igniter-rentals-bookings-lite' ), implode( '; ', $problems ) )
+                : __( 'Every rental table, column and index is in place, and no upgrade step has failed.', 'sales-igniter-rentals-bookings-lite' )
+        );
+    }
+
+    public function test_init() {
+        $failures = self::initFailures();
+        return self::result( 'sibooking_init', $failures ? 'critical' : 'good',
+            $failures ? __( 'Part of the rentals plugin failed to start', 'sales-igniter-rentals-bookings-lite' ) : __( 'Every rental feature started', 'sales-igniter-rentals-bookings-lite' ),
+            $failures
+                ? sprintf( /* translators: %s: the failures */ __( 'In the last 24 hours: %s. That part is switched off until the cause is fixed; the log (source "sibooking") has the details.', 'sales-igniter-rentals-bookings-lite' ), implode( ' | ', $failures ) )
+                : __( 'No rental feature failed to start in the last 24 hours.', 'sales-igniter-rentals-bookings-lite' )
+        );
+    }
+
+    private static function result( $test, $status, $label, $description ) {
+        return [
+            'label'       => $label,
+            'status'      => $status,
+            'badge'       => [ 'label' => __( 'Rentals', 'sales-igniter-rentals-bookings-lite' ), 'color' => 'critical' === $status ? 'red' : 'blue' ],
+            'description' => '<p>' . esc_html( $description ) . '</p>',
+            'actions'     => '',
+            'test'        => $test,
+        ];
+    }
+
+    /* -------------------------------------------------------------- facts */
+
+    /** @return string e.g. "Secure Custom Fields 6.4.1" */
+    public static function customFields() {
+        if ( ! class_exists( 'ACF' ) ) {
+            return __( 'none', 'sales-igniter-rentals-bookings-lite' );
+        }
+        $version = function_exists( 'acf_get_setting' ) ? (string) acf_get_setting( 'version' ) : '';
+        $file    = wp_normalize_path( ( new \ReflectionClass( 'ACF' ) )->getFileName() );
+        if ( false !== strpos( $file, 'secure-custom-fields' ) ) {
+            $name = 'Secure Custom Fields';
+        } elseif ( defined( 'ACF_PRO' ) && ACF_PRO ) {
+            $name = 'ACF Pro';
+        } else {
+            $name = 'ACF';
+        }
+        return trim( $name . ' ' . $version );
+    }
+
+    /** @return int|null rows, or null when the table is missing */
+    public static function rows( $table ) {
+        global $wpdb;
+        $name = $wpdb->prefix . $table;
+        // Diagnostics for WooCommerce > Status: read-only and prepared, run only when that screen is opened; not cached, so it shows the live state.
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery -- diagnostics, run when the status screen is opened
+        if ( ! $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $name ) ) ) ) {
+            return null;
+        }
+        return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $name ) );
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery
+    }
+
+    private static function when( $timestamp ) {
+        return $timestamp > 0 ? wp_date( 'Y-m-d H:i', $timestamp ) : __( 'NOT SCHEDULED', 'sales-igniter-rentals-bookings-lite' );
+    }
+
+    private static function lastSweep() {
+        if ( ! function_exists( 'as_get_scheduled_actions' ) ) {
+            return __( 'unknown (no Action Scheduler)', 'sales-igniter-rentals-bookings-lite' );
+        }
+        $done = as_get_scheduled_actions( [ 'hook' => Reminders::HOOK_SWEEP, 'group' => Reminders::GROUP, 'status' => \ActionScheduler_Store::STATUS_COMPLETE, 'per_page' => 1, 'orderby' => 'date', 'order' => 'DESC' ], 'objects' );
+        $last = $done ? reset( $done ) : null;
+        if ( ! $last ) {
+            return __( 'never', 'sales-igniter-rentals-bookings-lite' );
+        }
+        $date = $last->get_schedule() && method_exists( $last->get_schedule(), 'get_date' ) ? $last->get_schedule()->get_date() : null;
+        return $date ? wp_date( 'Y-m-d H:i', $date->getTimestamp() ) : __( 'done', 'sales-igniter-rentals-bookings-lite' );
+    }
+
+    public static function hpos() {
+        return class_exists( \Automattic\WooCommerce\Utilities\OrderUtil::class ) && \Automattic\WooCommerce\Utilities\OrderUtil::custom_orders_table_usage_is_enabled();
+    }
+
+    private static function blockCheckout() {
+        $page = function_exists( 'wc_get_page_id' ) ? (int) wc_get_page_id( 'checkout' ) : 0;
+        return $page > 0 && has_block( 'woocommerce/checkout', $page );
+    }
+
+    /** @return string[] "Class: error (date)" for init failures raised in the last 24 hours */
+    public static function initFailures() {
+        $out = [];
+        foreach ( AdminAlerts::all() as $key => $a ) {
+            if ( 0 === strpos( (string) $key, 'init-' ) && (int) $a['last'] > time() - DAY_IN_SECONDS ) {
+                $out[] = $a['message'] . ' (' . wp_date( 'Y-m-d H:i', (int) $a['last'] ) . ')';
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Order lines with rental dates, on an order that holds its rental (pending, on hold,
+     * processing, completed), whose rental has not been over for more than LOOKBACK_DAYS,
+     * and that have no booking row: units the shop can sell twice.
+     *
+     * @return string[] order numbers, one per line found (at most 200 looked at)
+     */
+    public static function linesWithoutBooking() {
+        global $wpdb;
+        $since    = gmdate( 'Y-m-d', strtotime( \Sibooking\Model\Clock::todayString() . ' -' . self::LOOKBACK_DAYS . ' days' ) );
+        $items    = $wpdb->prefix . 'woocommerce_order_items';
+        $meta     = $wpdb->prefix . 'woocommerce_order_itemmeta';
+        $bookings = $wpdb->prefix . 'sibooking_bookings';
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery -- diagnostics, bounded, run when the status screen is opened
+        if ( self::hpos() ) {
+            // Diagnostics for WooCommerce > Status: read-only and prepared, run only when that screen is opened; not cached, so it shows the live state.
+            $rows = $wpdb->get_results( $wpdb->prepare(
+                'SELECT oi.order_item_id AS item, oi.order_id AS o, pm.meta_value AS pid FROM %i oi
+                   JOIN %i mt ON mt.order_item_id = oi.order_item_id AND mt.meta_key = %s AND mt.meta_value >= %s
+                   JOIN %i pm ON pm.order_item_id = oi.order_item_id AND pm.meta_key = %s
+                   JOIN %i o ON o.id = oi.order_id AND o.status IN ( %s, %s, %s, %s )
+                   LEFT JOIN %i b ON b.order_id = oi.order_id AND b.delete_status = 0 AND ( b.item_id = oi.order_item_id OR b.item_id = 0 OR b.item_id IS NULL )
+                  WHERE oi.order_item_type = %s AND b.booking_id IS NULL
+                  LIMIT 200',
+                $items, $meta, 'sibooking-to', $since, $meta, '_product_id', $wpdb->prefix . 'wc_orders', 'wc-pending', 'wc-on-hold', 'wc-processing', 'wc-completed', $bookings, 'line_item'
+            ) );
+        } else {
+            $rows = $wpdb->get_results( $wpdb->prepare(
+                'SELECT oi.order_item_id AS item, oi.order_id AS o, pm.meta_value AS pid FROM %i oi
+                   JOIN %i mt ON mt.order_item_id = oi.order_item_id AND mt.meta_key = %s AND mt.meta_value >= %s
+                   JOIN %i pm ON pm.order_item_id = oi.order_item_id AND pm.meta_key = %s
+                   JOIN %i o ON o.ID = oi.order_id AND o.post_status IN ( %s, %s, %s, %s )
+                   LEFT JOIN %i b ON b.order_id = oi.order_id AND b.delete_status = 0 AND ( b.item_id = oi.order_item_id OR b.item_id = 0 OR b.item_id IS NULL )
+                  WHERE oi.order_item_type = %s AND b.booking_id IS NULL
+                  LIMIT 200',
+                $items, $meta, 'sibooking-to', $since, $meta, '_product_id', $wpdb->posts, 'wc-pending', 'wc-on-hold', 'wc-processing', 'wc-completed', $bookings, 'line_item'
+            ) );
+        }
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery
+        $out = [];
+        foreach ( (array) $rows as $row ) {
+            $product = wc_get_product( (int) $row->pid );
+            // a deleted product cannot be sold twice; a composite / bundle parent books its
+            // children, not itself; a product that stopped being a rental books nothing
+            if ( ! $product || $product->is_type( 'composite' ) || $product->is_type( 'bundle' ) || ! sibooking_is_booking( $product ) ) {
+                continue;
+            }
+            if ( wc_get_order_item_meta( (int) $row->item, '_sibooking-isbookingpurchase', true ) ) {
+                continue;
+            }
+            $order = wc_get_order( (int) $row->o );
+            $out[] = $order ? (string) $order->get_order_number() : (string) $row->o;
+        }
+        return $out;
+    }
+
+    /** @return int live booking rows whose order no longer exists */
+    public static function rowsOfDeletedOrders() {
+        global $wpdb;
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery -- diagnostics
+        if ( self::hpos() ) {
+            // Diagnostics for WooCommerce > Status: read-only and prepared, run only when that screen is opened; not cached, so it shows the live state.
+            return (int) $wpdb->get_var( $wpdb->prepare(
+                'SELECT COUNT(*) FROM %i b LEFT JOIN %i o ON o.id = b.order_id WHERE b.order_id > 0 AND b.is_booked = 1 AND b.delete_status = 0 AND o.id IS NULL',
+                $wpdb->prefix . 'sibooking_bookings', $wpdb->prefix . 'wc_orders'
+            ) );
+        }
+        return (int) $wpdb->get_var( $wpdb->prepare(
+            'SELECT COUNT(*) FROM %i b LEFT JOIN %i o ON o.ID = b.order_id WHERE b.order_id > 0 AND b.is_booked = 1 AND b.delete_status = 0 AND o.ID IS NULL',
+            $wpdb->prefix . 'sibooking_bookings', $wpdb->posts
+        ) );
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery
+    }
+
+    /** @return int live booking rows whose end is before their start */
+    public static function rowsEndingBeforeStart() {
+        global $wpdb;
+        // Diagnostics for WooCommerce > Status: read-only and prepared, run only when that screen is opened; not cached, so it shows the live state.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- diagnostics
+        return (int) $wpdb->get_var( $wpdb->prepare(
+            'SELECT COUNT(*) FROM %i WHERE delete_status = 0 AND is_booked = 1 AND end_datetime < start_datetime',
+            $wpdb->prefix . 'sibooking_bookings'
+        ) );
+    }
+
+    /** @return string[] order numbers of orders the post-write check flagged in the last 90 days */
+    public static function clashedOrders() {
+        $ids = wc_get_orders( [
+            'limit'        => 20,
+            'return'       => 'ids',
+            'status'       => array_keys( wc_get_order_statuses() ),
+            // At most 20 orders, and only when WooCommerce > Status is opened.
+            'meta_key'     => Order::CLASH_META, // phpcs:ignore WordPress.DB.SlowDBQuery -- 20 at most, only on the status screen
+            'meta_compare' => 'EXISTS',
+            'date_created' => '>' . ( time() - 90 * DAY_IN_SECONDS ),
+        ] );
+        $out = [];
+        foreach ( (array) $ids as $id ) {
+            $order = wc_get_order( $id );
+            $out[] = $order ? (string) $order->get_order_number() : (string) $id;
+        }
+        return $out;
+    }
+}

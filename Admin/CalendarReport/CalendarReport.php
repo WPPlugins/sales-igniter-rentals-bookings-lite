@@ -1,0 +1,120 @@
+<?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Bookings Calendar — month view. Default "Out / In" shows units going out and coming
+ * back per day, plus the marks of any booking state that has one
+ * (Model\BookingStates::calendar()); "By order" is the classic one-bar-per-booking view.
+ * Data: Ajax\CalendarReport; rendering: sibooking-fullcalendar.js.
+ */
+$sibooking_booking_data = (new Sibooking\Ajax\CalendarReport())->getAjaxUrlOnly();
+$sibooking_booking_data['nonce'] = wp_create_nonce('sibooking_full_calendar');
+$sibooking_booking_data['today'] = current_time('Y-m-d');
+$sibooking_booking_data['i18n'] = [
+    'out'        => __( 'going out', 'sales-igniter-rentals-bookings-lite' ),
+    'in'         => __( 'coming back', 'sales-igniter-rentals-bookings-lite' ),
+    'orders'     => __( 'Orders', 'sales-igniter-rentals-bookings-lite' ),
+    'customer'   => __( 'Customer', 'sales-igniter-rentals-bookings-lite' ),
+    'product'    => __( 'Items', 'sales-igniter-rentals-bookings-lite' ),
+    'none'       => __( 'Nothing moves on this day', 'sales-igniter-rentals-bookings-lite' ),
+    'loadFailed' => __( 'Could not load this day', 'sales-igniter-rentals-bookings-lite' ),
+    'copied'     => __( 'ICS link copied', 'sales-igniter-rentals-bookings-lite' ),
+    'copy'       => __( 'Copy', 'sales-igniter-rentals-bookings-lite' ),
+    'manual'     => __( 'Manual booking', 'sales-igniter-rentals-bookings-lite' ),
+    'due'        => __( 'due', 'sales-igniter-rentals-bookings-lite' ),
+    'close'      => __( 'Close', 'sales-igniter-rentals-bookings-lite' ),
+    'outLabel'   => __( 'Out', 'sales-igniter-rentals-bookings-lite' ),
+    'inLabel'    => __( 'In', 'sales-igniter-rentals-bookings-lite' ),
+];
+// the booking states that mark the calendar (another plugin's): key, label, glyph, class
+$sibooking_booking_data['marks'] = [];
+foreach ( \Sibooking\Model\BookingStates::calendar() as $sibooking_state => $sibooking_def ) {
+    $sibooking_booking_data['marks'][] = [
+        'key'    => $sibooking_state,
+        'label'  => $sibooking_def['label'],
+        'word'   => $sibooking_def['calendar']['word'],
+        'symbol' => $sibooking_def['calendar']['symbol'],
+        'css'    => $sibooking_def['calendar']['css'],
+        'due'    => $sibooking_def['calendar']['due'],
+    ];
+}
+
+// the feed's secret key: created on first visit, the same key after that
+$sibooking_ics_url = add_query_arg(
+    [
+        'action' => 'sibooking_export_bookings',
+        'key'    => (new \Sibooking\Includes\FieldGroups)->add_ics_export_field(),
+    ],
+    get_site_url()
+);
+?>
+<div class="wrap sib-wrap">
+    <h1 class="wp-heading-inline"><?php esc_html_e('Bookings Calendar','sales-igniter-rentals-bookings-lite') ?></h1>
+    <hr class="wp-header-end">
+
+    <?php wp_print_inline_script_tag( 'var sibooking = {}; sibooking.data = ' . wp_json_encode( $sibooking_booking_data ) . ';' ); ?>
+
+    <div class="sib-panel" id="sib-calendar-panel">
+        <div class="sib-titlerow">
+            <h1><?php esc_html_e('Bookings Calendar','sales-igniter-rentals-bookings-lite') ?></h1>
+            <span class="sib-count" id="sib-cal-count"></span>
+        </div>
+
+        <form id="filters">
+            <div class="sib-toolbar">
+                <div class="sib-stepper">
+                    <button type="button" id="sib-cal-prev" aria-label="<?php esc_attr_e('Previous month', 'sales-igniter-rentals-bookings-lite') ?>">‹</button>
+                    <span class="sib-range" id="sib-cal-range"></span>
+                    <button type="button" id="sib-cal-next" aria-label="<?php esc_attr_e('Next month', 'sales-igniter-rentals-bookings-lite') ?>">›</button>
+                </div>
+                <button type="button" class="sib-btn" id="sib-cal-today"><?php esc_html_e('Today','sales-igniter-rentals-bookings-lite') ?></button>
+                <div class="sib-seg" role="group" aria-label="<?php esc_attr_e('Calendar view', 'sales-igniter-rentals-bookings-lite') ?>" id="sib-cal-view">
+                    <button type="button" data-view="counts" aria-pressed="true"><?php esc_html_e('Out / In','sales-igniter-rentals-bookings-lite') ?></button>
+                    <button type="button" data-view="orders" aria-pressed="false"><?php esc_html_e('By order','sales-igniter-rentals-bookings-lite') ?></button>
+                </div>
+                <span id="sib-cal-chips"></span>
+                <button type="button" class="sib-btn" data-sib-filters aria-expanded="false">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 5h18M6 12h12M10 19h4"/></svg>
+                    <?php esc_html_e('Filters','sales-igniter-rentals-bookings-lite') ?>
+                </button>
+                <span class="sib-grow"></span>
+                <span class="sib-ics">
+                    <span class="sib-lbl"><?php esc_html_e('ICS feed','sales-igniter-rentals-bookings-lite') ?></span>
+                    <input id="icsurl" type="text" dir="ltr" readonly value="<?php echo esc_url( $sibooking_ics_url ); ?>" aria-label="<?php esc_attr_e('ICS subscription URL', 'sales-igniter-rentals-bookings-lite') ?>">
+                    <button type="button" class="icsurlbtn" data-clipboard-target="#icsurl"><?php esc_html_e('Copy','sales-igniter-rentals-bookings-lite') ?></button>
+                </span>
+            </div>
+
+            <div class="sib-filters">
+                <?php
+                acf_form([
+                    'field_groups' => ['group_61e510f9d85b9'],
+                    'post_id'      => false,
+                    'form'         => false,
+                ]);
+                ?>
+                <div class="sib-toolbar sib-toolbar-sub" style="padding-left:0;padding-right:0">
+                    <button type="button" id="sib-cal-apply" class="sib-btn sib-primary"><?php esc_html_e('Apply filters', 'sales-igniter-rentals-bookings-lite') ?></button>
+                    <button type="button" id="sib-cal-clear" class="sib-btn sib-quiet"><?php esc_html_e('Clear', 'sales-igniter-rentals-bookings-lite') ?></button>
+                </div>
+            </div>
+            <input type="hidden" name="nonce" value="<?php echo esc_attr( wp_create_nonce('sibooking_full_calendar') ) ?>">
+        </form>
+
+        <div id="sibooking-calendar"></div>
+
+        <div class="sib-panelfoot">
+            <div class="sib-legend" id="sib-cal-legend">
+                <span><span class="sib-cal-key sib-out">↑ Out 3</span> <?php esc_html_e('units going out','sales-igniter-rentals-bookings-lite') ?></span>
+                <span><span class="sib-cal-key sib-in">↓ In 2</span> <?php esc_html_e('units coming back','sales-igniter-rentals-bookings-lite') ?></span>
+                <?php // a booking state's mark: shown by the script once the month has one ?>
+                <?php foreach ( $sibooking_booking_data['marks'] as $sibooking_mark ) : ?>
+                <span id="sib-cal-key-<?php echo esc_attr( $sibooking_mark['key'] ); ?>" data-sib-mark="<?php echo esc_attr( $sibooking_mark['key'] ); ?>" style="display:none"><span class="sib-cal-key <?php echo esc_attr( $sibooking_mark['css'] ); ?>"><?php echo esc_html( trim( $sibooking_mark['symbol'] . ' ' . $sibooking_mark['label'] ) ); ?> 1</span> <?php echo esc_html( $sibooking_mark['word'] ); ?></span>
+                <?php endforeach; ?>
+                <span><?php esc_html_e('Click a day to list the orders','sales-igniter-rentals-bookings-lite') ?></span>
+            </div>
+        </div>
+    </div>
+</div>

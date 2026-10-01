@@ -1,0 +1,27 @@
+/*
+ * Stays of nights (Includes\Stays): the check-in / check-out times line under the calendar,
+ * the explanation of a tapped refused day and the polite announcement of the choice
+ * (sibooking-stay-ui.js). Logical properties only (RtlLayoutTest).
+ */
+.sib-stay-times {
+    margin-block-start: 6px;
+    font-size: 12px;
+    color: var(--sib-muted, #5b5f66);
+}
+.sib-stay-hint:empty,
+.sib-stay-live:empty {
+    display: none;
+}
+.sib-stay-hint,
+.sib-stay-live {
+    margin-block-start: 6px;
+    font-size: 13px;
+    color: var(--sib-ink, #242424);
+}
+.sib-stay-hint {
+    padding-block: 6px;
+    padding-inline: 10px;
+    border-inline-start: 3px solid var(--sib-warn, #965e00);
+    background: var(--sib-warn-bg, #fdf3e0);
+    border-radius: 4px;
+}

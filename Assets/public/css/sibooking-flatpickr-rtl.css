@@ -1,0 +1,138 @@
+/**
+ * flatpickr 4.6.13 -- right-to-left corrections.
+ *
+ * This is NOT a generated mirror of one of our stylesheets. Everything we own
+ * is written in logical properties and needs no second file. This file exists
+ * because flatpickr is vendored third-party CSS we do not edit, and it does not
+ * support RTL: `.flatpickr-calendar` sets `direction: ltr` outright (see
+ * flatpickr-4.6.13.css line 10), so the calendar stays left-to-right inside an
+ * otherwise mirrored page. The library's JS has no `rtl` option at all -- grep
+ * it. The `/*rtl:begin:ignore*\/` markers in its stylesheet are instructions to
+ * a downstream RTLCSS run, not RTL support.
+ *
+ * Enqueued only when is_rtl(), so a left-to-right shop never downloads it and
+ * cannot be affected by it.
+ *
+ * Deliberately scoped to `.flatpickr-calendar` rather than to our `.sib-fp`
+ * skin: flatpickr is initialised from four places (the storefront pickers in
+ * sibookingCalendarUi.js and the legacy sibookingFlatpickr.js, the admin
+ * booking editor, and the order-screen date editor) and they do not all carry
+ * the same wrapper class. One rule set covers every instance, present and future.
+ */
+
+/* ------------------------------------------------------------------ direction
+   The one line that matters. Everything below is repair for what it changes.
+   The day grid and the weekday header are both `display:flex; flex-wrap:wrap`,
+   so they mirror correctly and in step for free once direction is right. */
+.flatpickr-calendar {
+	direction: rtl;
+}
+
+.flatpickr-calendar .dayContainer {
+	text-align: start;
+}
+
+/* --------------------------------------------------------------- month nav
+   flatpickr positions these absolutely with physical left/right, which do not
+   follow `direction`. In an RTL calendar "previous month" belongs on the right. */
+.flatpickr-months .flatpickr-prev-month.flatpickr-prev-month,
+.flatpickr-months .flatpickr-next-month.flatpickr-prev-month {
+	left: auto;
+	right: 0;
+}
+
+.flatpickr-months .flatpickr-prev-month.flatpickr-next-month,
+.flatpickr-months .flatpickr-next-month.flatpickr-next-month {
+	right: auto;
+	left: 0;
+}
+
+/* The glyphs are inline SVG chevrons supplied through flatpickr's own
+   prevArrow / nextArrow options. Mirroring them in CSS beats overriding those
+   options at four separate init sites, and it keeps working if a fifth appears. */
+.flatpickr-months .flatpickr-prev-month svg,
+.flatpickr-months .flatpickr-next-month svg {
+	transform: scaleX(-1);
+}
+
+/* The little pointer on a popup calendar. */
+.flatpickr-calendar:before,
+.flatpickr-calendar:after {
+	left: auto;
+	right: 22px;
+}
+
+.flatpickr-calendar.rightMost:before,
+.flatpickr-calendar.arrowRight:before,
+.flatpickr-calendar.rightMost:after,
+.flatpickr-calendar.arrowRight:after {
+	right: auto;
+	left: 22px;
+}
+
+.flatpickr-calendar.arrowCenter:before,
+.flatpickr-calendar.arrowCenter:after {
+	left: 50%;
+	right: 50%;
+}
+
+/* ------------------------------------------------------------ numbers stay LTR
+   Two places inside the calendar are numeric, not linguistic, and must NOT
+   mirror. Without these the time row renders minutes before hours -- a rental
+   at 09:30 reads as 30:09 -- and the year stepper puts its digits the wrong way
+   round. This is the part that "flatpickr inherits direction" would get wrong
+   even if the library did inherit it. */
+.flatpickr-time,
+.flatpickr-time .numInputWrapper,
+.flatpickr-current-month .numInputWrapper,
+.flatpickr-current-month input.cur-year {
+	direction: ltr;
+}
+
+/* The month name and year sit in one flex row; the name reads RTL, the year is
+   a number. Keep the row in reading order but let the year render LTR. */
+.flatpickr-current-month {
+	direction: rtl;
+}
+
+/* ------------------------------------------------------------ range highlight
+   The legacy picker (sibookingFlatpickr.js) uses flatpickr's own
+   `mode: 'range'`, so the library's physical range styling applies there. The
+   rounded cap belongs on the start of the range, which is the right-hand end
+   in RTL, and the shadow that bridges two adjacent cells points the other way. */
+.flatpickr-day.selected.startRange,
+.flatpickr-day.startRange.startRange,
+.flatpickr-day.endRange.startRange {
+	border-radius: 0 50px 50px 0;
+}
+
+.flatpickr-day.selected.endRange,
+.flatpickr-day.startRange.endRange,
+.flatpickr-day.endRange.endRange {
+	border-radius: 50px 0 0 50px;
+}
+
+.flatpickr-day.selected.startRange.endRange,
+.flatpickr-day.startRange.startRange.endRange,
+.flatpickr-day.endRange.startRange.endRange {
+	border-radius: 50px;
+}
+
+.flatpickr-day.selected.startRange + .endRange:not(:nth-child(7n+1)),
+.flatpickr-day.startRange.startRange + .endRange:not(:nth-child(7n+1)),
+.flatpickr-day.endRange.startRange + .endRange:not(:nth-child(7n+1)) {
+	box-shadow: 10px 0 0 #569ff7;
+}
+
+/* `:nth-child(7n+1)` / `(7n+7)` keep working untouched: flatpickr emits days in
+   date order and only the visual flow reverses, so "first cell of the week" is
+   still the first child. Only the direction of the bridging shadow changes. */
+.flatpickr-calendar.multiMonth .flatpickr-days .dayContainer:nth-child(n+2) .flatpickr-day.inRange:nth-child(7n+1) {
+	box-shadow: 2px 0 0 #e6e6e6, -5px 0 0 #e6e6e6;
+}
+
+/* The week-number column sits at the inline start of the grid. */
+.flatpickr-calendar .hasWeeks .dayContainer {
+	border-left: 1px solid #e6e6e6;
+	border-right: 0;
+}

@@ -1,0 +1,20 @@
+/* Booking add / edit page date pickers (Includes\BookingEditAssets, booking-edit.js).
+   The storefront skin (sibooking-calendar-ui.css) styles the calendars, which sit in
+   .sib-be-cals on <body> so the card / panel overflow never clips them. The host is
+   display:contents: it exists for the .sib-style-* selectors only and makes no box, so
+   flatpickr's page-coordinate positioning lands each calendar under its own input. */
+.sib-be-cals{display:contents}
+.sib-be-picker{max-width:420px}
+.sib-be-picker .sib-be-input{width:100%;max-width:420px;min-height:32px;border-radius:7px;border:1px solid #cfc8bd;padding:4px 10px;font-size:13px;background:#fff}
+.sib-be-picker .sib-be-input:focus{border-color:var(--sib-accent,#d9660f);box-shadow:0 0 0 1px var(--sib-accent,#d9660f);outline:none}
+.sib-be-cals .sib-fp .flatpickr-current-month{display:flex;justify-content:center;align-items:baseline;gap:6px;white-space:nowrap;padding:0}
+.sib-be-cals .sib-fp .flatpickr-current-month .numInputWrapper{width:auto}
+/* the time row: large, dark and clearly a control, with the hour highlighted in the accent */
+.sib-be-cals .sib-fp.flatpickr-calendar.hasTime .flatpickr-time{height:52px;line-height:52px;max-height:52px;border-top:1px solid rgba(0,0,0,.09);background:#fff;border-radius:0 0 var(--sib-radius,10px) var(--sib-radius,10px)}
+.sib-be-cals .sib-fp .flatpickr-time .numInputWrapper{height:52px}
+.sib-be-cals .sib-fp .flatpickr-time input,.sib-be-cals .sib-fp .flatpickr-time .flatpickr-am-pm{height:52px;line-height:52px;font-size:17px;font-weight:600;color:#1c2129;background:transparent}
+.sib-be-cals .sib-fp .flatpickr-time .flatpickr-time-separator{height:52px;line-height:52px;font-size:17px;font-weight:600;color:#1c2129}
+.sib-be-cals .sib-fp .flatpickr-time input:hover,.sib-be-cals .sib-fp .flatpickr-time input:focus,.sib-be-cals .sib-fp .flatpickr-time .flatpickr-am-pm:hover,.sib-be-cals .sib-fp .flatpickr-time .flatpickr-am-pm:focus{background:rgba(var(--sib-accent-rgb,217,102,15),.1);color:#1c2129}
+.sib-be-cals .sib-fp .flatpickr-time input::selection{background:rgba(var(--sib-accent-rgb,217,102,15),.25)}
+.sib-be-cals .sib-fp .flatpickr-time .numInputWrapper span.arrowUp:after{border-bottom-color:#1c2129}
+.sib-be-cals .sib-fp .flatpickr-time .numInputWrapper span.arrowDown:after{border-top-color:#1c2129}
