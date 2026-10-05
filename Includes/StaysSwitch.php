@@ -87,7 +87,7 @@ class StaysSwitch {
     public static function backToDaysConflicts( $productId ) {
         $capacity = Api::capacity( (int) $productId );
         $stays    = self::futureRows( $productId, true );
-        if ( ! $stays || $capacity >= 99999 ) {
+        if ( ! $stays || $capacity >= \Sibooking\Model\Inventory::UNLIMITED ) {
             return [];
         }
         $extended = []; // day => units the extended stays add on top of what is booked today

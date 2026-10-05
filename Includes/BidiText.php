@@ -43,6 +43,14 @@ class BidiText {
 	 * @return string[]
 	 */
 	public static function domains() {
+		/**
+		 * The text domains whose strings get right-to-left isolation of numbers and ranges; an add-on with its
+		 * own domain adds it here.
+		 *
+		 * @since 1.0.5
+		 *
+		 * @param string[] $domains
+		 */
 		return (array) apply_filters( 'sibooking_bidi_text_domains', [
 			'sales-igniter-rentals-bookings-lite',
 		] );

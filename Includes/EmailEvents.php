@@ -33,37 +33,50 @@ class EmailEvents
     }
 
     /**
-     * Kept as public API -- customers and add-ons call these directly -- but the work
-     * now happens in Includes\Reminders, which queues through a table with a UNIQUE
-     * key instead of emailing straight out of a day-granularity match. Calling either
-     * one twice in a day no longer sends two emails.
+     * Legacy public API. The work happens in Includes\Reminders, which queues through a
+     * table with a UNIQUE key instead of emailing straight out of a day-granularity
+     * match; calling either one twice in a day does not send two emails. Nothing in
+     * the plugins calls these (DEAD-03); they go in a later release.
+     *
+     * @deprecated 1.0.13 Use ( new \Sibooking\Includes\Reminders() )->sweep( [ Rule::KIND_RETURN ] ).
      */
     public function send_return_reminder() {
+        _deprecated_function( __METHOD__, '1.0.13', 'Sibooking\\Includes\\Reminders::sweep()' );
         (new Reminders())->sweep([ Rule::KIND_RETURN ]);
     }
 
+    /** @deprecated 1.0.13 Use ( new \Sibooking\Includes\Reminders() )->sweep( [ Rule::KIND_PICKUP ] ). */
     public function send_pickup_reminder()
     {
+        _deprecated_function( __METHOD__, '1.0.13', 'Sibooking\\Includes\\Reminders::sweep()' );
         (new Reminders())->sweep([ Rule::KIND_PICKUP ]);
     }
 
+    /** @deprecated 1.0.13 Includes\Cron schedules the daily reminder hooks. */
     public function add_pickup_reminder_to_wp_cron(){
+        _deprecated_function( __METHOD__, '1.0.13' );
         if (!wp_next_scheduled('sibooking_pickup_reminder')) {
             wp_schedule_event(time(), 'daily', 'sibooking_pickup_reminder');
         }
     }
 
+    /** @deprecated 1.0.13 Includes\Cron schedules the daily reminder hooks. */
     public function remove_pickup_reminder_from_wp_cron(){
+        _deprecated_function( __METHOD__, '1.0.13' );
         wp_clear_scheduled_hook('sibooking_pickup_reminder');
     }
 
+    /** @deprecated 1.0.13 Includes\Cron schedules the daily reminder hooks. */
     public function add_return_reminder_to_wp_cron(){
+        _deprecated_function( __METHOD__, '1.0.13' );
         if (!wp_next_scheduled('sibooking_return_reminder')) {
             wp_schedule_event(time(), 'daily', 'sibooking_return_reminder');
         }
     }
 
+    /** @deprecated 1.0.13 Includes\Cron schedules the daily reminder hooks. */
     public function remove_return_reminder_from_wp_cron(){
+        _deprecated_function( __METHOD__, '1.0.13' );
         wp_clear_scheduled_hook('sibooking_return_reminder');
     }
 
@@ -77,6 +90,8 @@ class EmailEvents
          * The WooCommerce emails of this plugin, and of plugins built on it: add yours here
          * (class name => WC_Email instance). Each one's "BCC admin recipient(s)" setting
          * (`adminbcc`) is honoured.
+         *
+         * @since 1.0.2
          *
          * @param \WC_Email[] $emails
          */

@@ -85,9 +85,22 @@
 	}
 	refresh();
 
+	function pick(obj, keys) {
+		var out = {};
+		keys.forEach(function (k) { if (Object.prototype.hasOwnProperty.call(obj, k)) { out[k] = obj[k]; } });
+		return out;
+	}
+
 	function apply(r) {
 		if (!r || !r.success || !r.data) { return; }
 		var fresh = r.data;
+		// The page's data was replaced while this was on its way: a variable rental's chosen
+		// variation (variation.js) has stock and bookings of its own, which the product's must
+		// not overwrite. Only what belongs to the visitor is taken over then.
+		var now = window.sibooking && window.sibooking.data;
+		if (now && send.productid && now.productid && String(now.productid) !== String(send.productid)) {
+			fresh = pick(fresh, ['nonce', 'minDate', 'maxFutureDaysDate', 'sessionFromDate', 'sessionToDate', 'sessionGuests']);
+		}
 		var cal = window.SibookingCalendar;
 		var picked = cal && cal.siflatpickrstart && cal.siflatpickrstart.selectedDates.length
 			? moment(cal.siflatpickrstart.selectedDates[0]).format('YYYY-MM-DD')

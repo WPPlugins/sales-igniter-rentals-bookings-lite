@@ -31,6 +31,8 @@ final class RateLimit {
         /**
          * Whether this request is never limited. Shop staff by default.
          *
+         * @since 1.0.9
+         *
          * @param bool   $exempt
          * @param string $bucket
          */
@@ -39,6 +41,8 @@ final class RateLimit {
         }
         /**
          * Requests per window per client IP for a bucket (0: unlimited).
+         *
+         * @since 1.0.9
          *
          * @param int    $limit
          * @param string $bucket
@@ -75,6 +79,8 @@ final class RateLimit {
         $ip = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
         /**
          * The client address rate limits count by (behind a proxy, the address it forwards).
+         *
+         * @since 1.0.9
          *
          * @param string $ip REMOTE_ADDR
          */

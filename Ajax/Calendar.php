@@ -37,6 +37,19 @@ class Calendar {
         'turnover_dates',
     ];
 
+    /**
+     * The keys of VOLATILE_KEYS that belong to the visitor and the minute rather than to a
+     * product's stock: all a composite's or bundle's refresh returns (selectionParent()).
+     */
+    const VISITOR_KEYS = [
+        'minDate',
+        'maxFutureDaysDate',
+        'sessionFromDate',
+        'sessionToDate',
+        'sessionGuests',
+        'nonce',
+    ];
+
     /** Set while building a refresh payload: skip everything VOLATILE_KEYS does not need. */
     private $slim = false;
 
@@ -63,6 +76,8 @@ class Calendar {
          * The keys of the calendar data that a cached product page must fetch fresh:
          * live availability, dates measured from today, the visitor's own session.
          * A plugin that adds such a key to `sibooking_calendar_data` lists it here.
+         *
+         * @since 1.0.9
          *
          * @param string[] $keys
          */
@@ -106,7 +121,12 @@ class Calendar {
             foreach ( $composites as $composite ) {
                 if ( is_array( $composite ) && ! empty( $composite['product_id'] ) ) {
                     $ids[] = absint( $composite['product_id'] );
-                    $request['composite'][] = [ 'product_id' => absint( $composite['product_id'] ), 'quantity' => isset( $composite['quantity'] ) ? absint( $composite['quantity'] ) : 0 ];
+                    // a variable component or bundled item: the chosen variation's stock (1.0.13)
+                    $variation = isset( $composite['variation_id'] ) ? absint( $composite['variation_id'] ) : 0;
+                    if ( $variation ) {
+                        $ids[] = $variation;
+                    }
+                    $request['composite'][] = [ 'product_id' => absint( $composite['product_id'] ), 'variation_id' => $variation, 'quantity' => isset( $composite['quantity'] ) ? absint( $composite['quantity'] ) : 0 ];
                 }
             }
             // the composite or bundle product itself: its rental settings are the calendar's
@@ -168,16 +188,41 @@ class Calendar {
         return ! $product->get_parent_id() || ( $parent && 'publish' === $parent->get_status() );
     }
 
-    /** A product's after-buffer (Model\Buffer) in minutes: hours and days as they are set. */
+    /**
+     * A composite or bundle product: its calendar's stock is the selection's, loaded by
+     * composite.js / bundle.js through sibooking_calendar() with the chosen parts.
+     *
+     * @param int $productId
+     * @return bool
+     */
+    public static function selectionParent( $productId ) {
+        $product = $productId ? wc_get_product( $productId ) : null;
+        return $product && ( $product->is_type( 'composite' ) || $product->is_type( 'bundle' ) );
+    }
+
+    /** A product's after-buffer (Model\Buffer) in exact minutes (Model\Turnover). */
     public static function bufferAfterMinutes( $productId ) {
-        $after = ( new \Sibooking\Model\Buffer() )->getBufferAfter( $productId );
-        $qty   = is_array( $after ) && is_numeric( $after['quantity'] ?? null ) ? (float) $after['quantity'] : 0.0;
-        if ( $qty <= 0 ) {
-            return 0;
-        }
-        $type = strtolower( (string) ( $after['type'] ?? 'days' ) );
-        $per  = 0 === strpos( $type, 'min' ) ? 1 : ( 0 === strpos( $type, 'hour' ) ? 60 : 1440 );
-        return (int) round( $qty * $per );
+        return \Sibooking\Model\Turnover::afterMinutes( $productId );
+    }
+
+    /**
+     * The turnover a NEW rental of this product needs, in exact minutes, for the calendar
+     * rules (sibookingCalendarRules.js): add-to-cart widens the rental by it on both sides
+     * (Includes\Validation::bufferedWindow(), through Model\Buffer), so the slot grid of a
+     * time-of-day calendar and the start days / last end day of a date calendar do too -- a
+     * pick-up waits Before minutes after a reservation ends, a return comes After minutes
+     * before one starts. Read from the product the cart checks (a variation's parent). 0
+     * when $applies is false: a stay of nights, whose turnover is whole days (stayData()),
+     * the shop-wide widget, a composite.
+     *
+     * @return array{turnoverBeforeMinutes: int, turnoverAfterMinutes: int}
+     */
+    public static function turnoverMinutes( $productId, $applies ) {
+        $settingsId = \Sibooking\Model\Guests::fieldsId( (int) $productId );
+        return [
+            'turnoverBeforeMinutes' => $applies && $settingsId ? \Sibooking\Model\Turnover::beforeMinutes( $settingsId ) : 0,
+            'turnoverAfterMinutes'  => $applies && $settingsId ? \Sibooking\Model\Turnover::afterMinutes( $settingsId ) : 0,
+        ];
     }
 
     /**
@@ -201,9 +246,10 @@ class Calendar {
         // phpcs:disable WordPress.Security.NonceVerification.Recommended -- public, read-only (see the docblock)
         $variation = isset( $_GET['variationid'] ) ? absint( wp_unslash( $_GET['variationid'] ) ) : 0;
         $productid = $variation > 0 ? $variation : ( isset( $_GET['productid'] ) ? absint( wp_unslash( $_GET['productid'] ) ) : 0 );
-        $display   = isset( $_GET['display'] ) && 'global' === sanitize_key( wp_unslash( $_GET['display'] ) ) ? 'global' : null;
+        $display   = isset( $_GET['display'] ) ? sanitize_key( wp_unslash( $_GET['display'] ) ) : '';
+        $display   = in_array( $display, [ 'global', \Sibooking\Includes\GroupedRentals::DISPLAY ], true ) ? $display : null;
         // phpcs:enable WordPress.Security.NonceVerification.Recommended
-        if ( $display === null && ! self::isPublicProduct( $productid ) ) {
+        if ( 'global' !== $display && ! self::isPublicProduct( $productid ) ) {
             wp_send_json_error( [ 'message' => 'unknown product' ], 404 );
         }
         if ( ! \Sibooking\Model\RateLimit::hit( 'calendar' ) ) {
@@ -213,7 +259,29 @@ class Calendar {
         $fresh = \Sibooking\Model\ResponseCache::remember( 'calendar', [ 'fresh' => $productid, 'display' => $display, 'day' => \Sibooking\Model\Clock::todayString() ], function () use ( $productid, $display ) {
             return $this->getFreshData( $productid, $display );
         }, [ 'inventory', 'pricing' ] );
-        wp_send_json_success( array_intersect_key( $this->withVisitor( $fresh, $productid ), $fresh ) );
+        if ( null === $display && self::selectionParent( $productid ) ) {
+            // A composite's or bundle's stock is its chosen parts' (composite.js / bundle.js
+            // load it with every choice); the product's own would overwrite that selection
+            // when this answer arrives after it, offering every day (1.0.13).
+            $fresh = array_intersect_key( $fresh, array_flip( self::VISITOR_KEYS ) );
+        }
+        $answer = array_intersect_key( $this->withVisitor( $fresh, $productid, $display ), $fresh );
+        /**
+         * The cached-page refresh's answer for THIS visitor (sibooking_calendar_fresh, the one
+         * uncached request a product page makes). A plugin that prints something of its own
+         * for one visitor on the product page -- the location they chose, today's opening
+         * hours -- adds it here, so a page a full-page cache filled for someone else (or
+         * yesterday) is put right without a request of its own. Never stored by the response
+         * cache: built per request.
+         *
+         * @since 1.0.13
+         *
+         * @param array       $answer    the refresh's keys
+         * @param int         $productid the product (or variation) the page is for; 0 for the shop widget
+         * @param string|null $display   'global', 'grouped' or null (a product page)
+         */
+        $answer = (array) apply_filters( 'sibooking_calendar_fresh_answer', $answer, (int) $productid, $display );
+        wp_send_json_success( $answer );
     }
 
     /**
@@ -224,17 +292,22 @@ class Calendar {
      * @param array $data
      * @return array
      */
-    private function withVisitor( array $data, $productid = null ) {
+    private function withVisitor( array $data, $productid = null, $display = null ) {
+        $display   = $display ? $display : ( $data['displayType'] ?? null );
         $productid = $productid ? (int) $productid : ( ! empty( $data['productid'] ) ? (int) $data['productid'] : null );
+        // the date limits are the product's settings: a variation's parent (AVAIL-01)
+        $productid = $productid ? \Sibooking\Model\PricingSubject::of( $productid ) : $productid;
         $config    = new CalendarConfig();
+        // a grouped page's picker: the limits its rental children share (GroupedRentals::settings())
+        $group     = \Sibooking\Includes\GroupedRentals::DISPLAY === $display && $productid ? \Sibooking\Includes\GroupedRentals::settings( $productid ) : null;
         if ( array_key_exists( 'nonce', $data ) ) {
             $data['nonce'] = wp_create_nonce( 'sibooking-calendar' );
         }
         if ( array_key_exists( 'minDate', $data ) ) {
-            $data['minDate'] = $config->getStartDatePadding( $productid );
+            $data['minDate'] = $group ? $group['minDate'] : $config->getEarliestStart( $productid );
         }
         if ( array_key_exists( 'maxFutureDaysDate', $data ) ) {
-            $data['maxFutureDaysDate'] = $config->getMaxFutureDaysDate( $productid );
+            $data['maxFutureDaysDate'] = $group ? $group['maxFutureDaysDate'] : $config->getMaxFutureDaysDate( $productid );
         }
         if ( isset( WC()->session ) ) {
             if ( array_key_exists( 'sessionFromDate', $data ) ) {
@@ -288,174 +361,115 @@ class Calendar {
     public function getCalendarData($calendarDisplayType=null,$productid=null, array $excludeOrderIds = [], $stockId = 0, array $request = []){
 
         if ($calendarDisplayType === 'preview') {
-            /** This filter is documented at the end of this method. */
+            /**
+             * This filter is documented at the end of this method.
+             *
+             * @since 1.0.9
+             */
             return apply_filters('sibooking_calendar_data', $this->getPreviewCalendarData(), 0, 'preview', false);
         }
 
+        if ($calendarDisplayType === \Sibooking\Includes\GroupedRentals::DISPLAY) {
+            /**
+             * This filter is documented at the end of this method.
+             *
+             * @since 1.0.9
+             */
+            return apply_filters('sibooking_calendar_data', $this->groupedCalendarData((int) $productid), (int) $productid, $calendarDisplayType, $this->slim);
+        }
+
         $calendarConfig = new CalendarConfig();
-        $isComposite = false;
-        $isVariable = false;
-        $inventoryArray = [];
-        $fullyBookedDates = [];
-        $inventoryQuantity = 0;
+        [$productid, $isComposite, $stock] = $this->calendarStock($calendarDisplayType, $productid, $excludeOrderIds, $stockId, $request);
 
-        if(!empty($request['variationid'])){
-            $isVariable = true;
-            $variationid = absint($request['variationid']);
-        }
+        // the product whose rental settings apply: a variation's parent. The variation's own
+        // fields are empty (the field groups are on products only), so a variable product's
+        // calendar used to read no rental type, no padding, no lengths, no closed days and no
+        // buffers, and priced every day at the variation's empty rates ("$0" on each cell) while
+        // the cart and the quote used the parent (AVAIL-01, PRC-26). Stock still goes by the
+        // variation's pool ($productid / $stockId below).
+        $settingsId = $productid ? \Sibooking\Model\PricingSubject::of($productid) : $productid;
 
-        // composite product logic
-        if(!empty($request['composite']) && is_array($request['composite'])){
-            $composites = $request['composite'];
-            $isComposite = true;
-
-            foreach($composites as $composite){
-                $productid = $composite['product_id'];
-                if(empty($productid)) continue;
-                $quantity = $composite['quantity']; // quantity selected on composite by customer
-                if(!is_numeric($quantity) || $quantity < 1){
-                    continue; // default to 1 if not numeric or less than 1
-                }
-                $product = wc_get_product($productid);
-                $inventoryArrayComposite = $this->inventoryArray->getUpcomingInventoryArrayForProductId((int) $productid, $excludeOrderIds);
-                // No addBufferToInventoryArray() here: getInventoryArrayForProductId() builds the
-                // intervals from start_with_buffer_datetime / end_with_buffer_datetime, which the write
-                // path already widened by both turnover buffers (Model\Buffer, via Includes\Order).
-                // Applying them again double-counted every buffer on the storefront calendar.
-                // the same capacity every other path uses (review ARCH-02): stock 0 compared loosely equal
-                // to null and became 100000, and the sibooking_max_qty filter was never asked
-                $inventoryQuantity = (int) $this->inventory->getMaxQty($productid);
-                $fullyBookedDatesComposite = $this->inventory->getFullyBookedDays($productid, $inventoryArrayComposite);
-                $fullyBookedDatesComposite = $this->inventory->removeQuantityBelow($fullyBookedDatesComposite,$inventoryQuantity,$quantity);
-                $inventoryArray = array_merge($inventoryArray, $inventoryArrayComposite);
-                $fullyBookedDates = array_merge($fullyBookedDates,$fullyBookedDatesComposite);
-            }
-
-            // the composite or bundle product itself: min / max length, closed days, the rental
-            // type and the day prices are its settings (until 1.0.9 this read absint() of the
-            // composite[] list, which is 1 for any array, so they came from post 1)
-            $productid = isset($request['compositeid']) ? absint($request['compositeid']) : 0;
-        }
-
-
-        // regular product logic
-        if(!$isComposite && $calendarDisplayType != 'global'){
-            if(!$isVariable){
-                $product = wc_get_product($productid);
-                $productid = $product->get_id();
-            } else {
-                $productid = $variationid;
-                $product = wc_get_product($productid);
-            }
-            // the pool of stock the rows are counted in (Model\StockPool, DATA-03): a variation's
-            // own, its parent's, or the product's
-            $poolId = (int) $stockId > 0 ? (int) $stockId : (int) $productid;
-            // only bookings a date picker can still meet: see getUpcomingInventoryArrayForProductId()
-            $inventoryArray = $this->inventoryArray->getUpcomingInventoryArrayForProductId($poolId, $excludeOrderIds);
-            // No addBufferToInventoryArray() here: getInventoryArrayForProductId() builds the
-            // intervals from start_with_buffer_datetime / end_with_buffer_datetime, which the write
-            // path already widened by both turnover buffers (Model\Buffer, via Includes\Order).
-            // Applying them again double-counted every buffer on the storefront calendar.
-            // the same capacity every other path uses (review ARCH-02): stock 0 compared loosely equal
-                // to null and became 100000, and the sibooking_max_qty filter was never asked
-                $inventoryQuantity = (int) $this->inventory->getMaxQty($poolId);
-            $fullyBookedDates = $this->inventory->getFullyBookedDays($poolId, $inventoryArray);
-        }
-
-        if($calendarDisplayType == 'global'){
-            $productid = null;
-        }
-
-        $calendarType = \Sibooking\Model\RentalTypes::of($productid);
-        if ($calendarDisplayType == 'global') {
-            // the shortcode / category widget picks dates for the whole catalogue: with a
-            // null product id get_field() falls back to the current post, which on a
-            // category page is whatever product the loop left there. The widget is always
-            // an open start / end picker, with or without the time of day.
-            $calendarType = \Sibooking\Model\RentalTypes::usesTime($calendarType) ? \Sibooking\Model\RentalTypes::DATETIME : \Sibooking\Model\RentalTypes::DATE;
-        }
-        $storeopen = $calendarConfig->getStoreOpenTime();
-        $storeclose = $calendarConfig->getStoreCloseTime();
-        $minDate = $calendarConfig->getStartDatePadding($productid);
-        $maxFutureDaysDate = $calendarConfig->getMaxFutureDaysDate($productid);
-        $minLength = $calendarConfig->getMinBookingLength($productid);
-        $maxLength = $calendarConfig->getMaxBookingLength($productid);
-        $dateInputFormat = $calendarConfig->getDateInputFormat();
-        $sessionFromDate = '';
-        $sessionToDate = '';
-        $sessionGuests = null;
-        if(isset(WC()->session)){
-            $sessionFromDate = WC()->session->get('fromdate');
-            $sessionToDate = WC()->session->get('todate');
-            $remembered = WC()->session->get(\Sibooking\Model\Guests::SESSION_KEY);
-            if (is_array($remembered) && $remembered) {
-                $sessionGuests = \Sibooking\Model\Guests::normalize($remembered);
-                // a search remembered it (the add-on), or the last add to cart did (DatesCart)
-                $sessionGuests['searched'] = \Sibooking\Model\Guests::SOURCE_CART !== ($remembered[\Sibooking\Model\Guests::SOURCE_KEY] ?? '');
-            }
-        }
-        // the closed-day lists are configuration, not availability: a weekly repeat expands
-        // to ~150 ranges, and a refresh has no use for them
-        $disabledDates = $this->slim ? [] : (new DisabledDates())->get_disabled_dates_by_product($productid,true,'both');
-        $disabledDatesStart = $this->slim ? [] : (new DisabledDates())->get_disabled_dates_by_product($productid,true,'start');
-        $disabledDatesEnd = $this->slim ? [] : (new DisabledDates())->get_disabled_dates_by_product($productid,true,'end');
-        $dateInputFormatMoment = $calendarConfig->getDateInputFormatMoment();
-        $timeFormat = $calendarConfig->getTimeInputFormat();
-        $qtyinstock = 0;
-        if($calendarDisplayType != 'global') {
-            $qtyinstock = $this->inventory->getMaxQty((int) $stockId > 0 ? (int) $stockId : $productid);
-        }
+        $calendarType = $this->pickerType($settingsId, $calendarDisplayType);
+        $nightly = $productid && $calendarDisplayType !== 'global' ? \Sibooking\Model\Stay::nightly((int) $settingsId) : false;
+        // one product's own calendar (not the shop-wide widget, not a stay of nights, not a
+        // composite or bundle, whose reservations are its parts'): with a slot grid, or dates only
+        $ownCalendar = $productid && $calendarDisplayType !== 'global' && !$nightly && !$isComposite;
+        $timed = $ownCalendar && \Sibooking\Model\RentalTypes::usesTime($calendarType);
+        $dated = $ownCalendar && !$timed;
+        [$sessionFromDate, $sessionToDate, $sessionGuests] = $this->sessionSelection();
+        [$disabledDates, $disabledDatesStart, $disabledDatesEnd] = $this->closedDays($settingsId);
         $data = [
-            'qtyinstock' => $qtyinstock,
+            'qtyinstock' => $isComposite ? $stock['inventoryQuantity'] : ($calendarDisplayType != 'global' ? $this->inventory->getMaxQty((int) $stockId > 0 ? (int) $stockId : $productid) : 0),
             'disabled_dates' => $disabledDates,
             'disabled_dates_start' => $disabledDatesStart,
             'disabled_dates_end' => $disabledDatesEnd,
-            'fullybooked_dates' => $fullyBookedDates,
-            'inventoryArray' => $inventoryArray,
-            'inventoryQuantity' => $inventoryQuantity,
+            'fullybooked_dates' => $stock['fullyBookedDates'],
+            'inventoryArray' => $stock['inventoryArray'],
+            'inventoryQuantity' => $stock['inventoryQuantity'],
             'calendarType' => $calendarType,
             'productid' => (int) $productid,
             'displayType' => $calendarDisplayType === 'global' ? 'global' : '',
             'ajaxurl' => admin_url( 'admin-ajax.php' ),
             'nonce' => wp_create_nonce( 'sibooking-calendar' ),
-            'storeopen' => $storeopen,
-            'storeclose' => $storeclose,
-            'maxFutureDaysDate' => $maxFutureDaysDate,
-            'minDate' => $minDate,
-            'minLength' => $minLength,
-            'maxLength' => $maxLength,
-            'inputDateFormat'  => $dateInputFormat,
-            'inputDateFormatMoment' => $dateInputFormatMoment,
-            'inputTimeFormat' => $timeFormat,
+            'storeopen' => $calendarConfig->getStoreOpenTime(),
+            'storeclose' => $calendarConfig->getStoreCloseTime(),
+            'maxFutureDaysDate' => $calendarConfig->getMaxFutureDaysDate($settingsId),
+            // padding and the new rental's own Turnover Before, counted from now (1.0.13)
+            'minDate' => $calendarConfig->getEarliestStart($settingsId),
+            'minLength' => $calendarConfig->getMinBookingLength($settingsId),
+            'maxLength' => $calendarConfig->getMaxBookingLength($settingsId),
+            'inputDateFormat'  => $calendarConfig->getDateInputFormat(),
+            'inputDateFormatMoment' => $calendarConfig->getDateInputFormatMoment(),
+            'inputTimeFormat' => $calendarConfig->getTimeInputFormat(),
             'sessionFromDate' => $sessionFromDate,
             'sessionToDate' => $sessionToDate,
             'sessionGuests' => $sessionGuests,
             // "3 nights" or "3 days" in the booking bar (Includes\Price::lengthUnit())
-            'lengthUnit' => $productid ? \Sibooking\Includes\Price::lengthUnit($productid) : \Sibooking\Includes\Price::defaultPeriod(),
+            'lengthUnit' => $productid ? \Sibooking\Includes\Price::lengthUnit($settingsId) : \Sibooking\Includes\Price::defaultPeriod(),
             'isComposite' => $isComposite,
+            // a composite or bundle selection counted in whole combinations (compositeStock()):
+            // the calendar then applies the quantity rule to it like to one product's stock
+            'compositeUnits' => $isComposite,
+            // the chosen parts with too little stock for one combination (the page says the
+            // combination cannot be booked)
+            'unavailableParts' => $isComposite ? array_values(array_map('intval', $stock['unavailableParts'] ?? [])) : [],
             // a stay of nights (Model\Stay): the check-out day is free and the length is in
             // nights; the picker's rules and the add-on's presentation read this
-            'nightly' => $productid && $calendarDisplayType !== 'global' ? \Sibooking\Model\Stay::nightly((int) $productid) : false,
+            'nightly' => $nightly,
             'turnover_dates' => [],
             // the product's own after-buffer (turnaround) in minutes: the latest end the picker
             // offers leaves it before the next booking (sibookingCalendarRules.js maxDate())
-            'bufferAfterMinutes' => $productid && $calendarDisplayType !== 'global' ? self::bufferAfterMinutes((int) $productid) : 0,
+            'bufferAfterMinutes' => $productid && $calendarDisplayType !== 'global' ? self::bufferAfterMinutes((int) $settingsId) : 0,
+            // a time-of-day calendar with a slot grid (not a stay of nights, not the shop-wide
+            // widget): the grid, the pick-up days it greys and the latest return are worked out
+            // from the reservations and the new rental's own turnover (turnoverMinutes())
+            'timed' => $timed,
+            // a date calendar for one product: the start days it greys and the last end day are
+            // worked out the same way, on whole days (a date rental holds 00:00 to 23:59)
+            'dated' => $dated,
+            // a date calendar whose store lets a rental start on the day another is returned
+            // (Model\Buffer::startOnReturnDay()): a rental of two or more days holds up to its
+            // last day's 00:00, so that day is free to start on and a booked day can be an end
+            'returnDayFree' => $dated && \Sibooking\Model\Buffer::startOnReturnDay((int) $settingsId),
             // date picker selection + styler settings (Model\CalendarStyle); read by
             // sibookingCalendarUi.js, ignored by the previous picker
             'ui' => (new CalendarStyle())->getUiData(),
         ];
+        $data = array_merge($data, self::turnoverMinutes((int) $productid, $timed || $dated));
         if ($data['nightly']) {
             $data = array_merge($data, $this->stayData((int) $productid, (int) $stockId > 0 ? (int) $stockId : (int) $productid, $excludeOrderIds));
         }
         // 366 one-day prices through PriceCalculation, the most expensive part of the
         // payload and pure configuration: never rebuilt for a refresh
-        $data['dayPrices'] = $this->slim ? [] : $this->getDayPrices($productid, $calendarType, $isComposite, $calendarDisplayType, $data['ui']);
+        $data['dayPrices'] = $this->slim ? [] : $this->getDayPrices($settingsId, $calendarType, $isComposite, $calendarDisplayType, $data['ui']);
         /**
          * The date picker's data for one product (or the global widget), after it is
          * built and before it is printed on the page or returned by the refresh request.
          * An add-on may adjust it: the stock and closed days that apply to a location,
          * say, or the opening hours the time slots are cut to. Nothing in this plugin
          * listens.
+         *
+         * @since 1.0.9
          *
          * @param array       $data
          * @param int         $productid           0 for the global widget
@@ -464,6 +478,203 @@ class Calendar {
          *                                         returns Calendar::VOLATILE_KEYS
          */
         return apply_filters('sibooking_calendar_data', $data, (int) $productid, $calendarDisplayType, $this->slim);
+    }
+
+    /**
+     * The picker on a grouped page whose children are rentals (Includes\GroupedRentals): the
+     * same keys as a product's calendar, with no stock of its own (each child has its own,
+     * checked by GroupedRentals::check() once the dates are picked) and the limits the
+     * children share. `grouped.children` lists the rental children it books.
+     *
+     * @param int $groupId
+     * @return array
+     */
+    private function groupedCalendarData($groupId) {
+        $calendarConfig = new CalendarConfig();
+        $settings = \Sibooking\Includes\GroupedRentals::settings($groupId);
+        [$sessionFromDate, $sessionToDate, $sessionGuests] = $this->sessionSelection();
+        return [
+            'qtyinstock' => 0,
+            'disabled_dates' => $this->slim ? [] : $settings['closed']['both'],
+            'disabled_dates_start' => $this->slim ? [] : $settings['closed']['start'],
+            'disabled_dates_end' => $this->slim ? [] : $settings['closed']['end'],
+            'fullybooked_dates' => [],
+            'inventoryArray' => [],
+            'inventoryQuantity' => 0,
+            'calendarType' => $settings['calendarType'],
+            'productid' => (int) $groupId,
+            'displayType' => \Sibooking\Includes\GroupedRentals::DISPLAY,
+            'ajaxurl' => admin_url('admin-ajax.php'),
+            'nonce' => wp_create_nonce('sibooking-calendar'),
+            'storeopen' => $calendarConfig->getStoreOpenTime(),
+            'storeclose' => $calendarConfig->getStoreCloseTime(),
+            'maxFutureDaysDate' => $settings['maxFutureDaysDate'],
+            'minDate' => $settings['minDate'],
+            'minLength' => $settings['minLength'],
+            'maxLength' => $settings['maxLength'],
+            'inputDateFormat' => $calendarConfig->getDateInputFormat(),
+            'inputDateFormatMoment' => $calendarConfig->getDateInputFormatMoment(),
+            'inputTimeFormat' => $calendarConfig->getTimeInputFormat(),
+            'sessionFromDate' => $sessionFromDate,
+            'sessionToDate' => $sessionToDate,
+            'sessionGuests' => $sessionGuests,
+            'lengthUnit' => $settings['lengthUnit'],
+            'isComposite' => false,
+            'compositeUnits' => false,
+            'unavailableParts' => [],
+            'nightly' => false,
+            'turnover_dates' => [],
+            'bufferAfterMinutes' => 0,
+            'timed' => false,
+            'dated' => false,
+            'returnDayFree' => false,
+            'turnoverBeforeMinutes' => 0,
+            'turnoverAfterMinutes' => 0,
+            'ui' => (new CalendarStyle())->getUiData(),
+            'dayPrices' => [],
+            'grouped' => ['children' => $settings['children']],
+        ];
+    }
+
+    /**
+     * Whose stock the calendar shows and what it is: a composite or bundle selection (its parts),
+     * one product or variation (its pool of stock), or nothing for the shop-wide widget.
+     *
+     * @return array [ the product id the rest of the payload is for (null for the widget),
+     *                 is it a composite, [ inventoryArray, fullyBookedDates, inventoryQuantity ] ]
+     */
+    private function calendarStock($calendarDisplayType, $productid, array $excludeOrderIds, $stockId, array $request) {
+        $isComposite = !empty($request['composite']) && is_array($request['composite']);
+        if ($isComposite) {
+            [$productid, $stock] = $this->compositeStock($request, $excludeOrderIds);
+        } elseif ($calendarDisplayType != 'global') {
+            $productid = !empty($request['variationid']) ? absint($request['variationid']) : wc_get_product($productid)->get_id();
+            $stock = $this->productStock($productid, $stockId, $excludeOrderIds);
+        } else {
+            $stock = ['inventoryArray' => [], 'fullyBookedDates' => [], 'inventoryQuantity' => 0];
+        }
+        if ($calendarDisplayType == 'global') {
+            $productid = null;
+        }
+        return [$productid, $isComposite, $stock];
+    }
+
+    /**
+     * One product's or variation's stock, read from its pool (Model\StockPool, DATA-03): a
+     * variation's own, its parent's, or the product's; $stockId names the pool instead when set.
+     * Only bookings a date picker can still meet (getUpcomingInventoryArrayForProductId()).
+     */
+    private function productStock($productid, $stockId, array $excludeOrderIds) {
+        $poolId = (int) $stockId > 0 ? (int) $stockId : (int) $productid;
+        // No addBufferToInventoryArray() here: getInventoryArrayForProductId() builds the
+        // intervals from start_with_buffer_datetime / end_with_buffer_datetime, which the write
+        // path already widened by both turnover buffers (Model\Buffer, via Includes\Order).
+        // Applying them again double-counted every buffer on the storefront calendar.
+        $inventoryArray = $this->inventoryArray->getUpcomingInventoryArrayForProductId($poolId, $excludeOrderIds);
+        return [
+            'inventoryArray' => $inventoryArray,
+            'fullyBookedDates' => $this->inventory->getFullyBookedDays($poolId, $inventoryArray),
+            // the same capacity every other path uses (review ARCH-02): stock 0 compared loosely equal
+            // to null and became 100000, and the sibooking_max_qty filter was never asked
+            'inventoryQuantity' => (int) $this->inventory->getMaxQty($poolId),
+        ];
+    }
+
+    /**
+     * A composite or bundle selection: every part the customer chose (a quantity of at least 1),
+     * read as one product whose units are whole combinations (Model\CompositeStock, 1.0.13):
+     * `inventoryQuantity` is the most combinations the parts' stock makes, the intervals and
+     * days count combinations out, and `unavailableParts` names the parts with too little
+     * stock for one. Until 1.0.13 the parts' intervals were merged, each part was compared
+     * with its own stock for a quantity of 1 and the capacity sent was the last part's: the
+     * quantity box had no limit and a part with no stock left every day free.
+     * The product the rest of the payload is for is the composite or bundle itself: its min / max
+     * length, closed days, rental type and day prices (until 1.0.9 this read absint() of the
+     * composite[] list, which is 1 for any array, so they came from post 1).
+     *
+     * @return array [ int the composite's id (0 when not given), stock as calendarStock() ]
+     */
+    private function compositeStock(array $request, array $excludeOrderIds) {
+        $compositeId = isset($request['compositeid']) ? absint($request['compositeid']) : 0;
+        $parts = [];
+        foreach ($request['composite'] as $composite) {
+            // the chosen variation of a variable component or bundled item has its own stock
+            $partId = !empty($composite['variation_id']) ? (int) $composite['variation_id'] : (int) $composite['product_id'];
+            if (empty($partId)) continue;
+            $quantity = $composite['quantity']; // units of this part in one combination
+            if (!is_numeric($quantity) || $quantity < 1) {
+                continue; // a part not chosen (an optional component left empty)
+            }
+            $parts[] = [
+                'id' => $partId,
+                'per' => (int) $quantity,
+                'stock' => (int) $this->inventory->getMaxQty($partId),
+                'intervals' => $this->inventoryArray->getUpcomingInventoryArrayForProductId($partId, $excludeOrderIds),
+            ];
+        }
+        if (!$parts) {
+            // nothing chosen: no combination to check (the page says to choose first)
+            return [$compositeId, ['inventoryArray' => [], 'fullyBookedDates' => [], 'inventoryQuantity' => Inventory::UNLIMITED, 'unavailableParts' => []]];
+        }
+        // the selection as one product (Model\CompositeStock): its capacity is the most
+        // combinations the parts' stock makes, and a day is booked for a quantity of N when
+        // fewer than N combinations are left on it -- the same rule as one product's calendar
+        $combined = \Sibooking\Model\CompositeStock::combine($parts);
+        return [$compositeId, [
+            'inventoryArray' => $combined['intervals'],
+            'fullyBookedDates' => $combined['intervals'] ? $this->inventory->getFullyBookedDays($compositeId, $combined['intervals']) : [],
+            'inventoryQuantity' => $combined['capacity'],
+            'unavailableParts' => $combined['short'],
+        ]];
+    }
+
+    /**
+     * The rental type the picker runs: the product's. The shortcode / category widget picks
+     * dates for the whole catalogue: with a null product id get_field() falls back to the
+     * current post, which on a category page is whatever product the loop left there. The
+     * widget is always an open start / end picker, with or without the time of day.
+     */
+    private function pickerType($settingsId, $calendarDisplayType) {
+        $calendarType = \Sibooking\Model\RentalTypes::of($settingsId);
+        if ($calendarDisplayType == 'global') {
+            return \Sibooking\Model\RentalTypes::usesTime($calendarType) ? \Sibooking\Model\RentalTypes::DATETIME : \Sibooking\Model\RentalTypes::DATE;
+        }
+        return $calendarType;
+    }
+
+    /**
+     * What the visitor's session remembers: [ from date, to date, the party or null ]. The party
+     * says whether a search remembered it (the add-on) or the last add to cart did (DatesCart).
+     */
+    private function sessionSelection() {
+        if (!isset(WC()->session)) {
+            return ['', '', null];
+        }
+        $from = WC()->session->get('fromdate');
+        $to = WC()->session->get('todate');
+        $guests = null;
+        $remembered = WC()->session->get(\Sibooking\Model\Guests::SESSION_KEY);
+        if (is_array($remembered) && $remembered) {
+            $guests = \Sibooking\Model\Guests::normalize($remembered);
+            $guests['searched'] = \Sibooking\Model\Guests::SOURCE_CART !== ($remembered[\Sibooking\Model\Guests::SOURCE_KEY] ?? '');
+        }
+        return [$from, $to, $guests];
+    }
+
+    /**
+     * The closed-day lists: [ both ends, start only, end only ]. They are configuration, not
+     * availability: a weekly repeat expands to ~150 ranges, and a refresh has no use for them.
+     */
+    private function closedDays($settingsId) {
+        if ($this->slim) {
+            return [[], [], []];
+        }
+        $disabledDates = new DisabledDates();
+        return [
+            $disabledDates->get_disabled_dates_by_product($settingsId, true, 'both'),
+            $disabledDates->get_disabled_dates_by_product($settingsId, true, 'start'),
+            $disabledDates->get_disabled_dates_by_product($settingsId, true, 'end'),
+        ];
     }
 
     /**
@@ -516,13 +727,26 @@ class Calendar {
         if (\Sibooking\Model\RentalTypes::usesTime($calendarType)) {
             return [];
         }
+        // a variation is priced by its product's rates, as the cart prices it (PRC-26)
+        $productid = \Sibooking\Model\PricingSubject::of($productid);
         $calc = new \Sibooking\Model\PriceCalculation();
         $out = [];
         // the store's today (Model\Clock), so the first price is for a day a customer can still pick
         $day = new \DateTime(\Sibooking\Model\Clock::todayString(\Sibooking\Model\Clock::PRICING));
         for ($i = 0; $i < 366; $i++) {
             $d = $day->format('Y-m-d');
-            $price = $calc->calculatePrice($productid, $d . ' 00:00:00', $d . ' 23:59:00', ['source' => 'day_prices']);
+            // a price that cannot be worked out used to fail the whole calendar request (PRC-02): the
+            // failure is logged once and the calendar shows no day prices instead
+            $failed = false;
+            $price = \Sibooking\Model\PricingGuard::run(static function () use ($calc, $productid, $d) {
+                return $calc->calculatePrice($productid, $d . ' 00:00:00', $d . ' 23:59:00', ['source' => 'day_prices']);
+            }, ['product_id' => (int) $productid, 'start' => $d . ' 00:00:00', 'end' => $d . ' 23:59:00', 'path' => 'day_prices'], static function () use (&$failed) {
+                $failed = true;
+                return null;
+            });
+            if ($failed) {
+                return [];
+            }
             if (is_numeric($price)) {
                 $out[$d] = html_entity_decode(wp_strip_all_tags(wc_price((float) $price, ['decimals' => 0])), ENT_QUOTES, 'UTF-8');
             }
@@ -578,6 +802,8 @@ class Calendar {
             'sessionGuests' => null,
             'lengthUnit' => \Sibooking\Includes\Price::defaultPeriod(),
             'isComposite' => false,
+            'compositeUnits' => false,
+            'unavailableParts' => [],
             'ui' => (new CalendarStyle())->getUiData(),
             'dayPrices' => $this->previewDayPrices($m),
         ];

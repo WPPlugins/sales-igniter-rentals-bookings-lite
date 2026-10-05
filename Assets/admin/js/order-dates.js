@@ -9,6 +9,10 @@
  * selection is also mirrored into hidden sibooking_od[item][…] fields so the order's
  * Update button saves it too (AdminOrderDates::save_posted_dates).
  *
+ * A composite or bundle has one editor, on its own line (data-kit): the server checks and
+ * prices it with all its parts (AdminOrderDates::kit_check), and the parts' lines show their
+ * dates read-only ("follows the composite") with no editor of their own.
+ *
  * Everything is delegated from #woocommerce-order-items because WooCommerce
  * re-renders that box over AJAX after every item save.
  */
@@ -124,6 +128,12 @@
 				return '<input type="hidden" name="' + cfg.field + '[' + self.item + '][guests_' + esc(r.key) + ']" value="">';
 			}).join('');
 		}
+		// a composite or bundle: its parts move with it; an older order's parts may be on other dates
+		function kitBlock() {
+			if (!d.kit) { return ''; }
+			return (d.kit.moves ? '<div class="sib-od-kit">' + esc(d.kit.moves) + '</div>' : '') +
+				(d.kit.drift ? '<div class="sib-od-kit-drift" role="note">' + esc(d.kit.drift) + '</div>' : '');
+		}
 		var html = '<div class="sib-od-panel-inner">' +
 			'<div class="sib-od-head"><strong>' + esc(t.start) + ' ' + esc(t.arrow || '→') + ' ' + esc(t.end) + '</strong>' +
 			'<span class="sib-od-hint"></span>' +
@@ -132,6 +142,7 @@
 				'<i class="sib-od-sw sib-od-sw-full"></i>' + esc(t.legendFull) +
 				'<i class="sib-od-sw sib-od-sw-closed"></i>' + esc(t.legendClosed) +
 			'</span></div>' +
+			kitBlock() +
 			'<div class="sib-od-cals">' +
 				'<div class="sib-od-cal" data-side="start"><div class="sib-od-callabel">' + esc(t.start) + ' <b class="sib-od-picked"></b></div><div class="sib-od-fp"></div>' + timeField('start', timeOf(d.from) || d.store_open || '09:00') + '</div>' +
 				'<div class="sib-od-cal" data-side="end"><div class="sib-od-callabel">' + esc(t.end) + ' <b class="sib-od-picked"></b></div><div class="sib-od-fp"></div>' + timeField('end', timeOf(d.to) || d.store_close || '17:00') + '</div>' +
@@ -298,6 +309,15 @@
 			}
 		}
 		if (c.unchanged) { html += ' <span class="sib-od-muted">· ' + esc(t.unchanged) + '</span>'; }
+		// a composite's or bundle's parts priced on their own: their share of that price
+		if (c.kit && c.kit.parts) {
+			var own = c.kit.parts.filter(function (p) { return p.priced && p.total_html; });
+			if (own.length) {
+				html += '<div class="sib-od-kit-prices">' + own.map(function (p) {
+					return esc(p.name) + ' × ' + (parseInt(p.quantity, 10) || 1) + ': ' + p.total_html + ' <span class="sib-od-muted">(' + esc(t.pricedOwn) + ')</span>';
+				}).join(' · ') + '</div>';
+			}
+		}
 		html += '</div>';
 		$res.html(html);
 		var reprice = this.$wrap.find('.sib-od-reprice-cb').is(':checked');

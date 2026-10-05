@@ -55,6 +55,8 @@ trait CustomerLocale {
 		/**
 		 * The locale a reminder email renders in.
 		 *
+		 * @since 1.0.5
+		 *
 		 * @param string         $locale '' means "leave it to WooCommerce".
 		 * @param \WC_Order|null $order
 		 * @param \WC_Email      $email

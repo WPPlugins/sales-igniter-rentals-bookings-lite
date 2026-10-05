@@ -36,7 +36,6 @@ class DatesCart {
         add_filter('woocommerce_get_item_data', [$this, 'show_rent_cart'], 20, 2);
         add_action('woocommerce_checkout_create_order_line_item', [$this, 'add_booking_meta_to_order_item'], 10, 4);
         add_filter( 'woocommerce_order_item_get_formatted_meta_data', [$this, 'localize_dates'], 20, 3 );
-        //add_filter( 'woocommerce_order_item_display_meta_key', [$this,'format_key'], 20, 3 );
         add_filter( 'woocommerce_hidden_order_itemmeta', [$this, 'hide_booking_fields'], 20, 1 );
         add_action('woocommerce_ajax_add_order_item_meta', [$this, 'add_booking_to_admin_order'], 20, 3);
     }
@@ -201,7 +200,16 @@ class DatesCart {
         return '1' === $value || 'true' === $value;
     }
 
-    public function getDatesPostorGlobal(){
+    /**
+     * The rental dates of this request: the posted ones (or a Store API request's), else the
+     * shop-wide dates the visitor chose (the session's fromdate / todate).
+     *
+     * @param int $productId the product being added, when there is one: a date-only child of a
+     *                       grouped product leaves out the times its timed siblings were picked
+     *                       with (GroupedRentals::dropsTimes())
+     * @return string[] [ start, end ], or [] for no dates
+     */
+    public function getDatesPostorGlobal($productId = 0){
         self::$refused = false;
         $from = $this->input( 'sibooking-from' );
         if ( self::$refused ) {
@@ -210,6 +218,7 @@ class DatesCart {
             // turns this into a "reload the page" notice.
             return [];
         }
+        $dropTimes = $productId && GroupedRentals::dropsTimes( (int) $productId, $this->groupedRequestId() );
 
         $usingGlobalDates = false;
         // if added from category page uses global dates
@@ -223,7 +232,7 @@ class DatesCart {
         $from = $this->splitRangeValue($from, 'start');
 
         try {
-            $fromtime = $this->input( 'sibooking-from-time' );
+            $fromtime = $dropTimes ? '' : $this->input( 'sibooking-from-time' );
             if(!empty($fromtime)){
                 $fromtime = Carbon::parse($fromtime)->format('H:i:s');
                 $fromDateTime = $from . ' ' . $fromtime;
@@ -238,7 +247,7 @@ class DatesCart {
             }
             $to = $this->splitRangeValue($to, 'end');
 
-            $totime = $this->input( 'sibooking-to-time' );
+            $totime = $dropTimes ? '' : $this->input( 'sibooking-to-time' );
             if(!empty($totime)){
                 $totime = Carbon::parse($totime)->format('H:i:s');
                 $toDateTime = $to . ' ' . $totime;
@@ -253,16 +262,13 @@ class DatesCart {
                 }
             } else {
                 // set to end of day if time of day is not enabled and $to date is at least 1 day or more after start date
-                $fromCarbon = Carbon::parse($from);
-                $toCarbon = Carbon::parse($to);
-                if($toCarbon->diffInDays($fromCarbon) < 1) {
-                    $toDateTime = $to . ' 23:59:00';
-                } else {
-                    $toDateTime = $to . ' 00:00:00';
-                }
+                $toDateTime = self::rentalWindow($from, $to)[1];
             }
         } catch (InvalidFormatException $e) {
-            // unparseable date input: treat as no dates so validation shows a notice instead of a fatal
+            // unparseable date input: treat as no dates so validation shows a notice instead of a
+            // fatal; logged at info (ERR-02: a visitor's typing is not a site fault, so only with
+            // debug logging on)
+            \Sibooking\Model\Log::info('Rental dates could not be read; treated as no dates', ['from' => (string) $from, 'to' => isset($to) ? (string) $to : '', 'error' => $e->getMessage()]);
             return [];
         }
         return [$fromDateTime,$toDateTime];
@@ -286,6 +292,44 @@ class DatesCart {
 
 
     /**
+     * The window a rental of these picked dates holds, as the product page's form puts it in
+     * the cart: the start day (with its time, when one was picked) and the end -- with its
+     * time, or for a date-only rental the end of that day when it is the start day and its
+     * 00:00 otherwise (Ajax\Price::quote() prices the same window).
+     *
+     * @param string $from     Y-m-d
+     * @param string $to       Y-m-d
+     * @param string $fromtime HH:mm or ''
+     * @param string $totime   HH:mm or ''
+     * @return string[] [ start, end ]
+     */
+    public static function rentalWindow($from, $to, $fromtime = '', $totime = '') {
+        $start = !empty($fromtime) ? $from . ' ' . Carbon::parse($fromtime)->format('H:i:s') : $from;
+        if (!empty($totime)) {
+            return [$start, $to . ' ' . Carbon::parse($totime)->format('H:i:s')];
+        }
+        return [$start, Carbon::parse($to)->diffInDays(Carbon::parse($from)) < 1 ? $to . ' 23:59:00' : $to . ' 00:00:00'];
+    }
+
+    /**
+     * The grouped product this add to cart was posted from (WooCommerce's grouped form posts
+     * the group's id as add-to-cart, and the calendar's nonce with the dates), or 0.
+     *
+     * @return int
+     */
+    public function groupedRequestId() {
+        if ( self::$apiInput !== null || ! isset( $_POST['add-to-cart'], $_POST[ self::NONCE_FIELD ] ) ) {
+            return 0;
+        }
+        if ( false === wp_verify_nonce( sanitize_key( wp_unslash( $_POST[ self::NONCE_FIELD ] ) ), self::NONCE_ACTION ) ) {
+            return 0;
+        }
+        $id      = absint( wp_unslash( $_POST['add-to-cart'] ) );
+        $product = $id ? wc_get_product( $id ) : null;
+        return $product && $product->is_type( 'grouped' ) ? $id : 0;
+    }
+
+    /**
      *  Add custom booking fields to the cart item meta
      *
      * @param $cart_item_meta
@@ -307,7 +351,7 @@ class DatesCart {
                 return $cart_item_meta;
             }
 
-            $dates        = $this->getDatesPostorGlobal();
+            $dates        = $this->getDatesPostorGlobal((int) $product_id);
             $fromDateTime = $dates[0] ?? '';
             $toDateTime   = $dates[1] ?? '';
 
@@ -378,6 +422,14 @@ class DatesCart {
         // WooCommerce PayPal Payments' own filter, answered by that plugin while it simulates a cart;
         // read here, never added to
         $simulated = (bool) apply_filters( 'woocommerce_paypal_payments_is_simulating_cart', false ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- PayPal Payments' hook
+        /**
+         * Whether this add-to-cart is a simulation (a payment button pricing a cart), so the chosen dates are
+         * not remembered.
+         *
+         * @since 1.0.6
+         *
+         * @param bool $simulated WooCommerce PayPal Payments' own answer
+         */
         if ( apply_filters( 'sibooking_is_simulated_add_to_cart', $simulated ) ) {
             return false;
         }
@@ -397,6 +449,8 @@ class DatesCart {
          * Whether the dates of this add to cart become the shop's remembered dates (the
          * other products open on them). Another plugin says no for a line whose end it
          * manages itself (a recurring subscription, say).
+         *
+         * @since 1.0.9
          *
          * @param bool        $remember true once the checks above passed
          * @param \WC_Product $product
@@ -453,6 +507,14 @@ class DatesCart {
                 'display' => UtilityDate::localizeDate( $cart_item['sibooking-to'] )
             );
 
+            /**
+             * The start and end date rows shown under a cart line (item data: key, value, display).
+             *
+             * @since 1.0.2
+             *
+             * @param array $rows      the two rows
+             * @param array $cart_item
+             */
             $startEndItemData = apply_filters('sibooking_adjust_startendmeta', array_slice($item_data, -2),$cart_item);
 
             $item_data = array_merge(array_slice($item_data, 0, -2), $startEndItemData);
@@ -515,6 +577,16 @@ class DatesCart {
             if ( 'sibooking-to' === $meta_array->key ) {
                 $meta_data[$id]->display_key = __( 'End Date', 'sales-igniter-rentals-bookings-lite' );
                 $meta_data[$id]->display_value = UtilityDate::localizeDate($meta_array->value);
+                /**
+                 * The end date as an order line shows it (order screen, emails, My Account), after it was
+                 * localised.
+                 *
+                 * @since 1.0.2
+                 *
+                 * @param string                 $value     the displayed end date
+                 * @param array                  $meta_data the line's formatted meta
+                 * @param \WC_Order_Item_Product $item
+                 */
                 $meta_data[$id]->display_value = apply_filters('sibooking_adjust_endformatted', $meta_data[$id]->display_value,$meta_data,$item);
             }
 
@@ -545,6 +617,12 @@ class DatesCart {
         }
         $item->add_meta_data( 'sibooking-from', $values['sibooking-from'] );
         $item->add_meta_data('sibooking-to', $values['sibooking-to'] );
+
+        // unified pricing: the engine's answer for the line, as the cart priced it (hidden on the order screen)
+        $snapshot = $values[ \Sibooking\Model\Pricing\Unified::SNAPSHOT_META ] ?? null;
+        if ( is_string( $snapshot ) && '' !== $snapshot ) {
+            $item->add_meta_data( \Sibooking\Model\Pricing\Unified::SNAPSHOT_META, $snapshot, true );
+        }
 
         // the party: scalars only (WooCommerce drops non-scalar formatted meta), non-zero only
         $guests = \Sibooking\Model\Guests::fromCartItem($values);

@@ -43,6 +43,8 @@ class AdminMenu {
          * The top-level menus placed right after WooCommerce's Products menu, in order. A plugin
          * with a top-level menu of its own appends its slug to sit under Rentals.
          *
+         * @since 1.0.2
+         *
          * @param string[] $slugs menu slugs, this plugin's Rentals menu first
          */
         return array_values( array_unique( array_filter( (array) apply_filters( 'sibooking_menus_after_products', $slugs ), 'is_string' ) ) );
@@ -68,31 +70,39 @@ class AdminMenu {
     }
 
     /**
-     * The capability a Rentals screen asks for. An add-on may hand a screen to users
-     * who do not manage the whole shop (location staff, say). Nothing in this plugin
-     * listens, so each screen keeps the capability it always had.
+     * The capability a Rentals screen asks for: the screen's key in Model\Capabilities
+     * (view, operate, configure, admin) unless filtered here. An add-on may hand one
+     * screen to users who do not manage the whole shop (location staff, say).
      *
      * @param string $cap  the screen's own capability
      * @param string $slug the page slug
      */
     public static function capability($cap, $slug)
     {
+        /**
+         * The capability a Rentals admin screen needs (by default the screen's own); an empty answer keeps it.
+         *
+         * @since 1.0.9
+         *
+         * @param string $cap  the screen's own capability
+         * @param string $slug the page slug
+         */
         $filtered = apply_filters('sibooking_menu_capability', $cap, $slug);
         return is_string($filtered) && '' !== $filtered ? $filtered : $cap;
     }
 
     public function build_menu()
     {
-        add_menu_page('', __('Rentals', 'sales-igniter-rentals-bookings-lite'), self::capability('manage_options', self::PARENT . '-menu'), self::PARENT, false, 'dashicons-calendar-alt', null);
+        add_menu_page('', __('Rentals', 'sales-igniter-rentals-bookings-lite'), self::capability(\Sibooking\Model\Capabilities::cap(\Sibooking\Model\Capabilities::VIEW), self::PARENT . '-menu'), self::PARENT, false, 'dashicons-calendar-alt', null);
 
         // adjust permissions so can be seen on frontend for Dokan
-        $cap = is_plugin_active('dokan-pro/dokan-pro.php') ? 'dokan_view_order' : 'manage_options';
+        $cap = is_plugin_active('dokan-pro/dokan-pro.php') ? 'dokan_view_order' : \Sibooking\Model\Capabilities::cap(\Sibooking\Model\Capabilities::VIEW);
 
         add_submenu_page(self::PARENT, __('Inventory Report', 'sales-igniter-rentals-bookings-lite'), __('Inventory Report', 'sales-igniter-rentals-bookings-lite'), self::capability($cap, self::PARENT), self::PARENT, array($this, 'inventory_report'), 10);
 
         add_submenu_page(self::PARENT, __('Rentals & Tours', 'sales-igniter-rentals-bookings-lite'), __('Bookings Calendar', 'sales-igniter-rentals-bookings-lite'), self::capability($cap, 'sibooking-calendar-report'), 'sibooking-calendar-report', array($this, 'calendar_report'), 20);
 
-        add_submenu_page(self::PARENT, __('Bookings', 'sales-igniter-rentals-bookings-lite'), __('Bookings', 'sales-igniter-rentals-bookings-lite'), self::capability('manage_options', 'sibooking-bookings'), 'sibooking-bookings', array($this, 'bookings'), 30);
+        add_submenu_page(self::PARENT, __('Bookings', 'sales-igniter-rentals-bookings-lite'), __('Bookings', 'sales-igniter-rentals-bookings-lite'), self::capability(\Sibooking\Model\Capabilities::cap(\Sibooking\Model\Capabilities::OPERATE), 'sibooking-bookings'), 'sibooking-bookings', array($this, 'bookings'), 30);
 
         // Settings added on Functions/general.php (ACF options page)
 
@@ -102,15 +112,17 @@ class AdminMenu {
             // the Testing page is a developer's scratchpad: only on a build that defines
             // SIBOOKING_DEV, and its file is not shipped (review ARCH-07, Q12)
             if (\Sibooking\Includes\Tools::devToolsEnabled()) {
-                add_submenu_page('', __('Rentals & Tours', 'sales-igniter-rentals-bookings-lite'), '', 'manage_options', 'sibooking-testing', array($this, 'testing'));
+                add_submenu_page('', __('Rentals & Tours', 'sales-igniter-rentals-bookings-lite'), '', \Sibooking\Model\Capabilities::cap(\Sibooking\Model\Capabilities::ADMIN), 'sibooking-testing', array($this, 'testing'));
             }
-            add_submenu_page('', __('Rentals & Tours', 'sales-igniter-rentals-bookings-lite'), '', 'manage_options', 'sibooking-tools', array($this, 'tools'));
+            add_submenu_page('', __('Rentals & Tours', 'sales-igniter-rentals-bookings-lite'), '', \Sibooking\Model\Capabilities::cap(\Sibooking\Model\Capabilities::ADMIN), 'sibooking-tools', array($this, 'tools'));
         }
 
-        add_submenu_page('', __('Edit Booking', 'sales-igniter-rentals-bookings-lite'), '', 'manage_options', 'sibooking-bookings-edit', [$this, 'booking_edit']);
+        add_submenu_page('', __('Edit Booking', 'sales-igniter-rentals-bookings-lite'), '', \Sibooking\Model\Capabilities::cap(\Sibooking\Model\Capabilities::OPERATE), 'sibooking-bookings-edit', [$this, 'booking_edit']);
 
         /**
          * The Rentals menu exists: add-ons register their pages here.
+         *
+         * @since 1.0.2
          *
          * @param string $parent the parent slug to pass to add_submenu_page()
          */
@@ -124,7 +136,11 @@ class AdminMenu {
             'sibooking-testing',
             'sibooking-tools',
         );
-        /** Add-ons list their own hidden pages. */
+        /**
+         * Add-ons list their own hidden pages.
+         *
+         * @since 1.0.2
+         */
         return (array) apply_filters( 'sibooking_hidden_submenus', $pages );
     }
 
@@ -191,6 +207,8 @@ class AdminMenu {
         }
         /**
          * Which listed entry a hidden page highlights: add-ons map their hidden pages here.
+         *
+         * @since 1.0.2
          *
          * @param string $submenu_file
          * @param string $plugin_page

@@ -69,8 +69,15 @@ class GuestsCart {
 			return null;
 		}
 		$dates = apply_filters( 'sibooking_adjustdates_beforecartprice', [ 'start' => $cartItem['sibooking-from'], 'end' => $cartItem['sibooking-to'] ?? '' ], $cartItem );
-		$line  = ( new \Sibooking\Model\PriceCalculation() )->linePrice( (int) $cartItem['product_id'], $dates['start'], $dates['end'], max( 1, (int) ( $cartItem['quantity'] ?? 1 ) ), $guests );
-		if ( empty( $line['lines'] ) ) {
+		// with the cart line as the price context, as the cart prices it: without it a price that
+		// depends on the line (Multi Location's location) showed another location's rate (PRC-14)
+		$line = \Sibooking\Model\PricingGuard::run(
+			static function () use ( $cartItem, $dates, $guests ) {
+				return ( new \Sibooking\Model\PriceCalculation() )->linePrice( (int) $cartItem['product_id'], $dates['start'], $dates['end'], max( 1, (int) ( $cartItem['quantity'] ?? 1 ) ), $guests, [ 'cart_item' => $cartItem ] );
+			},
+			[ 'product_id' => (int) $cartItem['product_id'], 'start' => $dates['start'], 'end' => $dates['end'], 'path' => 'cart_breakdown' ]
+		);
+		if ( ! is_array( $line ) || empty( $line['lines'] ) ) {
 			return null;
 		}
 		$product = $cartItem['data'];

@@ -13,11 +13,16 @@ namespace Sibooking\Model;
  * is saved or the rental settings are saved; 'pricing' when a product or the settings
  * are saved. A change therefore never waits for the TTL to show.
  *
- * Only for answers that are the same for every visitor. An add-on that makes them
- * depend on something else (a location in scope, say) adds that to the key through
- * `sibooking_cache_vary`, or turns caching off with `sibooking_cache_public_responses`;
- * caching is off by default while the multi-location seams are hooked, so an add-on that
- * does not know about this cache can never be served another location's answer.
+ * Only for answers that are the same for every visitor with the same key. The key is the
+ * call's parameters, the language and the currency (`sibooking_cache_vary`). An add-on
+ * that makes an answer depend on something else adds that to the key -- the Multi Location
+ * plugin adds the location in scope and the return location -- or turns caching off with
+ * `sibooking_cache_public_responses` (review finding PERF-07).
+ *
+ * Until 1.0.13 the cache switched itself off whenever ANY callback was hooked on one of the
+ * seams it feeds (`has_filter()`), and the plugin's own stays code always hooks
+ * `sibooking_calendar_data`, so it never ran on any site: every visitor recomputed the
+ * calendar, the quote and 366 day prices. Each opt-out is explicit now.
  */
 final class ResponseCache {
 
@@ -43,14 +48,39 @@ final class ResponseCache {
 
     /** @return bool */
     public static function enabled( $group ) {
-        $seams = has_filter( 'sibooking_reservations_counted' ) || has_filter( 'sibooking_reservations' ) || has_filter( 'sibooking_max_qty' ) || has_filter( 'sibooking_price_rates' ) || has_filter( 'sibooking_calculated_price' ) || has_filter( 'sibooking_calendar_data' );
         /**
-         * Whether the public shopper calls may be answered from the cache.
+         * Whether the public shopper calls may be answered from the cache. On by default.
+         * Return false from code that makes availability or prices differ per visitor in a
+         * way `sibooking_cache_vary` cannot express.
          *
-         * @param bool   $enabled false while an add-on narrows availability or prices (multi-location seams)
+         * @since 1.0.13 on by default (it followed has_filter() on the availability seams before)
+         * @param bool   $enabled
          * @param string $group   'calendar' | 'quote' | 'map'
          */
-        return (bool) apply_filters( 'sibooking_cache_public_responses', ! $seams, $group );
+        return (bool) apply_filters( 'sibooking_cache_public_responses', true, $group );
+    }
+
+    /**
+     * Everything besides the call's own parameters that a cached answer depends on.
+     *
+     * @param string $group
+     * @return array
+     */
+    public static function vary( $group ) {
+        $vary = [
+            'lang'     => determine_locale(),
+            'currency' => function_exists( 'get_woocommerce_currency' ) ? get_woocommerce_currency() : '',
+        ];
+        /**
+         * More key parts for the cached public answers: a location in scope, a customer group...
+         * Whatever an add-on makes the calendar, the quote or the map depend on goes here.
+         *
+         * @since 1.0.9
+         *
+         * @param array  $vary  lang, currency
+         * @param string $group 'calendar' | 'quote' | 'map'
+         */
+        return (array) apply_filters( 'sibooking_cache_vary', $vary, $group );
     }
 
     /**
@@ -66,13 +96,7 @@ final class ResponseCache {
         if ( ! self::enabled( $group ) ) {
             return $build();
         }
-        /**
-         * More key parts for the cached public answers (a location in scope, a currency...).
-         *
-         * @param array  $vary
-         * @param string $group
-         */
-        $vary = (array) apply_filters( 'sibooking_cache_vary', [ 'lang' => determine_locale() ], $group );
+        $vary = self::vary( $group );
         $gen  = [];
         foreach ( $generations as $g ) {
             $gen[ $g ] = self::generation( $g );

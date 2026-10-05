@@ -48,6 +48,8 @@ class StockText {
 		 * default: it counts the units owned, not what is free on the chosen dates. "Out of
 		 * stock" always shows; a rent-or-buy product's Buy view asks for the line itself.
 		 *
+		 * @since 1.0.9
+		 *
 		 * @param bool        $show
 		 * @param \WC_Product $product      the product or variation
 		 * @param array       $availability WooCommerce's availability text and class

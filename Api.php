@@ -2,8 +2,11 @@
 
 namespace Sibooking;
 
+use Sibooking\Includes\Order;
 use Sibooking\Model\AdminAlerts;
 use Sibooking\Model\Bookings;
+use Sibooking\Model\Buffer;
+use Sibooking\Model\Capabilities;
 use Sibooking\Model\CalendarStyle;
 use Sibooking\Model\Clock;
 use Sibooking\Model\Csv;
@@ -12,7 +15,11 @@ use Sibooking\Model\Guests;
 use Sibooking\Model\Inventory;
 use Sibooking\Model\Log;
 use Sibooking\Model\Migrations;
+use Sibooking\Model\OrderLinePrice;
 use Sibooking\Model\PriceTypes;
+use Sibooking\Model\PricingGuard;
+use Sibooking\Model\PricingSubject;
+use Sibooking\Model\Pricing\Unified;
 use Sibooking\Model\RateLimit;
 use Sibooking\Model\RentalTypes;
 use Sibooking\Model\ResponseCache;
@@ -97,7 +104,15 @@ final class Api {
 
     /* --------------------------------------------------------- availability */
 
-    /** @since api 1 @return int units a product's (or variation's) pool holds; 99999 when stock is not managed */
+    /** The capacity of a product that does not manage its stock (Model\Inventory::UNLIMITED). @since api 1 (Lite 1.0.13) */
+    const UNLIMITED = Inventory::UNLIMITED;
+
+    /** Whether a capacity means "stock not managed". @since api 1 (Lite 1.0.13) @return bool */
+    public static function isUnlimited( $qty ) {
+        return null === $qty || (int) $qty >= Inventory::UNLIMITED;
+    }
+
+    /** @since api 1 @return int units a product's (or variation's) pool holds; Api::UNLIMITED when stock is not managed */
     public static function capacity( $productId ) {
         return (int) ( new Inventory() )->getMaxQty( $productId );
     }
@@ -176,6 +191,27 @@ final class Api {
         return Ajax\Price::quote( $productId, $from, $to, $fromTime, $toTime, $quantity, $guests );
     }
 
+    /**
+     * The start and end the cart stores for a picked range: the start day (with its time) and
+     * the end with its time, or for a date-only rental the end of that day when it is the
+     * start day and its 00:00 otherwise (Includes\DatesCart::rentalWindow()).
+     *
+     * @since api 1 (Lite 1.0.13)
+     * @param string $from     Y-m-d
+     * @param string $to       Y-m-d
+     * @param string $fromTime HH:mm or ''
+     * @param string $toTime   HH:mm or ''
+     * @return string[] [ start, end ]
+     */
+    public static function rentalWindow( $from, $to, $fromTime = '', $toTime = '' ) {
+        return Includes\DatesCart::rentalWindow( $from, $to, $fromTime, $toTime );
+    }
+
+    /** @since api 1 (Lite 1.0.13) @return int the longest rental a public price request prices, in days (filter sibooking_quote_max_days) */
+    public static function quoteMaxDays() {
+        return Ajax\Price::maxDays();
+    }
+
     /* ------------------------------------------------------------- bookings */
 
     /** @since api 1 @return object|null one booking row */
@@ -188,14 +224,100 @@ final class Api {
         return (array) ( new Bookings() )->getBookingByOrderId( $orderId );
     }
 
+    /**
+     * Orders by id, read together for a list about to show them (Model\Prime: one
+     * read_multiple instead of one wc_get_order() per row).
+     *
+     * @since api 1 (Lite 1.0.13)
+     * @return \WC_Abstract_Order[] id => order; ids that are not orders are left out
+     */
+    public static function orders( array $ids ) {
+        return Model\Prime::orders( $ids );
+    }
+
+    /** @since api 1 (Lite 1.0.13) warms the post, meta and term caches of the products a list is about to show */
+    public static function primeProducts( array $ids ) {
+        Model\Prime::products( $ids );
+    }
+
     /** @since api 1 @return int the new booking id, 0 when the row could not be written (logged) */
     public static function insertBooking( array $row ) {
         return (int) ( new Bookings() )->insert( $row );
     }
 
+    /** Reasons Model\Availability::check() gives (checkAvailability()). @since api 1 (Lite 1.0.13) */
+    const TOO_EARLY = 'too_early';
+    const CLOSED    = 'closed';
+    const NO_NIGHT  = 'no_night';
+    const TOO_SHORT = 'too_short';
+    const TOO_LONG  = 'too_long';
+    const STOCK     = 'stock';
+
+    /**
+     * May this rental be booked? The rules every entry point shares (Model\Availability:
+     * earliest start, closed days, stay or rental length, buffered stock).
+     *
+     * @since api 1 (Lite 1.0.13)
+     * @param array $context see Model\Availability::check() (skip, nightly, stock_id, exclude_orders, ...)
+     * @return string[] reason => message; empty when it can be booked
+     */
+    public static function checkAvailability( $productId, $start, $end, $qty = 1, array $context = [] ) {
+        return \Sibooking\Model\Availability::check( $productId, $start, $end, $qty, $context );
+    }
+
     /** @since api 1 @return bool */
     public static function updateBooking( $bookingId, array $row ) {
         return (bool) ( new Bookings() )->update( $bookingId, $row );
+    }
+
+    /**
+     * Write a booking row that has no order line the way checkout writes one (review finding
+     * ADDON-01): under the product's lock (the one Includes\Order takes, so it cannot race a
+     * checkout for the last unit), after an optional re-check inside that lock, through
+     * Bookings::insert()/update() (checked, logged, caches bumped), then
+     * `sibooking_booking_saved` with no order item, so iCal feeds and add-ons follow.
+     *
+     * @since api 1 (Lite 1.0.13)
+     * @param array         $row        bookings-table columns; product_id is required
+     * @param callable|null $stillFree  called inside the lock with $row; false refuses the write
+     * @param int           $bookingId  update this row instead of writing a new one
+     * @return int the booking id, 0 when refused or when the database refused the row (logged)
+     */
+    public static function writeBooking( array $row, ?callable $stillFree = null, $bookingId = 0 ) {
+        $productId = (int) ( $row['product_id'] ?? 0 );
+        if ( $productId <= 0 && $bookingId > 0 ) {
+            $existing  = ( new Bookings() )->getBookingById( $bookingId );
+            $productId = $existing ? (int) $existing->product_id : 0;
+        }
+        if ( $productId <= 0 ) {
+            Log::warning( 'A booking without a product was not written', [ 'booking' => (int) $bookingId ] );
+            return 0;
+        }
+        $locks = \Sibooking\Includes\Order::lockProducts( [ $productId ] );
+        try {
+            if ( $stillFree && ! $stillFree( $row ) ) {
+                return 0;
+            }
+            $bookings = new Bookings();
+            if ( $bookingId > 0 ) {
+                $id   = $bookings->update( $bookingId, $row ) ? (int) $bookingId : 0;
+                $mode = 'update';
+            } else {
+                $id   = (int) $bookings->insert( $row );
+                $mode = 'new';
+            }
+        } finally {
+            \Sibooking\Includes\Order::unlockProducts( $locks );
+        }
+        if ( $id > 0 ) {
+            /**
+             * This action is documented in Includes/Order.php.
+             *
+             * @since 1.0.9
+             */
+            do_action( 'sibooking_booking_saved', $id, null, $mode );
+        }
+        return $id;
     }
 
     /* --------------------------------------------------------------- guests */
@@ -328,6 +450,94 @@ final class Api {
         return PriceTypes::rates( $productId );
     }
 
+    /**
+     * The product whose rental settings and rates apply to a product or variation: a
+     * variation's parent (Model\PricingSubject). Price and configure a variation by it.
+     *
+     * @since api 1 (Lite 1.0.13)
+     * @return int
+     */
+    public static function pricingSubject( $productId ) {
+        return PricingSubject::of( $productId );
+    }
+
+    /**
+     * Run a pricing call; on any \Throwable log it, count it for Diagnostics and return
+     * $fallback (a callable gets the \Throwable). See Model\PricingGuard.
+     *
+     * @since api 1 (Lite 1.0.13)
+     * @param array $context product_id, start, end, path
+     * @return mixed
+     */
+    public static function guardPrice( callable $price, array $context, $fallback = null ) {
+        return PricingGuard::run( $price, $context, $fallback );
+    }
+
+    /** @since api 1 (Lite 1.0.13) @return string the shopper's message for a rental that cannot be priced */
+    public static function pricingFailureMessage( $productName = '' ) {
+        return PricingGuard::shopperMessage( $productName );
+    }
+
+    /**
+     * Whether a product is priced by the unified pricing engine (the default) rather than the
+     * legacy pricing code ("Use legacy pricing (deprecated)"); Model\Pricing\Unified::enabled().
+     *
+     * @since api 1 (Lite 1.0.13)
+     * @return bool
+     */
+    public static function unifiedPricing( $productId = null ) {
+        return Unified::enabled( $productId );
+    }
+
+    /** @since api 1 (Lite 1.0.13) @return string the order line meta key that holds the engine's price snapshot (JSON) */
+    public static function priceSnapshotMeta() {
+        return Unified::SNAPSHOT_META;
+    }
+
+    /**
+     * The price snapshot a cart or order line was sold with, if any (Model\Pricing\Unified::snapshot()).
+     *
+     * @since api 1 (Lite 1.0.13)
+     * @param \WC_Order_Item|array|string|null $stored
+     * @return \Sibooking\Vendor\SalesIgniter\RentalPricing\Snapshot|null
+     */
+    public static function priceSnapshot( $stored ) {
+        return Unified::snapshot( $stored );
+    }
+
+    /** @since api 1 (Lite 1.0.13) @return float an engine amount in minor units as the store's money */
+    public static function engineMoney( $minor, $decimals ) {
+        return Unified::major( $minor, $decimals );
+    }
+
+    /**
+     * An as-entered amount for a whole order line, excluding tax as WooCommerce stores
+     * order lines (Model\OrderLinePrice).
+     *
+     * @since api 1 (Lite 1.0.13)
+     * @param \WC_Order_Item_Product|\WC_Product $line
+     * @return float
+     */
+    public static function orderLineExTax( $line, $amount, $order = null ) {
+        return OrderLinePrice::exTax( $line, $amount, $order );
+    }
+
+    /**
+     * Put a rental price (as entered, all units) on an order line, excluding tax; with
+     * $keepDiscount the line keeps its coupon discount ratio.
+     *
+     * @since api 1 (Lite 1.0.13)
+     * @return float the subtotal written
+     */
+    public static function writeOrderLinePrice( \WC_Order_Item_Product $item, $amount, $keepDiscount = false ) {
+        return OrderLinePrice::write( $item, $amount, $keepDiscount );
+    }
+
+    /** @since api 1 (Lite 1.0.13) @return float a line's price as entered, before coupons */
+    public static function orderLineAsEntered( \WC_Order_Item_Product $item ) {
+        return OrderLinePrice::asEntered( $item );
+    }
+
     /* -------------------------------------------------- logging and alerts */
 
     /**
@@ -354,6 +564,36 @@ final class Api {
         AdminAlerts::clear( $key );
     }
 
+    /* ------------------------------------------------------- admin access */
+
+    /**
+     * The WordPress capability behind a rentals admin key (view, operate, configure,
+     * admin; Model\Capabilities), filtered by `sibooking_capability`.
+     *
+     * @since api 1 (Lite 1.0.13)
+     * @return string
+     */
+    public static function capability( $key ) {
+        return Capabilities::cap( $key );
+    }
+
+    /** @since api 1 (Lite 1.0.13) @return bool whether the current user may do what the key covers */
+    public static function can( $key ) {
+        return Capabilities::can( $key );
+    }
+
+    /**
+     * An admin AJAX handler's nonce and capability check in one call: a bad nonce ends
+     * the request as check_ajax_referer() does, a user without the key's capability
+     * gets a 403 JSON error.
+     *
+     * @since api 1 (Lite 1.0.13)
+     * @return true
+     */
+    public static function guard( $nonceAction, $key, $nonceField = 'nonce' ) {
+        return Capabilities::guard( $nonceAction, $key, $nonceField );
+    }
+
     /* ------------------------------------------ public endpoints and exports */
 
     /** @since api 1 @return bool false when this client is past the rate for $bucket (staff are never limited) */
@@ -374,6 +614,40 @@ final class Api {
     /** @since api 1 writes one CSV row, spreadsheet formulas neutralised */
     public static function csvPut( $handle, array $row ) {
         Csv::put( $handle, $row );
+    }
+
+    /** @since api 1 (Lite 1.0.13) @return mixed one CSV cell, a text that a spreadsheet would run as a formula neutralised (Model\Csv) */
+    public static function csvCell( $value ) {
+        return Csv::cell( $value );
+    }
+
+    /** @since api 1 (Lite 1.0.13) @return string the client address rate limits count by (filter sibooking_client_ip) */
+    public static function clientIp() {
+        return RateLimit::ip();
+    }
+
+    /**
+     * Order statuses that no longer hold a reservation (filter
+     * sibooking_released_order_statuses); add-ons ask here instead of firing the filter.
+     *
+     * @since api 1 (Lite 1.0.13)
+     * @return string[] statuses without the wc- prefix
+     */
+    public static function releasedOrderStatuses() {
+        return Order::releasedStatuses();
+    }
+
+    /**
+     * Whether a date-only rental's return day is free for another rental to start on (the
+     * store setting "Allow rentals to start on the same day as they are returned", filter
+     * sibooking_start_on_return_day). Stays of nights and timed rentals never ask.
+     *
+     * @since api 1 (Lite 1.0.13)
+     * @param int|null $productId
+     * @return bool
+     */
+    public static function startOnReturnDay( $productId = null ) {
+        return Buffer::startOnReturnDay( $productId );
     }
 
     /** @since api 1 @return int|null the vendor a report may show: the requested one for staff (null = everybody), the user's own otherwise */

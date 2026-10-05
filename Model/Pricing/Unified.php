@@ -1,0 +1,408 @@
+<?php
+
+namespace Sibooking\Model\Pricing;
+
+use Sibooking\Model\Config;
+use Sibooking\Model\PricingSubject;
+use Sibooking\Model\RentalTypes;
+use Sibooking\Model\Stay;
+use Sibooking\Vendor\SalesIgniter\RentalPricing\Context;
+use Sibooking\Vendor\SalesIgniter\RentalPricing\Engine;
+use Sibooking\Vendor\SalesIgniter\RentalPricing\Line;
+use Sibooking\Vendor\SalesIgniter\RentalPricing\Party;
+use Sibooking\Vendor\SalesIgniter\RentalPricing\PriceRequest;
+use Sibooking\Vendor\SalesIgniter\RentalPricing\PriceResult;
+use Sibooking\Vendor\SalesIgniter\RentalPricing\PricingConfig;
+use Sibooking\Vendor\SalesIgniter\RentalPricing\Snapshot;
+use Sibooking\Vendor\SalesIgniter\RentalPricing\Window;
+
+/**
+ * Unified pricing: Model\PriceCalculation priced by the bundled rental-pricing engine (spec 2.0,
+ * prefixed Sibooking\Vendor\SalesIgniter\RentalPricing). It is the default; the store setting
+ * "Use legacy pricing (deprecated)" (`sibooking_legacy_pricing`, Settings > Advanced, default off)
+ * runs the classic arithmetic instead, exactly as before (filter `sibooking_unified_pricing`).
+ * The façade keeps its signatures and hooks:
+ *
+ *  - `sibooking_price_rates`: a changed rate array replaces the product's plain rates;
+ *  - `sibooking_calculate_price`: a non-null answer (a fixed departure's own price, another
+ *    plugin) is the unit price, as before; the Regular add-on's classic engine stays silent;
+ *  - `sibooking_calculated_price` and `sibooking_line_price`: as before, on the finished numbers;
+ *  - new: `sibooking_pricing_config` (ConfigFactory), `sibooking_pricing_request` and
+ *    `sibooking_price_result`.
+ *
+ * docs/unified-pricing.md.
+ */
+final class Unified {
+
+    /**
+     * Cart line and order line key of the price the engine worked out for the line (unified
+     * pricing): the package's snapshot as JSON (inputs, lines, totals in minor units, spec, a
+     * hash of the inputs). Hidden on the order screen (Includes\Order::HIDDEN_LINE_META). It is
+     * the ENGINE's price: a `sibooking_calculated_price` / `sibooking_line_price` listener that
+     * changed the line's numbers afterwards is not in it, and the order line's own total stays
+     * what the customer paid.
+     */
+    const SNAPSHOT_META = '_sibooking_price';
+
+    /** The store setting "Use legacy pricing (deprecated)" (ACF option, Settings > Advanced). */
+    const LEGACY_OPTION = 'sibooking_legacy_pricing';
+
+    /**
+     * The store asked for the legacy (classic) pricing code: deprecated, kept for checking a price a
+     * customer questions.
+     */
+    public static function legacy() {
+        return (bool) (int) Config::option( self::LEGACY_OPTION );
+    }
+
+    /**
+     * @param int|string|null $productId
+     */
+    public static function enabled( $productId = null ) {
+        $on = ! self::legacy();
+        /**
+         * Whether the bundled pricing engine prices this product (unified pricing, the default).
+         * False runs the legacy pricing code (deprecated).
+         *
+         * @since 1.0.13
+         *
+         * @param bool            $on        the store setting "Use legacy pricing" is off
+         * @param int|string|null $productId
+         */
+        return (bool) apply_filters( 'sibooking_unified_pricing', $on, $productId );
+    }
+
+    /**
+     * The engine's window for a start and end as the date pickers build them: a date-only pick
+     * has a bare start date and ends at 00:00 of the return day (or 23:59 of the same day): a day
+     * window, the return day not charged (SPEC K5). A stay is nights. Anything else is timed.
+     */
+    public static function window( $start, $end, $nightly = false ) {
+        $start = trim( (string) $start );
+        $end   = trim( (string) $end );
+        $sd    = substr( $start, 0, 10 );
+        $ed    = substr( $end, 0, 10 );
+        if ( $nightly ) {
+            return Window::nights( $sd, $ed );
+        }
+        $endTime = substr( $end, 11, 5 );
+        if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', $start ) && ( '' === $endTime || '00:00' === $endTime || ( '23:59' === $endTime && $ed === $sd ) ) ) {
+            return Window::days( $sd, $ed );
+        }
+        return Window::time( substr( $start, 0, 16 ), substr( $end, 0, 16 ) );
+    }
+
+    /**
+     * @param int|string $productId
+     * @param array      $guests   Model\Guests::normalize() shape, or []
+     * @param array      $context  PriceCalculation's context; `nightly` overrides the stay rule
+     * @param array|null $rates    the plain rates after `sibooking_price_rates`, when an add-on changed them
+     */
+    public static function request( $productId, $start, $end, $qty = 1, array $guests = [], array $context = [], $rates = null ) {
+        $config = ConfigFactory::forProduct( $productId, $context );
+        if ( is_array( $rates ) ) {
+            $config = ConfigFactory::withRates( $config, $rates );
+        }
+        $nightly = isset( $context['nightly'] ) ? (bool) $context['nightly']
+            : ( class_exists( Stay::class ) ? Stay::nightly( $productId, $context ) : false );
+        // a day's price on the calendars is a one-day date pick
+        if ( ! $nightly && 'day_prices' === ( $context['source'] ?? '' ) && preg_match( '/^(\d{4}-\d{2}-\d{2}) 00:00(:00)?$/', trim( (string) $start ), $m ) && substr( trim( (string) $end ), 0, 16 ) === $m[1] . ' 23:59' ) {
+            $start = $m[1];
+        }
+        // a date-only product's dates written out as midnight to midnight (an admin reprice, an
+        // order's stored dates) are days, not 24-hour blocks: per-night fees count the days
+        if ( ! $nightly && preg_match( '/^(\d{4}-\d{2}-\d{2})[ T]00:00(:00)?$/', trim( (string) $start ), $m ) && in_array( substr( trim( (string) $end ), 11, 5 ), [ '', '00:00' ], true ) && self::dateOnly( $productId ) ) {
+            $start = $m[1];
+        }
+        $party = null;
+        if ( $guests ) {
+            $party = Party::fromArray( array_intersect_key( $guests, array_flip( [ 'guests', 'adults', 'children', 'infants', 'pets' ] ) ) );
+        }
+        $ctx = new Context(
+            function_exists( 'get_woocommerce_currency' ) ? (string) get_woocommerce_currency() : 'USD',
+            function_exists( 'wc_get_price_decimals' ) ? max( 0, min( 4, (int) wc_get_price_decimals() ) ) : 2,
+            null,
+            null,
+            (string) ( $context['source'] ?? ( isset( $context['cart_item'] ) ? 'cart' : ( isset( $context['order_item'] ) ? 'order' : 'quote' ) ) )
+        );
+        $request = new PriceRequest( PricingConfig::fromArray( $config ), self::window( $start, $end, $nightly ), max( 1, (int) $qty ), $party, $ctx );
+
+        /**
+         * The engine request for a rental (unified pricing). An add-on sets what belongs to the
+         * line, not the product: the pick-up location's price rule and a one-way fee
+         * (`$request->withContext()`).
+         *
+         * @since 1.0.13
+         *
+         * @param PriceRequest $request
+         * @param int          $subject   the pricing subject
+         * @param array        $context   see PriceCalculation::calculatePrice()
+         * @param int          $productId the product or variation of the line
+         */
+        $filtered = apply_filters( 'sibooking_pricing_request', $request, PricingSubject::of( $productId ), $context, (int) $productId );
+        return $filtered instanceof PriceRequest ? $filtered : $request;
+    }
+
+    /** A product rented by the day (its rental type asks for no time of day). */
+    private static function dateOnly( $productId ) {
+        if ( ! class_exists( RentalTypes::class ) ) {
+            return false;
+        }
+        return ! RentalTypes::usesTime( RentalTypes::of( PricingSubject::of( $productId ) ) );
+    }
+
+    /**
+     * @param PriceRequest $request
+     * @param array        $context
+     * @return PriceResult
+     */
+    public static function price( PriceRequest $request, array $context = [] ) {
+        $result = Engine::standard()->price( $request );
+        /**
+         * The engine's answer for a rental (unified pricing), before the façade turns it into numbers.
+         *
+         * @since 1.0.13
+         *
+         * @param PriceResult  $result
+         * @param PriceRequest $request
+         * @param array        $context see PriceCalculation::calculatePrice()
+         */
+        $filtered = apply_filters( 'sibooking_price_result', $result, $request, $context );
+        return $filtered instanceof PriceResult ? $filtered : $result;
+    }
+
+    /**
+     * An engine answer that is not a price, as the exception the classic engine threw (the cart
+     * paths turn it into a notice: Model\PricingGuard). PriceCalculation throws its own with the
+     * message escaped (Plugin Check: ExceptionNotEscaped).
+     */
+    public static function failure( PriceResult $r ) {
+        return new \RuntimeException( self::failureMessage( $r ) );
+    }
+
+    /** The text of that exception: "No price for these dates: <the engine's error code>". */
+    public static function failureMessage( PriceResult $r ) {
+        return 'No price for these dates: ' . ( $r->error ? $r->error->code : 'error' );
+    }
+
+    /** Minor units -> a float in the store's currency. */
+    public static function major( $minor, $decimals ) {
+        return (int) $minor / ( 10 ** (int) $decimals );
+    }
+
+    /**
+     * [per-unit lines, line-level lines]: what one unit costs, and what the line adds on top of
+     * its units (guest fees, free infants, a one-way fee, rounding).
+     *
+     * @return array{0: list<Line>, 1: list<Line>}
+     */
+    public static function split( PriceResult $r ) {
+        $unit = [];
+        $line = [];
+        foreach ( $r->lines as $l ) {
+            if ( null !== $l->unitAmount && ! in_array( $l->code, [ 'route_fee', 'rounding' ], true ) ) {
+                $unit[] = $l;
+            } else {
+                $line[] = $l;
+            }
+        }
+        return [ $unit, $line ];
+    }
+
+    /**
+     * The booking bar's rate lines for one unit from the engine's answer (unified pricing):
+     * every per-unit line with its own text, so the lines add up to the engine's unit price
+     * (Ajax\Price::breakdown() adds the catch-all line for whatever `sibooking_calculated_price`
+     * changed). Each is {label, amount, amount_html, kind: rate | discount | adjustment, code}.
+     *
+     * @param PriceResult $r
+     * @param int         $productId
+     * @param callable    $line ( $label, $amount, $kind ) as Ajax\Price::breakdown() builds them
+     * @return array[]
+     */
+    public static function breakdownLines( PriceResult $r, $productId, callable $line ) {
+        [ $unitLines ] = self::split( $r );
+        $out = [];
+        foreach ( $unitLines as $l ) {
+            $amount = self::major( (int) $l->unitAmount, $r->decimals );
+            $kind   = in_array( $l->code, [ 'rate', 'increment', 'addon', 'prorata', 'departure' ], true ) ? 'rate' : ( $amount < 0 ? 'discount' : 'adjustment' );
+            /**
+             * The text of one engine line in the booking bar and the quote (unified pricing).
+             * An add-on names what it owns: a departure, a location's price, a guest fee.
+             *
+             * @since 1.0.13
+             *
+             * @param string $label   the base plugin's text
+             * @param array  $line    the engine line (Line::toArray(): code, kind, labelKey, params, amount, unitAmount, basis)
+             * @param int    $productId
+             */
+            $label = (string) apply_filters( 'sibooking_price_line_label', self::unitLabel( $l, $productId ), $l->toArray(), (int) $productId );
+            $row   = $line( $label, $amount, $kind );
+            $row['code'] = $l->code;
+            $out[] = $row;
+        }
+        return $out;
+    }
+
+    /** The base plugin's text of a per-unit engine line ("3 days × $50.00", "Seasonal price (+20%)"). */
+    public static function unitLabel( Line $l, $productId = 0 ) {
+        $p     = $l->params;
+        $basis = $l->basis;
+        switch ( $l->code ) {
+            case 'rate':
+            case 'increment':
+            case 'addon':
+            case 'prorata':
+                if ( $basis ) {
+                    $text = self::periodText( $basis['count'], (string) $basis['unit'], $productId );
+                    $rate = \Sibooking\Includes\Price::priceText( (float) $basis['rate'] );
+                    return 'addon' === $l->code
+                        /* translators: 1: "2 days", 2: a price */
+                        ? sprintf( __( '%1$s extra × %2$s', 'sales-igniter-rentals-bookings-lite' ), $text, $rate )
+                        : sprintf( '%1$s × %2$s', $text, $rate );
+                }
+                return __( 'Rental', 'sales-igniter-rentals-bookings-lite' );
+            case 'departure':
+                return __( 'Departure', 'sales-igniter-rentals-bookings-lite' );
+            case 'season_percent':
+                /* translators: %s: a signed percentage such as +20 */
+                return sprintf( __( 'Seasonal price (%s%%)', 'sales-igniter-rentals-bookings-lite' ), self::signed( $p['percent'] ?? 0 ) );
+            case 'season_amount':
+                return __( 'Seasonal price', 'sales-igniter-rentals-bookings-lite' );
+            case 'length_percent':
+                /* translators: %s: a signed percentage such as -10 */
+                return sprintf( __( 'Rental length (%s%%)', 'sales-igniter-rentals-bookings-lite' ), self::signed( $p['percent'] ?? 0 ) );
+            case 'length_amount':
+                return __( 'Rental length', 'sales-igniter-rentals-bookings-lite' );
+            case 'location_percent':
+                /* translators: %s: a signed percentage such as +15 */
+                return sprintf( __( 'Location price (%s%%)', 'sales-igniter-rentals-bookings-lite' ), self::signed( $p['percent'] ?? 0 ) );
+            case 'location_amount':
+                return __( 'Location charge', 'sales-igniter-rentals-bookings-lite' );
+            case 'minimum':
+                return __( 'Minimum charge', 'sales-igniter-rentals-bookings-lite' );
+            case 'fee':
+                return __( 'Booking fee', 'sales-igniter-rentals-bookings-lite' );
+            default:
+                return __( 'Adjustment', 'sales-igniter-rentals-bookings-lite' );
+        }
+    }
+
+    /** "3 days", "2 × 3 hours", "1 week", "90 minutes" for $count of an engine period ("1d", "3h", "1w", "90min"). */
+    public static function periodText( $count, $period, $productId = 0 ) {
+        $count = (int) $count;
+        if ( ! preg_match( '/^(\d+)(min|h|d|w|mo|y)$/', (string) $period, $m ) ) {
+            return (string) $count . ' × ' . $period;
+        }
+        $size = (int) $m[1];
+        $unit = $m[2];
+        $text = static function ( $n ) use ( $unit, $productId ) {
+            switch ( $unit ) {
+                case 'min':
+                    /* translators: %d: number of minutes */
+                    return sprintf( _n( '%d minute', '%d minutes', $n, 'sales-igniter-rentals-bookings-lite' ), $n );
+                case 'h':
+                    /* translators: %d: number of hours */
+                    return sprintf( _n( '%d hour', '%d hours', $n, 'sales-igniter-rentals-bookings-lite' ), $n );
+                case 'd':
+                    return \Sibooking\Includes\Price::lengthText( $n, $productId ? \Sibooking\Includes\Price::lengthUnit( $productId ) : 'day' );
+                case 'w':
+                    /* translators: %d: number of weeks */
+                    return sprintf( _n( '%d week', '%d weeks', $n, 'sales-igniter-rentals-bookings-lite' ), $n );
+                case 'mo':
+                    /* translators: %d: number of months */
+                    return sprintf( _n( '%d month', '%d months', $n, 'sales-igniter-rentals-bookings-lite' ), $n );
+                default:
+                    /* translators: %d: number of years */
+                    return sprintf( _n( '%d year', '%d years', $n, 'sales-igniter-rentals-bookings-lite' ), $n );
+            }
+        };
+        return 1 === $size ? $text( $count ) : $count . ' × ' . $text( $size );
+    }
+
+    private static function signed( $v ) {
+        $s = rtrim( rtrim( number_format( (float) $v, 2, '.', '' ), '0' ), '.' );
+        return ( (float) $v > 0 ? '+' : '' ) . $s;
+    }
+
+    /** The cart / booking bar text of a line-level engine line. */
+    public static function label( Line $l ) {
+        $p = $l->params;
+        switch ( $l->code ) {
+            case 'infants':
+                $n = (int) ( $p['infants'] ?? 0 );
+                /* translators: %d: number of infants */
+                return sprintf( _n( '%d infant, free', '%d infants, free', $n, 'sales-igniter-rentals-bookings-lite' ), $n );
+            case 'extra_guests':
+                $n = (int) ( $p['guests'] ?? 0 );
+                /* translators: %d: number of extra guests */
+                return sprintf( _n( '%d extra guest', '%d extra guests', $n, 'sales-igniter-rentals-bookings-lite' ), $n );
+            case 'pets':
+                return __( 'Pet fee', 'sales-igniter-rentals-bookings-lite' );
+            case 'children':
+                return __( 'Children', 'sales-igniter-rentals-bookings-lite' );
+            case 'route_fee':
+                return __( 'One-way fee', 'sales-igniter-rentals-bookings-lite' );
+            case 'rounding':
+                return __( 'Rounding', 'sales-igniter-rentals-bookings-lite' );
+            default:
+                return __( 'Adjustment', 'sales-igniter-rentals-bookings-lite' );
+        }
+    }
+
+    /**
+     * The snapshot (JSON) of an engine answer, from a PriceResult or a linePrice() array that
+     * carries one (`engine`); null when the engine did not price it (classic pricing, an
+     * override price, a failure).
+     *
+     * @param PriceResult|array|null $line
+     * @return string|null
+     */
+    public static function snapshotJson( $line ) {
+        $r = is_array( $line ) ? ( $line['engine'] ?? null ) : $line;
+        if ( ! $r instanceof PriceResult || ! $r->ok ) {
+            return null;
+        }
+        return Snapshot::fromResult( $r )->toJson();
+    }
+
+    /**
+     * A stored snapshot read back (a cart line value, an order line's meta), or null when there is
+     * none or it does not parse. Whether it can still be priced against is the caller's question
+     * (Snapshot::usableUnder()).
+     *
+     * @param mixed $stored JSON string, an array, or an order line
+     * @return Snapshot|null
+     */
+    public static function snapshot( $stored ) {
+        if ( $stored instanceof \WC_Order_Item ) {
+            $stored = $stored->get_meta( self::SNAPSHOT_META, true );
+        }
+        if ( is_array( $stored ) ) {
+            return Snapshot::fromArray( $stored );
+        }
+        if ( is_string( $stored ) && '' !== $stored ) {
+            return Snapshot::fromJson( $stored );
+        }
+        return null;
+    }
+
+    /**
+     * A cart line with the snapshot of the price just worked out for it, or without one when the
+     * engine did not price it (so a line priced before the store switched back to classic carries
+     * no stale snapshot into the order).
+     *
+     * @param array                  $item
+     * @param PriceResult|array|null $line
+     * @return array
+     */
+    public static function withSnapshot( array $item, $line ) {
+        $json = self::snapshotJson( $line );
+        if ( null === $json ) {
+            unset( $item[ self::SNAPSHOT_META ] );
+        } else {
+            $item[ self::SNAPSHOT_META ] = $json;
+        }
+        return $item;
+    }
+}

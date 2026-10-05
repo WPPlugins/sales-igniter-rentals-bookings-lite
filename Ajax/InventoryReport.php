@@ -4,6 +4,7 @@ namespace Sibooking\Ajax;
 
 use Sibooking\Vendor\Carbon\Carbon;
 use Sibooking\Model\Bookings;
+use Sibooking\Model\Capabilities;
 use Sibooking\Model\DailyAvailability;
 use Sibooking\Model\Inventory;
 
@@ -34,7 +35,7 @@ class InventoryReport {
     public function sibooking_inventory_report_day() {
         check_ajax_referer( 'sibooking_inventory_report','nonce' );
 
-        if ( ! current_user_can( 'manage_options' ) && ! current_user_can( 'dokan_view_order' ) ) {
+        if ( ! current_user_can( Capabilities::cap( Capabilities::VIEW ) ) && ! current_user_can( 'dokan_view_order' ) ) {
             wp_send_json_error( __( 'You are not allowed to view this report', 'sales-igniter-rentals-bookings-lite' ) );
         }
 
@@ -51,6 +52,8 @@ class InventoryReport {
 
         $dateFormat = wc_date_format() . ' ' . wc_time_format();
         $rows = [];
+        // DBQ-02: the day's orders in one go, not one per booking
+        $orders = \Sibooking\Model\Prime::orders( wp_list_pluck( (array) $bookings, 'order_id' ) );
         foreach($bookings as $booking){
             $customername = empty($booking->order_id) ? __( 'Manual booking', 'sales-igniter-rentals-bookings-lite' ) : '—';
             $orderurl = '';
@@ -58,7 +61,7 @@ class InventoryReport {
             $isrenewal = false;
 
             if(!empty($booking->order_id)){
-                $order = wc_get_order($booking->order_id);
+                $order = $orders[ (int) $booking->order_id ] ?? wc_get_order($booking->order_id);
                 if($order){
                     // same vendor scoping as the calendar report
                     if ( ! \Sibooking\Model\VendorScope::owns( $order, $vendorid ) ) {
@@ -75,6 +78,8 @@ class InventoryReport {
                      * Whether a booking belongs to a subscription (the report's Subscription
                      * column shows once a row is one), and whether its order is a renewal.
                      * Nothing in this plugin sells subscriptions, so it answers null.
+                     *
+                     * @since 1.0.9
                      *
                      * @param array|null          $info      null, or [ 'subscription' => bool, 'renewal' => bool ]
                      * @param object              $booking   the bookings-table row
@@ -108,7 +113,7 @@ class InventoryReport {
 
     public function sibooking_inventory_report() {
         check_ajax_referer( 'sibooking_inventory_report','nonce' );
-        if ( ! current_user_can( 'manage_options' ) && ! current_user_can( 'dokan_view_order' ) ) {
+        if ( ! current_user_can( Capabilities::cap( Capabilities::VIEW ) ) && ! current_user_can( 'dokan_view_order' ) ) {
             wp_send_json_error( [ 'message' => 'forbidden' ], 403 );
         }
         // DataTables' parameters and the filter form, read here after the nonce and
@@ -139,7 +144,7 @@ class InventoryReport {
      */
     public function export_csv() {
         check_admin_referer( 'sibooking_inventory_report', 'nonce' );
-        if ( ! current_user_can( 'manage_options' ) && ! current_user_can( 'dokan_view_order' ) ) {
+        if ( ! current_user_can( Capabilities::cap( Capabilities::VIEW ) ) && ! current_user_can( 'dokan_view_order' ) ) {
             wp_die( esc_html__( 'You are not allowed to export this report', 'sales-igniter-rentals-bookings-lite' ) );
         }
 
@@ -190,7 +195,6 @@ class InventoryReport {
         $data['ajax_url'] = admin_url( 'admin-ajax.php' );
         $data['csv_url'] = admin_url( 'admin-post.php' );
         $data['nonce'] = wp_create_nonce( 'sibooking_inventory_report' );
-        $data['nonceupdatearray'] = wp_create_nonce( 'sibooking_update_array' );
         // Site-timezone "today" (not the viewing admin's browser-local date):
         // InventoryReport.js uses this to seed its column dates instead of
         // moment() (browser-local), so the header labels always match the
@@ -229,10 +233,6 @@ class InventoryReport {
             'yesRenewal'   => __( 'Yes (renewal)', 'sales-igniter-rentals-bookings-lite' ),
             'no'           => __( 'No', 'sales-igniter-rentals-bookings-lite' ),
             'editProduct'  => __( 'Edit product', 'sales-igniter-rentals-bookings-lite' ),
-            'rebuild'      => __( 'Rebuild inventory cache', 'sales-igniter-rentals-bookings-lite' ),
-            'rebuildHelp'  => __( 'Recomputes this product\'s cached availability from its bookings. Only needed if the numbers look wrong.', 'sales-igniter-rentals-bookings-lite' ),
-            'rebuilt'      => __( 'Inventory rebuilt', 'sales-igniter-rentals-bookings-lite' ),
-            'rebuildFail'  => __( 'Failed to rebuild inventory', 'sales-igniter-rentals-bookings-lite' ),
             'units'        => __( 'units', 'sales-igniter-rentals-bookings-lite' ),
             'products'     => __( 'products', 'sales-igniter-rentals-bookings-lite' ),
             'onPage'       => __( 'on this page', 'sales-igniter-rentals-bookings-lite' ),
@@ -266,6 +266,8 @@ class InventoryReport {
          * Ajax\InventoryReport::getInventoryReportData() returns. The view picker shows
          * when there is more than one view.
          *
+         * @since 1.0.9
+         *
          * @param array $views key => [ 'label' => string, 'days' => int, 'build' => callable ]
          */
         $filtered = apply_filters( 'sibooking_inventory_report_views', $views );
@@ -292,6 +294,8 @@ class InventoryReport {
         $views = self::views();
         /**
          * The Inventory Report view the screen opens on (a key of the registered views).
+         *
+         * @since 1.0.9
          *
          * @param string $key
          * @param array  $views

@@ -15,7 +15,8 @@
  * { Calendar, TimeSlots, R, i18n, __, esc, data, ui, lowStock, onward, bidiLtr,
  * STEP_LABELS, ICON_CAL, ICON_CLOCK } -- and may return a subclass of
  * kit.Calendar, which is then the class the page is built with (and the next
- * extension's kit.Calendar).
+ * extension's kit.Calendar). quoteFields() is what a subclass adds to the price
+ * request; showNotes() prints the answer's notes under the price (notesBox()).
  *
  * Form contract (unchanged, read by Includes/DatesCart.php):
  *   sibooking-from / sibooking-to            'YYYY-MM-DD'
@@ -152,18 +153,24 @@
                 return moment(fp.selectedDates[0]);
             }
 
+            /** The chosen moment of one side, 'YYYY-MM-DD HH:mm', or null while its day or time is missing. */
+            momentFor(side) {
+                var day = this.dayFor(side), t = this.getTime(side);
+                return day && t ? day.format(R.DAY) + ' ' + t : null;
+            }
+
+            /**
+             * The slot grid of one side (R.slotsFor()): the reservations, widened by the new
+             * rental's own turnover exactly as add-to-cart widens it, given the other end
+             * when it is already chosen.
+             */
             availability(side) {
                 var day = this.dayFor(side);
                 if (!day) return [];
-                var d = data();
-                var slots = R.timeSlots(d.storeopen, d.storeclose, ui().slotInterval);
-                var ranges = R.disabledTimeRangesForDay(d, day, this.calendar.inputQuantity);
-                var opts = {};
-                var startDay = this.dayFor('from');
-                if (side === 'to' && startDay && day.isSame(startDay, 'day') && this.getTime('from')) {
-                    opts.notBefore = this.getTime('from');
-                }
-                return R.slotAvailability(slots, ranges, opts);
+                return R.slotsFor(data(), day, this.calendar.inputQuantity, side, {
+                    pickup: side === 'to' ? this.momentFor('from') : null,
+                    ret: side === 'from' ? this.momentFor('to') : null
+                });
             }
 
             /** Old API: recompute what is blocked for the chosen start / end day. */
@@ -430,7 +437,12 @@
                     var missing = self.missingSelection();
                     if (missing) {
                         event.preventDefault();
-                        alert(missing);
+                        self._missingSaid = missing;
+                        self.tell(missing);
+                    } else if (self._missingSaid) {
+                        // the selection is complete now: the old reminder goes
+                        if (self.$root.find('.sib-note').text() === self._missingSaid) self.say('');
+                        self._missingSaid = '';
                     }
                 });
 
@@ -523,6 +535,16 @@
                 $n.text(text || '').prop('hidden', !text);
             }
 
+            /**
+             * The same line, for something the shopper has to act on (FE-02: it used to be a
+             * window.alert()): said, and scrolled into view so it is seen.
+             */
+            tell(text) {
+                this.say(text);
+                var n = this.$root.find('.sib-note').get(0);
+                if (n && n.scrollIntoView) n.scrollIntoView({ block: 'nearest' });
+            }
+
             /** "2 adults, 1 child", or '' when the product counts no guests. */
             guestsText() {
                 var el = this.$root.closest('form').find('.sib-guests').get(0);
@@ -576,7 +598,10 @@
             updateDisabledDatesEnd() { this.updateDisabledDatesAll(); }
 
             getMaxDate() {
-                return R.maxDate(data(), this.startDate(), this.lists.booked);
+                // with the pick-up time chosen, a time-of-day rental ends before the next
+                // reservation it would reach, its own turnover included (R.lastReturnDay())
+                var pickupTime = this.times && this.times.enabled() ? this.times.getTime('from') : '';
+                return R.maxDate(data(), this.startDate(), this.lists.booked, pickupTime, this.inputQuantity);
             }
 
             /** Old API name: max date for the end calendar. */
@@ -750,7 +775,8 @@
             afterInitialDates(from, to) {}
 
             widgetUpdate() {
-                if (!this.startDate() || !this.endDate()) { alert(__('Please first select your booking dates', 'sales-igniter-rentals-bookings-lite')); return; }
+                if (!this.startDate() || !this.endDate()) { this.tell(__('Please first select your booking dates', 'sales-igniter-rentals-bookings-lite')); return; }
+                var self = this;
                 var $cal = $('#sibooking-calendar');
                 $cal.LoadingOverlay && $cal.LoadingOverlay('show');
                 var send = {
@@ -762,18 +788,40 @@
                     nonce: data().nonce
                 };
                 // JS-01: a failure used to leave the loading overlay up for good and say nothing
-                var done = function () { $cal.LoadingOverlay && $cal.LoadingOverlay('hide'); alert(__('Booking dates updated', 'sales-igniter-rentals-bookings-lite')); };
+                var done = function () { $cal.LoadingOverlay && $cal.LoadingOverlay('hide'); self.tell(__('Booking dates updated', 'sales-igniter-rentals-bookings-lite')); };
                 var failed = function (xhr) {
                     if (xhr && xhr.statusText === 'abort') return; // replaced by a newer update
                     $cal.LoadingOverlay && $cal.LoadingOverlay('hide');
-                    alert(__('Your dates could not be saved. Check your connection and try again.', 'sales-igniter-rentals-bookings-lite'));
+                    self.tell(__('Your dates could not be saved. Check your connection and try again.', 'sales-igniter-rentals-bookings-lite'));
                 };
-                if ($.ajaxq) {
-                    if ($.ajaxq.isRunning('sibookingGlobalCalendar')) $.ajaxq.abort('sibookingGlobalCalendar');
-                    $.ajaxq('sibookingGlobalCalendar', { url: data().ajaxurl, type: 'POST', data: send }).done(done).fail(failed);
-                } else {
-                    $.post(data().ajaxurl, send).done(done).fail(failed);
-                }
+                if ($.ajaxq && $.ajaxq.isRunning('sibookingGlobalCalendar')) $.ajaxq.abort('sibookingGlobalCalendar');
+                this.postDates(send, 'sibookingGlobalCalendar').done(done).fail(failed);
+            }
+
+            /**
+             * POST the dates to sibooking_calendar_global with the calendar's nonce. A page a
+             * cache kept longer than a nonce lives (12-24 hours) is refused (HTTP 403): the
+             * nonce is renewed once (sibAjax.renewNonce(), sibooking-fresh.js) and the dates
+             * sent again (1.0.13; until then the widget said they could not be saved and a
+             * product page silently forgot them).
+             *
+             * @return {jQuery.Promise}
+             */
+            postDates(send, queue) {
+                var url = data().ajaxurl;
+                var post = function () {
+                    send.nonce = data().nonce;
+                    return queue && $.ajaxq ? $.ajaxq(queue, { url: url, type: 'POST', data: send }) : $.post(url, send);
+                };
+                var out = $.Deferred();
+                post().done(out.resolve).fail(function (xhr) {
+                    if (xhr && xhr.statusText !== 'abort' && window.sibAjax && window.sibAjax.isNonceFailure(xhr)) {
+                        window.sibAjax.renewNonce().then(function () { post().done(out.resolve).fail(out.reject); }, function () { out.reject(xhr); });
+                        return;
+                    }
+                    out.reject(xhr);
+                });
+                return out.promise();
             }
 
             /* ---- guided flow ---------------------------------------------- */
@@ -826,7 +874,18 @@
             }
 
             onTimePicked(side) {
-                if (side === 'from' && this.times) this.times.ensureValid('to');
+                if (side === 'from' && this.times) {
+                    // the pick-up time decides how far the rental may run (getMaxDate()):
+                    // re-cap the end calendar and drop a return date it no longer allows
+                    this.updateDisabledDatesAll();
+                    var end = this.endDate(), max = this.getMaxDate();
+                    if (end && max && end.isAfter(moment(max, R.DAY), 'day')) {
+                        this.siflatpickrend.clear();
+                        this.times.setTime('to', '', true);
+                        this.updateInputValues();
+                    }
+                    this.times.ensureValid('to');
+                }
                 this.completeStep(side === 'to' ? 'endtime' : 'starttime');
             }
 
@@ -915,6 +974,20 @@
                 this.renderTrigger();
                 this.renderSummary();
                 this.rememberDates();
+                this.announceDates();
+            }
+
+            /**
+             * 'sibooking:dates' on document.body when the picked start or end day changes
+             * (start and end as moments or null): a composite's or bundle's quantity box follows
+             * the units left on them (sibooking-selection.js).
+             */
+            announceDates() {
+                var start = this.startDate(), end = this.endDate();
+                var key = (start ? start.format(R.DAY) : '') + '|' + (end ? end.format(R.DAY) : '');
+                if (key === this._datesKey) return;
+                this._datesKey = key;
+                $(document.body).trigger('sibooking:dates', [start, end]);
             }
 
             /**
@@ -939,9 +1012,8 @@
                 var key = start.format(R.DAY) + ' ' + from + '|' + end.format(R.DAY) + ' ' + to;
                 if (key === this._rememberedKey) return;
                 this._rememberedKey = key;
-                $.post(d.ajaxurl, {
+                this.postDates({
                     action: 'sibooking_calendar_global',
-                    nonce: d.nonce,
                     fromDate: start.format(R.DAY), toDate: end.format(R.DAY),
                     fromTime: from, toTime: to
                 });
@@ -949,6 +1021,10 @@
 
             renderSteps() {
                 var $s = this.$root.find('.sib-steps');
+                // the step bar names the date or time being picked and shows the ones already
+                // picked, so a pane's own heading row gives way to it (the CSS keeps its words
+                // for screen readers); without the bar the heading shows
+                this.$root.toggleClass('sib-cal--steps', $s.length > 0 && ui().showSteps !== false && this.steps.length > 0);
                 if (!$s.length) return;
                 if (ui().showSteps === false) { $s.empty().hide(); return; }
                 $s.show();
@@ -1012,6 +1088,46 @@
                 this.totalBox().removeClass('is-in');
             }
 
+            /**
+             * Where the price's notes go (showNotes()): right under the total, made once, before
+             * the first answer arrives. A live region that stays in the page (empty, it takes no
+             * room), so a note that arrives or changes with new dates is read out.
+             */
+            notesBox() {
+                var $n = $('.sib-quote-notes');
+                if (!$n.length) {
+                    $n = $('<div class="sib-quote-notes" aria-live="polite"></div>');
+                    this.totalBox().after($n);
+                }
+                return $n;
+            }
+
+            /**
+             * The quote's notes ({key, text}, plain text), from Ajax\Price::notes(): what a
+             * plugin says about this price, under it. null or [] takes them away.
+             */
+            showNotes(notes) {
+                var list = Array.isArray(notes) ? notes.filter(function (n) { return n && n.text; }) : [];
+                var $n = $('.sib-quote-notes');
+                if (!list.length && !$n.length) return;
+                $n = this.notesBox();
+                var html = list.map(function (n) {
+                    var key = String(n.key || '').replace(/[^A-Za-z0-9_-]/g, '');
+                    return '<p class="sib-quote-note' + (key ? ' sib-quote-note--' + key : '') + '">' + esc(n.text) + '</p>';
+                }).join('');
+                // the same notes again (a re-render) are not announced twice
+                if ($n.html() !== html) $n.html(html);
+            }
+
+            /**
+             * The fields sent with the price request besides the product, dates and quantity:
+             * the party (sibooking-guests.js), whose fees are part of the line's price. An
+             * extension adds the form values its own part of the answer depends on.
+             */
+            quoteFields() {
+                return this.guestFields();
+            }
+
             /** The quote could not be loaded: say so, with a way to try again (html is escaped markup). */
             showQuoteError(html) {
                 this.totalBox().html(html).addClass('is-in');
@@ -1022,7 +1138,8 @@
 
             /**
              * The rental total for the picked dates, fetched from Ajax\Price and shown by
-             * showQuote(); the pricing card's head carries it too (showCardTotal()).
+             * showQuote(); the pricing card's head carries it too (showCardTotal()), and the
+             * answer's notes go under it (showNotes()).
              */
             refreshPrice() {
                 var self = this;
@@ -1032,6 +1149,7 @@
                     self._priceKey = '';
                     self.showCardTotal(null);
                     self.hideQuote();
+                    self.showNotes(null);
                 };
                 if (!this.quotable()) { hide(); return; }
                 var pid = $('input[name="variation_id"]').val() || $('button[name="add-to-cart"]').val() || $('input[name="add-to-cart"]').val() || $('.single_add_to_cart_button').val() || '';
@@ -1043,8 +1161,9 @@
                     fromtime: this.times ? this.times.getTime('from') : '', totime: this.times ? this.times.getTime('to') : '',
                     quantity: this.inputQuantity
                 };
-                // the party (sibooking-guests.js): its fees are part of the line's price
-                $.extend(send, this.guestFields());
+                // the party (sibooking-guests.js), whose fees are part of the line's price, and
+                // whatever an extension's part of the answer depends on
+                $.extend(send, this.quoteFields());
                 var key = JSON.stringify(send);
                 if (key === this._priceKey) {
                     // same selection re-rendered (e.g. "Change" reopened the panes)
@@ -1053,6 +1172,7 @@
                 }
                 this._priceKey = key;
                 clearTimeout(this._priceTimer);
+                this.notesBox(); // the live region is in the page before its first note
                 // JS-01: a quote that failed to arrive used to just hide the total, so the
                 // price silently never appeared. Now: a stale nonce is renewed and the quote
                 // sent again, any other failure is retried once, and if it still fails the
@@ -1073,6 +1193,7 @@
                     self._lastQuote = res.data; self._lastQuoteKey = key;
                     self.showCardTotal(res.data);
                     self.showQuote(res.data);
+                    self.showNotes(res.data.notes);
                 };
                 var attempt = function (tries) {
                     send.nonce = data().nonce; // renewed by sibAjax.renewNonce() or the fresh refresh

@@ -68,6 +68,8 @@ final class BookingStates {
 		 * Bookings Calendar's marks. See Model\BookingStates for an entry's keys; a plugin
 		 * adds states or changes these.
 		 *
+		 * @since 1.0.9
+		 *
 		 * @param array $states key => entry
 		 */
 		$filtered = apply_filters( 'sibooking_booking_states', $states );

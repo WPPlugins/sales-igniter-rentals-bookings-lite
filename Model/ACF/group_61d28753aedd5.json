@@ -985,6 +985,7 @@
                         "id": ""
                     },
                     "choices": {
+                        "minutes": "Minutes",
                         "hours": "Hours",
                         "days": "Days"
                     },
@@ -1079,6 +1080,7 @@
                         "id": ""
                     },
                     "choices": {
+                        "minutes": "Minutes",
                         "hours": "Hours",
                         "days": "Days"
                     },
@@ -1350,5 +1352,5 @@
     "description": "",
     "show_in_rest": 0,
     "private": true,
-    "modified": 1790560775
+    "modified": 1790665195
 }

@@ -9,12 +9,16 @@
  * The input is the `sibooking.data` object built by Ajax\Calendar::getCalendarData():
  *   fullybooked_dates   [{date:'Y-m-d', quantity:n}]   units out per calendar day
  *   inventoryArray      [{s:'Y-m-d H:i:s', e:'...', q:n}] bookings incl. turnover buffer
- *   inventoryQuantity   stock level (100000 = not managed)
+ *   inventoryQuantity   stock level (99999 or more = not managed: Inventory::UNLIMITED)
  *   isComposite         server already filtered fullybooked_dates for the quantity
  *   disabled_dates      admin closed days that apply to start AND end ({from,to})
  *   disabled_dates_start / disabled_dates_end   closed days for one side only
  *   minDate, maxFutureDaysDate, minLength {quantity,type}, maxLength {quantity,type}
  *   storeopen / storeclose 'HH:mm'
+ *   timed               a time-of-day calendar with a slot grid (not a stay of nights)
+ *   dated               a date calendar for one product (no times, not a stay of nights)
+ *   turnoverBeforeMinutes / turnoverAfterMinutes   the NEW rental's own turnover, exact
+ *                       minutes (Model\Turnover); add-to-cart widens the rental by it
  *
  * Behaviour that must not regress: a rental may run THROUGH an admin closed day. Closed days only
  * stop a rental from starting or ending on them. Fully booked days, on the
@@ -57,8 +61,10 @@
         var q = normalizeQuantity(quantity);
         var out = [];
         (data.fullybooked_dates || []).forEach(function (booked) {
-            if (data.isComposite) {
-                // composite / bundle: the server already removed days with enough stock
+            if (data.isComposite && !data.compositeUnits) {
+                // a composite / bundle answer from before 1.0.13: the server already removed
+                // the days with enough stock (since then it counts whole combinations,
+                // compositeUnits, and the quantity rule below applies to it as to a product)
                 out.push(booked.date);
             } else if (q > data.inventoryQuantity - booked.quantity) {
                 out.push(booked.date);
@@ -69,17 +75,43 @@
 
     /**
      * Units still free on a day for the "n left" badge, or null when stock is
-     * not managed (inventoryQuantity is the 100000 sentinel) or the product is
+     * not managed (inventoryQuantity at Inventory::UNLIMITED, 99999) or the product is
      * a composite (the server only sends unavailable days for those).
      */
     function unitsLeft(data, dateStr) {
-        if (data.isComposite || !data.inventoryQuantity || data.inventoryQuantity >= 100000) return null;
+        if ((data.isComposite && !data.compositeUnits) || !data.inventoryQuantity || data.inventoryQuantity >= 99999) return null;
         var booked = 0;
         (data.fullybooked_dates || []).some(function (b) {
             if (b.date === dateStr) { booked = b.quantity; return true; }
             return false;
         });
         return Math.max(0, data.inventoryQuantity - booked);
+    }
+
+    /**
+     * The most units (for a composite or bundle: whole combinations) that can be rented:
+     * with no start day, the stock (data.inventoryQuantity); with dates, the fewest left on
+     * any day from the start to the end day, both included (a date rental holds its end
+     * day). null when stock is not counted (unmanaged stock, an answer from before 1.0.13
+     * for a composite). Used to cap the quantity box of a composite or bundle rental.
+     */
+    function unitsCap(data, startDay, endDay) {
+        if ((data.isComposite && !data.compositeUnits) || data.inventoryQuantity === undefined || data.inventoryQuantity === null || data.inventoryQuantity >= 99999) return null;
+        var cap = Math.max(0, parseInt(data.inventoryQuantity, 10) || 0);
+        if (!startDay || !cap) return cap;
+        var cur = toMoment(startDay).startOf('day');
+        var last = toMoment(endDay || startDay).startOf('day');
+        if (last.isBefore(cur)) last = cur.clone();
+        var left = {};
+        (data.fullybooked_dates || []).forEach(function (b) {
+            left[b.date] = Math.min(left[b.date] === undefined ? Infinity : left[b.date], cap - (parseInt(b.quantity, 10) || 0));
+        });
+        for (var guard = 0; !cur.isAfter(last, 'day') && guard < 3660; guard++) {
+            var k = cur.format(DAY);
+            if (left[k] !== undefined) cap = Math.min(cap, Math.max(0, left[k]));
+            cur.add(1, 'd');
+        }
+        return cap;
     }
 
     /** Add a {quantity,type} length to a moment; h/d/w/m/y and hours/days spellings. */
@@ -167,7 +199,10 @@
     }
 
     /**
-     * Days after the start that are too early to end on (start + minimum length).
+     * Days from the start that are too early to end on (start + minimum length): the days
+     * strictly between the two, and the start day itself when the minimum is longer than
+     * one day -- a same-day rental is one day long (the cart stores it 00:00 to 23:59), so
+     * add-to-cart refuses it then (Model\Availability, AVAIL-03).
      * flatpickr has no per-side minDate that also allows "same day", so these
      * are added to the end calendar's disable list instead.
      */
@@ -176,6 +211,7 @@
         if (!start || !hasLength(minLength)) return out;
         var dayAfter = toMoment(start).startOf('day').add(1, 'd');
         var minEnd = addLength(toMoment(start).startOf('day'), minLength);
+        if (minEnd.isAfter(dayAfter, 'day')) out.push(toMoment(start).format(DAY));
         var i = dayAfter.clone();
         while (i.isBefore(minEnd, 'day')) {
             out.push(i.format(DAY));
@@ -223,18 +259,40 @@
      * Latest selectable day. Without a start: only the max-future-days cap.
      * With a start: also start + maximum length, and the first fully booked
      * day after the start (a rental cannot cross a day with no stock).
+     * A time-of-day calendar with the pick-up time known (pickupTime 'HH:mm'): also the
+     * last day a return is possible before the next reservation (lastReturnDay()); a
+     * date calendar: the last end day before it (lastEndDay()).
      * @returns {string|null} 'YYYY-MM-DD'
      */
-    function maxDate(data, start, bookedDates) {
+    function maxDate(data, start, bookedDates, pickupTime, quantity) {
         var cands = [];
         if (data.maxFutureDaysDate) cands.push(moment(data.maxFutureDaysDate));
         if (start && hasLength(data.maxLength)) cands.push(addLength(toMoment(start), data.maxLength));
+        if (start && data.dated) {
+            // a date rental runs to 23:59 of its last day: it must be back After minutes
+            // before the next reservation it would reach (lastEndDay())
+            var lastEnd = lastEndDay(data, toMoment(start).format(DAY), quantity);
+            if (lastEnd) cands.push(moment(lastEnd, DAY));
+        }
+        if (start && pickupTime && data.timed) {
+            // the pick-up is known: the rental must be back After minutes before the next
+            // reservation it would reach, which may be a part of a day (returnCap())
+            var lastDay = lastReturnDay(data, toMoment(start).format(DAY) + ' ' + pickupTime, quantity);
+            if (lastDay) cands.push(moment(lastDay, DAY));
+        }
         if (start) {
             var fb = firstFullyBookedFrom(start, bookedDates);
             if (fb && data.nightly) {
                 // a stay of nights may check out on the day the first sold night begins (the
                 // cap is inclusive), less its own cleaning days, which must not reach it either
                 cands.push(moment(fb, DAY).subtract(wholeDays(data.bufferAfterDays), 'd'));
+            } else if (fb && data.dated && data.returnDayFree) {
+                // the store lets a rental start on the day another is returned: a rental of two
+                // or more days holds up to its last day's 00:00, so it may end on the first
+                // sold-out day itself, less its own turnover after in whole days (lastEndDay()
+                // works the exact minutes out from the reservations)
+                var minsFree = Number(data.bufferAfterMinutes) || 0;
+                cands.push(moment(fb, DAY).subtract(minsFree > 0 ? Math.ceil(minsFree / 1440) : 0, 'd'));
             } else if (fb) {
                 // the sold-out day itself is never an end (it is in the end list); a rental with
                 // an after-buffer (turnaround) must also leave that buffer before it: a date
@@ -263,8 +321,18 @@
         if (data.nightly) return nightlyLists(data, quantity, start, extraStart);
         var booked = bookedDatesForQuantity(data, quantity);
         var both = booked.concat(data.disabled_dates || []);
-        var startList = both.concat(extraStart || []).concat(data.disabled_dates_start || []);
-        var endList = both.concat(start ? daysFromStartUntilMinDate(start, data.minLength) : []).concat(data.disabled_dates_end || []);
+        var startList = both.concat(extraStart || []).concat(data.disabled_dates_start || [])
+            // a time-of-day calendar: a day on which no pick-up time is left (the reservations
+            // and the new rental's own turnover cover every slot) cannot start a rental either
+            .concat(data.timed ? noPickupDays(data, quantity) : [])
+            // a date calendar: a day from which no rental the cart accepts can be made (the
+            // new rental's own turnover reaches a reservation even on its shortest length)
+            .concat(data.dated ? noStartDays(data, quantity) : []);
+        // a rental may end on a booked day when the store lets one start on the day another
+        // is returned (data.returnDayFree): it holds that day only up to 00:00, and maxDate()
+        // stops the end before the first day it would hold that has no unit left
+        var endBase = data.dated && data.returnDayFree ? (data.disabled_dates || []) : both;
+        var endList = endBase.concat(start ? daysFromStartUntilMinDate(start, data.minLength) : []).concat(data.disabled_dates_end || []);
         return { booked: booked, both: both, start: startList, end: endList };
     }
 
@@ -347,11 +415,72 @@
 
     /* ----------------------------------------------------------------- times */
 
+    var MIN_PER_DAY = 1440;
+
+    /** Minutes since 1970-01-01 00:00 of a floating 'YYYY-MM-DD[ HH:mm[:ss]]' (no time zone). */
+    function absMinutes(str) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2}))?/.exec(String(str));
+        if (!m) return NaN;
+        return Math.round(Date.UTC(+m[1], +m[2] - 1, +m[3]) / 60000) + (m[4] ? (+m[4]) * 60 + (+m[5]) : 0);
+    }
+
+    /** 'YYYY-MM-DD' of the day an absMinutes() value falls on. */
+    function dayOf(abs) {
+        return new Date(Math.floor(abs / MIN_PER_DAY) * 86400000).toISOString().slice(0, 10);
+    }
+
+    /** 'HH:mm' of minutes since midnight; 1440 is '24:00', the end of the day. */
+    function hhmm(mins) {
+        var h = Math.floor(mins / 60), m = mins % 60;
+        return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+    }
+
+    /**
+     * The NEW rental's own turnover, exact minutes (Ajax\Calendar::turnoverMinutes(), from
+     * Model\Turnover, the conversion add-to-cart and the stored reservations use).
+     * @returns {{before: number, after: number}}
+     */
+    function turnoverMinutes(data) {
+        var b = parseInt(data && data.turnoverBeforeMinutes, 10), a = parseInt(data && data.turnoverAfterMinutes, 10);
+        return { before: b > 0 ? b : 0, after: a > 0 ? a : 0 };
+    }
+
+    /**
+     * The reservations the requested quantity cannot share, in absolute minutes [{s, e}]
+     * (inventoryArray, each already widened by its own turnover when it was written).
+     * Cached per data object and quantity: the pick-up days and the return cap ask often.
+     */
+    var fullCache = typeof WeakMap === 'function' ? new WeakMap() : null;
+    function cacheFor(data) {
+        if (!fullCache || !data || typeof data !== 'object') return null;
+        var c = fullCache.get(data);
+        if (!c || c.list !== data.inventoryArray || c.before !== data.turnoverBeforeMinutes || c.after !== data.turnoverAfterMinutes || c.qty !== data.inventoryQuantity) {
+            c = { list: data.inventoryArray, before: data.turnoverBeforeMinutes, after: data.turnoverAfterMinutes, qty: data.inventoryQuantity };
+            fullCache.set(data, c);
+        }
+        return c;
+    }
+    function fullReservations(data, quantity) {
+        var q = normalizeQuantity(quantity);
+        var c = cacheFor(data);
+        if (c && c['full' + q]) return c['full' + q];
+        var out = [];
+        (data.inventoryArray || []).forEach(function (b) {
+            if (!b || !(q > data.inventoryQuantity - b.q)) return;
+            var s = absMinutes(b.s), e = absMinutes(b.e);
+            if (!isNaN(s) && !isNaN(e) && e > s) out.push({ s: s, e: e });
+        });
+        if (c) c['full' + q] = out;
+        return out;
+    }
+
     /**
      * Time ranges [['HH:mm','HH:mm'], ...] on `day` that the requested quantity
-     * is not available for. Port of sibookingTimepicker.js
-     * updateFromDisabledTimes() / updateToDisabledTimes() (the two were
-     * identical); a range blocks slots t with start <= t < end.
+     * is not available for, the reservations as they are stored. Port of
+     * sibookingTimepicker.js updateFromDisabledTimes() / updateToDisabledTimes()
+     * (the two were identical); a range blocks slots t with start <= t < end.
+     * The slot grid itself is slotsFor(), which also counts the new rental's own
+     * turnover.
      */
     function disabledTimeRangesForDay(data, day, quantity) {
         var q = normalizeQuantity(quantity);
@@ -374,6 +503,154 @@
             }
         });
         return out;
+    }
+
+    /**
+     * Does add-to-cart refuse the rental [pickup, ret] (absolute minutes) for the quantity?
+     * Its own rule (Includes\Validation::validate_dates()): the rental widened by the new
+     * rental's turnover, [pickup - before, ret + after], may not overlap a reservation the
+     * quantity cannot share -- strictly, so a window that only touches one is accepted.
+     */
+    function refusedWindow(full, tm, pickup, ret) {
+        for (var i = 0; i < full.length; i++) {
+            if (pickup - tm.before < full[i].e && ret + tm.after > full[i].s) return true;
+        }
+        return false;
+    }
+
+    /**
+     * 'HH:mm' before which no pick-up on `dayStr` is accepted: on minDate's own day, minDate's
+     * time (now plus the start padding; add-to-cart refuses "The start date is too early"),
+     * a part minute rounded up. null on any other day.
+     */
+    function earliestPickupTime(data, dayStr) {
+        if (!data.minDate || String(data.minDate).slice(0, 10) !== dayStr) return null;
+        var m = /[ T](\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(String(data.minDate));
+        if (!m) return null;
+        var mins = (+m[1]) * 60 + (+m[2]) + (m[3] && +m[3] > 0 ? 1 : 0);
+        return mins > 0 ? hhmm(Math.min(mins, MIN_PER_DAY)) : null;
+    }
+
+    /**
+     * One side's slot grid on one day, as the customer sees it: [{time, disabled, reason}]
+     * (the shape slotAvailability() returns). The slots stay on the increment grid from
+     * store open. A slot is refused ('booked') exactly when add-to-cart would refuse the
+     * rental it makes (refusedWindow()), with the other end
+     *   ctx.pickup / ctx.ret 'YYYY-MM-DD HH:mm'  the pick-up (for the return grid) or the
+     *                        return (for the pick-up grid) when it is already chosen;
+     *   otherwise the nearest the grid could offer: the next slot after a pick-up (or the
+     *                        first of the next day), the slot before a return (or the last
+     *                        of the day before) -- a pick-up after which no return can be
+     *                        made, or a return no pick-up can reach, is not offered.
+     * So a pick-up waits the new rental's Before minutes after a reservation (as stored,
+     * with its own turnover) ends, and a return exactly After minutes before the next one
+     * starts is offered. Also: the return grid refuses the pick-up time itself and earlier
+     * on the pick-up day ('before-pickup'), the pick-up grid refuses times before minDate on
+     * its day ('too-early').
+     */
+    function slotsFor(data, day, quantity, side, ctx) {
+        ctx = ctx || {};
+        var dayStr = toMoment(day).format(DAY);
+        var d0 = absMinutes(dayStr);
+        var slots = timeSlots(data.storeopen, data.storeclose, (data.ui && data.ui.slotInterval) || data.timeIncrement);
+        var opts = {};
+        if (side === 'to' && ctx.pickup && String(ctx.pickup).slice(0, 10) === dayStr) opts.notBefore = String(ctx.pickup).slice(11, 16);
+        if (side !== 'to') {
+            var early = earliestPickupTime(data, dayStr);
+            if (early) opts.notEarlierThan = early;
+        }
+        var av = slotAvailability(slots, [], opts);
+        if (!slots.length) return av;
+        var tm = turnoverMinutes(data);
+        var full = fullReservations(data, quantity);
+        var first = toMinutes(slots[0]), last = toMinutes(slots[slots.length - 1]);
+        var other = absMinutes(side === 'to' ? ctx.pickup : ctx.ret);
+        av.forEach(function (slot, i) {
+            if (slot.disabled) return;
+            var t = d0 + toMinutes(slot.time);
+            var o = other;
+            if (isNaN(o)) {
+                if (side === 'to') o = i > 0 ? d0 + toMinutes(slots[i - 1]) : d0 - MIN_PER_DAY + last;
+                else o = i < slots.length - 1 ? d0 + toMinutes(slots[i + 1]) : d0 + MIN_PER_DAY + first;
+            }
+            var refused = side === 'to' ? refusedWindow(full, tm, o, t) : refusedWindow(full, tm, t, o);
+            if (refused) { slot.disabled = true; slot.reason = 'booked'; }
+        });
+        return av;
+    }
+
+    /**
+     * Days on which the pick-up grid has no time left (slotsFor(..., 'from')): the
+     * reservations the quantity cannot share and the new rental's own turnover cover every
+     * slot, or it is minDate's day and its remaining slots are too early. Only the days
+     * around the ends of a reservation's widened window [s - after, e + before) are worked
+     * out slot by slot; the days wholly inside it are simply covered.
+     * @returns {string[]} 'YYYY-MM-DD'
+     */
+    function noPickupDays(data, quantity) {
+        var q = normalizeQuantity(quantity);
+        var c = cacheFor(data);
+        if (c && c['np' + q] && c.minDate === data.minDate && c.hours === data.storeopen + '-' + data.storeclose) return c['np' + q];
+        var tm = turnoverMinutes(data);
+        var edge = {}, inside = {};
+        fullReservations(data, q).forEach(function (r) {
+            var first = Math.floor((r.s - tm.after) / MIN_PER_DAY), last = Math.floor((r.e + tm.before - 1) / MIN_PER_DAY);
+            // the day before can lose its last pick-up too (no return left before the
+            // reservation), and the day after is where the pick-ups come back
+            edge[first - 1] = edge[first] = edge[last] = edge[last + 1] = true;
+            // at most ten years of whole days from one reservation (a subscription reserves two)
+            for (var d = first + 1, n = 0; d < last && n < 3660; d++, n++) inside[d] = true;
+        });
+        if (data.minDate) {
+            var md = absMinutes(String(data.minDate).slice(0, 10));
+            if (!isNaN(md)) edge[Math.floor(md / MIN_PER_DAY)] = true;
+        }
+        var out = [];
+        Object.keys(inside).forEach(function (d) { if (!edge[d]) out.push(dayOf(d * MIN_PER_DAY)); });
+        Object.keys(edge).forEach(function (d) {
+            var dayStr = dayOf(d * MIN_PER_DAY);
+            var free = slotsFor(data, dayStr, q, 'from').some(function (s) { return !s.disabled; });
+            if (!free) out.push(dayStr);
+        });
+        out.sort();
+        if (c) { c['np' + q] = out; c.minDate = data.minDate; c.hours = data.storeopen + '-' + data.storeclose; }
+        return out;
+    }
+
+    /**
+     * The latest return for a rental picked up at `pickup` ('YYYY-MM-DD HH:mm'): After
+     * minutes before the first reservation the quantity cannot share that it would reach
+     * (one ending after pickup - Before), as absolute minutes; null when none follows.
+     */
+    function returnCap(data, pickup, quantity) {
+        var P = absMinutes(pickup);
+        if (isNaN(P)) return null;
+        var tm = turnoverMinutes(data);
+        var cap = null;
+        fullReservations(data, quantity).forEach(function (r) {
+            if (r.e > P - tm.before) {
+                var c = r.s - tm.after;
+                if (cap === null || c < cap) cap = c;
+            }
+        });
+        return cap;
+    }
+
+    /**
+     * The last day the end calendar offers for a rental picked up at `pickup`: the day of
+     * returnCap() when a return slot is left on it at or before the cap, else the day
+     * before (never before the pick-up day). null when nothing caps it.
+     * @returns {string|null} 'YYYY-MM-DD'
+     */
+    function lastReturnDay(data, pickup, quantity) {
+        var cap = returnCap(data, pickup, quantity);
+        if (cap === null) return null;
+        var pickDay = String(pickup).slice(0, 10);
+        var capDay = dayOf(cap);
+        if (capDay < pickDay) return pickDay;
+        if (slotsFor(data, capDay, quantity, 'to', { pickup: pickup }).some(function (s) { return !s.disabled; })) return capDay;
+        var prev = dayOf(Math.floor(cap / MIN_PER_DAY) * MIN_PER_DAY - MIN_PER_DAY);
+        return prev < pickDay ? pickDay : prev;
     }
 
     /** 'HH:mm' -> minutes since midnight */
@@ -403,7 +680,9 @@
      *                   the pick-up time are disabled with reason 'before-pickup'
      * @param opts.notAfter   'HH:mm' -- for a same-day pick-up when the return is
      *                   already chosen, slots at or after it are disabled
-     * @returns [{time, disabled, reason}]  reason: 'booked' | 'before-pickup' | 'after-return' | null
+     * @param opts.notEarlierThan 'HH:mm' -- slots before it are disabled with reason
+     *                   'too-early' (a pick-up on minDate's day, earliestPickupTime())
+     * @returns [{time, disabled, reason}]  reason: 'booked' | 'before-pickup' | 'after-return' | 'too-early' | null
      */
     function slotAvailability(slots, ranges, opts) {
         opts = opts || {};
@@ -412,6 +691,7 @@
             var reason = null;
             if (opts.notBefore && mins <= toMinutes(opts.notBefore)) reason = 'before-pickup';
             else if (opts.notAfter && mins >= toMinutes(opts.notAfter)) reason = 'after-return';
+            else if (opts.notEarlierThan && mins < toMinutes(opts.notEarlierThan)) reason = 'too-early';
             else {
                 (ranges || []).some(function (r) {
                     if (mins >= toMinutes(r[0]) && mins < toMinutes(r[1])) { reason = 'booked'; return true; }
@@ -426,6 +706,112 @@
     function firstAvailableSlot(availability) {
         for (var i = 0; i < availability.length; i++) if (!availability[i].disabled) return availability[i].time;
         return null;
+    }
+
+    /* ---------------------------------------------------- a date calendar */
+
+    /**
+     * Does add-to-cart refuse the date rental [startDay, endDay] ('YYYY-MM-DD') for the
+     * quantity? A date rental holds the unit from its start day 00:00 to its end day 23:59
+     * (Model\Buffer: a date-only end is 23:59 of its last day), widened by the new rental's
+     * own turnover, and may not overlap a reservation the quantity cannot share
+     * (refusedWindow(), strictly). The same rule the slot grid follows, on whole days.
+     */
+    function dateRentalRefused(data, quantity, startDay, endDay) {
+        var s = absMinutes(toMoment(startDay).format(DAY)), e = absMinutes(toMoment(endDay).format(DAY));
+        if (isNaN(s) || isNaN(e)) return false;
+        return refusedWindow(fullReservations(data, quantity), turnoverMinutes(data), s, dateRentalEnd(data, s, e));
+    }
+
+    /**
+     * The minute a date rental from day-start `s` to day-start `e` (absMinutes) holds its
+     * unit until, before turnover: its last day's 23:59 -- or, when the store lets a rental
+     * start on the day another is returned (data.returnDayFree, Model\Buffer::startOnReturnDay()),
+     * its last day's 00:00 for a rental of two or more days (a same-day rental holds its day).
+     */
+    function dateRentalEnd(data, s, e) {
+        return data.returnDayFree && e > s ? e : e + MIN_PER_DAY - 1;
+    }
+
+    /**
+     * The first end day the end calendar lets a start have, bookings aside: the start day
+     * itself (a same-day rental) unless the minimum length is longer than a day or it is
+     * closed for returns -- then the first day after it that is neither too soon
+     * (daysFromStartUntilMinDate()) nor closed.
+     */
+    function firstEndDay(data, startDay) {
+        var closed = (data.disabled_dates || []).concat(data.disabled_dates_end || []);
+        var tooSoon = {};
+        daysFromStartUntilMinDate(startDay, data.minLength).forEach(function (d) { tooSoon[d] = true; });
+        var d = moment(toMoment(startDay).format(DAY), DAY);
+        for (var n = 0; n < 400; n++, d.add(1, 'd')) {
+            var key = d.format(DAY);
+            if (!tooSoon[key] && !(closed.length && isDayDisabled(key, closed))) return key;
+        }
+        return toMoment(startDay).format(DAY);
+    }
+
+    /**
+     * Days a date rental cannot start on (data.dated): add-to-cart refuses even the
+     * shortest rental from them, to firstEndDay() -- the day after a reservation when the
+     * new rental's own turnover before (or the reservation's after-turnover under a day)
+     * reaches back into it, the day before one when its turnover after reaches forward.
+     * Only the days a rental closed for returns could push into a reservation are worked
+     * out one by one; the days on which even a one-day rental overlaps it are simply refused.
+     * @returns {string[]} 'YYYY-MM-DD'
+     */
+    function noStartDays(data, quantity) {
+        var q = normalizeQuantity(quantity);
+        var c = cacheFor(data);
+        var key = 'ns' + q + '|' + JSON.stringify([data.minLength || '', data.disabled_dates_end || [], (data.disabled_dates || []).length]);
+        if (c && c[key]) return c[key];
+        var tm = turnoverMinutes(data);
+        var span = 0;
+        if (hasLength(data.minLength)) {
+            span = Math.max(0, nightsBetween(moment('2000-01-01', DAY), addLength(moment('2000-01-01', DAY), data.minLength)));
+        }
+        // closed return days can push the first end day on; look back far enough for them
+        var skip = (data.disabled_dates || []).length + (data.disabled_dates_end || []).length ? 62 : 0;
+        var always = {}, check = {};
+        fullReservations(data, q).forEach(function (r) {
+            // a start S is refused whatever its end once S 23:59 + after > s (and S 00:00 - before < e)
+            var firstAlways = Math.floor((r.s - tm.after - (MIN_PER_DAY - 1)) / MIN_PER_DAY) + 1;
+            var last = Math.floor((r.e + tm.before - 1) / MIN_PER_DAY);
+            for (var d = firstAlways, n = 0; d <= last && n < 3660; d++, n++) always[d] = true;
+            // before it: a longer shortest rental (the minimum length, closed return days) reaches it
+            for (var k = firstAlways - span - skip - 1; k < firstAlways; k++) check[k] = true;
+        });
+        var out = Object.keys(always).map(function (d) { return dayOf(d * MIN_PER_DAY); });
+        Object.keys(check).forEach(function (d) {
+            if (always[d]) return;
+            var dayStr = dayOf(d * MIN_PER_DAY);
+            if (dateRentalRefused(data, q, dayStr, firstEndDay(data, dayStr))) out.push(dayStr);
+        });
+        out.sort();
+        if (c) c[key] = out;
+        return out;
+    }
+
+    /**
+     * The last end day for a date rental starting on `startDay`: its 23:59 plus the new
+     * rental's After minutes may not pass the start of the first reservation it would reach
+     * (one ending after the start's 00:00 less Before). null when none follows.
+     * @returns {string|null} 'YYYY-MM-DD'
+     */
+    function lastEndDay(data, startDay, quantity) {
+        var P = absMinutes(startDay);
+        if (isNaN(P)) return null;
+        var tm = turnoverMinutes(data);
+        var cap = null;
+        fullReservations(data, quantity).forEach(function (r) {
+            if (r.e > P - tm.before && (cap === null || r.s < cap)) cap = r.s;
+        });
+        if (cap === null) return null;
+        // held to 23:59 of the last day, or to its 00:00 when the return day is free
+        // (dateRentalEnd(); a same-day rental still runs to 23:59, which the start list covers)
+        var held = data.returnDayFree ? 0 : MIN_PER_DAY - 1;
+        var last = dayOf(Math.floor((cap - tm.after - held) / MIN_PER_DAY) * MIN_PER_DAY);
+        return last < startDay ? startDay : last;
     }
 
     /* ----------------------------------------------------------------- steps */
@@ -450,6 +836,7 @@
         normalizeQuantity: normalizeQuantity,
         bookedDatesForQuantity: bookedDatesForQuantity,
         unitsLeft: unitsLeft,
+        unitsCap: unitsCap,
         addLength: addLength,
         hasLength: hasLength,
         inRange: inRange,
@@ -462,6 +849,18 @@
         maxDate: maxDate,
         disabledLists: disabledLists,
         disabledTimeRangesForDay: disabledTimeRangesForDay,
+        turnoverMinutes: turnoverMinutes,
+        slotsFor: slotsFor,
+        noPickupDays: noPickupDays,
+        returnCap: returnCap,
+        lastReturnDay: lastReturnDay,
+        dateRentalRefused: dateRentalRefused,
+        dateRentalEnd: dateRentalEnd,
+        firstEndDay: firstEndDay,
+        noStartDays: noStartDays,
+        lastEndDay: lastEndDay,
+        earliestPickupTime: earliestPickupTime,
+        absMinutes: absMinutes,
         timeSlots: timeSlots,
         slotAvailability: slotAvailability,
         firstAvailableSlot: firstAvailableSlot,

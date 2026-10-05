@@ -38,6 +38,9 @@ final class Config {
     /** @var array<string, array> field key => definition */
     private static $byKey = [];
 
+    /** @var bool whether this request loaded the settings' options in one query (prime()) */
+    private static $primed = false;
+
     /**
      * A product (or post) field.
      *
@@ -59,10 +62,66 @@ final class Config {
      * @return mixed what get_field( $name, 'option' ) returns
      */
     public static function option( $name ) {
+        self::prime();
         if ( function_exists( 'get_field' ) ) {
             return get_field( $name, 'option' );
         }
         return self::raw( $name, 'option' );
+    }
+
+    /**
+     * PERF-06: the first setting read of a request loads every Rentals > Settings value and
+     * its ACF field reference (`options_<name>`, `_options_<name>`, a group's sub fields) in
+     * one query. ACF stores settings as options that are not autoloaded, so without an
+     * object cache each first read was a query of its own -- dozens on a product page.
+     * The values stay in WordPress's own option cache (update_option() keeps it current),
+     * and get_field() still answers, filters included: only the queries change.
+     */
+    private static function prime() {
+        if ( self::$primed ) {
+            return;
+        }
+        self::$primed = true;
+        if ( ! function_exists( 'wp_prime_option_caches' ) ) {
+            return;
+        }
+        // the definitions loaded so far, or this plugin's own JSON: priming must not freeze the
+        // definitions before an add-on hands in its groups (sibooking_config_field_groups)
+        $fields = [];
+        if ( null !== self::$defs ) {
+            $fields = self::$defs['option'];
+        } else {
+            foreach ( (array) glob( SIBOOKING_PLUGIN_ROOT . 'Model/ACF/*.json' ) as $file ) {
+                $group = wp_json_file_decode( $file, [ 'associative' => true ] );
+                if ( is_array( $group ) && false !== strpos( wp_json_encode( $group['location'] ?? [] ), 'options_page' ) ) {
+                    foreach ( (array) ( $group['fields'] ?? [] ) as $f ) {
+                        if ( ! empty( $f['name'] ) ) {
+                            $fields[ $f['name'] ] = $f;
+                        }
+                    }
+                }
+            }
+        }
+        $names = [];
+        foreach ( $fields as $name => $def ) {
+            self::optionNames( (array) $def, (string) $name, $names );
+        }
+        if ( $names ) {
+            wp_prime_option_caches( array_keys( $names ) );
+        }
+    }
+
+    /** @param array<string, true> $names option name => true, filled in */
+    private static function optionNames( array $def, $key, array &$names ) {
+        $names[ 'options_' . $key ]  = true;
+        $names[ '_options_' . $key ] = true;
+        if ( 'group' === ( $def['type'] ?? '' ) ) {
+            foreach ( (array) ( $def['sub_fields'] ?? [] ) as $sub ) {
+                if ( ! empty( $sub['name'] ) ) {
+                    self::optionNames( $sub, $key . '_' . $sub['name'], $names );
+                }
+            }
+        }
     }
 
     /**
@@ -222,6 +281,8 @@ final class Config {
          * Field groups (ACF's array shape: key, fields, location) an add-on registers in PHP
          * or its own JSON, so Config can read their settings without the custom-fields plugin.
          *
+         * @since 1.0.9
+         *
          * @param array[] $groups
          */
         $more = apply_filters( 'sibooking_config_field_groups', [] );
@@ -246,7 +307,8 @@ final class Config {
 
     /** For tests. */
     public static function reset() {
-        self::$defs  = null;
-        self::$byKey = [];
+        self::$defs   = null;
+        self::$byKey  = [];
+        self::$primed = false;
     }
 }

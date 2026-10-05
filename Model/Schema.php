@@ -111,6 +111,8 @@ final class Schema {
          * Whether this request may run a table upgrade (dbDelta). Storefront, AJAX and
          * REST requests only queue one.
          *
+         * @since 1.0.9
+         *
          * @param bool $now
          */
         return (bool) apply_filters( 'sibooking_schema_upgrade_now', $now );

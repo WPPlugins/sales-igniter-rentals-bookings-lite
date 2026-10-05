@@ -243,7 +243,7 @@ class Bookings extends \WP_List_Table {
 
         if ( 'delete' === $this->current_action() ) {
             check_admin_referer( 'bulk-' . $this->_args['plural'] );
-            if ( ! current_user_can( 'manage_options' ) ) {
+            if ( ! current_user_can( \Sibooking\Model\Capabilities::cap( \Sibooking\Model\Capabilities::OPERATE ) ) ) {
                 return;
             }
             $ids = isset( $_REQUEST['booking_id'] ) ? array_map( 'absint', (array) wp_unslash( $_REQUEST['booking_id'] ) ) : array();
@@ -316,6 +316,8 @@ class Bookings extends \WP_List_Table {
             $args['state'] = sanitize_text_field( wp_unslash( $_REQUEST['sib_state'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only list filter, no state change
         }
         $this->items       = $this->bookings->getBookings( $args );
+        // DBQ-02: the page's orders and products in one go, not one per row
+        Format::prime( wp_list_pluck( (array) $this->items, 'order_id' ), wp_list_pluck( (array) $this->items, 'product_id' ) );
         $total_items       = $this->bookings->getBookingsCount( $args );
         $this->shell_total = $total_items;
         $this->set_pagination_args( array(

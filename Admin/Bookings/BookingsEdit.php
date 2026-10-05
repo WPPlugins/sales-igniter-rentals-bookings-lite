@@ -21,114 +21,127 @@ class BookingsEdit {
         $this->bookings = new BookingsModel();
         $this->order = new Order();
     }
+
+    /**
+     * The add / edit booking screen: a posted form is saved (saveNewBooking() / saveEditedBooking())
+     * and the list shown again; otherwise the form is printed, blank or with the booking's values.
+     */
     function process_actions(){
+        $action = $this->current_action();
+        if ( 'edit' !== $action && 'new' !== $action ) {
+            return;
+        }
+        $id   = 0;
+        $item = self::blankItem();
+        if ( 'edit' === $action ) {
+            // which booking the form shows: the list's Edit link (?id=) or the posted form
+            $id = isset( $_REQUEST['id'] ) ? absint( wp_unslash( $_REQUEST['id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- selects the booking to display; a save is verified below before anything is written
+            $item = array_merge( $item, (array) $this->bookings->getBookingById( $id ) );
+        }
 
-        if ( 'edit' === $this->current_action() || 'new' === $this->current_action() ) {
-            $id = 0;
-            // Adding a booking reaches the form with nothing posted, so neither the
-            // edit read nor the save below assigns $item -- every $item['...'] in the
-            // form then warned "array offset on value of type null", and the ones
-            // inside a textarea printed the warning into the field. Start from blanks.
-            $item = [
-                'product_id'                 => '',
-                'quantity'                   => '',
-                'start_datetime'             => '',
-                'start_with_buffer_datetime' => '',
-                'end_datetime'               => '',
-                'end_with_buffer_datetime'   => '',
-                'notes'                      => '',
-                'order_id'                   => '',
+        // A save: the form's nonce, then the capability, then each field sanitised as it is read
+        // (in this function, where the reviewers look for them).
+        $posted = null;
+        if ( isset( $_POST['product_id'] ) ) {
+            check_admin_referer( self::NONCE_ACTION, 'nonce' );
+            if ( ! current_user_can( \Sibooking\Model\Capabilities::cap( \Sibooking\Model\Capabilities::OPERATE ) ) ) {
+                wp_die( esc_html__( 'You are not allowed to edit bookings.', 'sales-igniter-rentals-bookings-lite' ), '', [ 'response' => 403 ] );
+            }
+            $posted = [
+                'id'                         => isset( $_POST['id'] ) ? absint( wp_unslash( $_POST['id'] ) ) : 0,
+                'product_id'                 => absint( wp_unslash( $_POST['product_id'] ) ),
+                'quantity'                   => isset( $_POST['quantity'] ) ? absint( wp_unslash( $_POST['quantity'] ) ) : 0,
+                'start_datetime'             => isset( $_POST['start_datetime'] ) ? sanitize_text_field( wp_unslash( $_POST['start_datetime'] ) ) : '',
+                'start_with_buffer_datetime' => isset( $_POST['start_with_buffer_datetime'] ) ? sanitize_text_field( wp_unslash( $_POST['start_with_buffer_datetime'] ) ) : '',
+                'end_datetime'               => isset( $_POST['end_datetime'] ) ? sanitize_text_field( wp_unslash( $_POST['end_datetime'] ) ) : '',
+                'end_with_buffer_datetime'   => isset( $_POST['end_with_buffer_datetime'] ) ? sanitize_text_field( wp_unslash( $_POST['end_with_buffer_datetime'] ) ) : '',
+                'orderid'                    => isset( $_POST['orderid'] ) ? absint( wp_unslash( $_POST['orderid'] ) ) : 0,
+                'notes'                      => isset( $_POST['notes'] ) ? sanitize_text_field( wp_unslash( $_POST['notes'] ) ) : '',
             ];
-            if('edit' === $this->current_action()){
-                // which booking the form shows: the list's Edit link (?id=) or the posted form
-                $id = isset( $_REQUEST['id'] ) ? absint( wp_unslash( $_REQUEST['id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- selects the booking to display; a save is verified below before anything is written
-                $item = array_merge( $item, (array) $this->bookings->getBookingById($id) );
+        }
+        if ( $posted && $posted['product_id'] ) {
+            if ( $posted['id'] ) {
+                $this->saveEditedBooking( $posted );
+                $message = __( 'Booking has been updated', 'sales-igniter-rentals-bookings-lite' );
+            } else {
+                $this->saveNewBooking( $posted );
+                $message = __( 'New booking has been saved', 'sales-igniter-rentals-bookings-lite' );
             }
+            echo '<div class="updated"><p>' . esc_html( $message ) . '</p></div>';
+            $_REQUEST['action'] = null;
+            $_REQUEST['filter_action'] = null;
+            (new \Sibooking\Admin\Bookings\Bookings())->show_table();
+            return;
+        }
+        $this->render_form( $id, $item );
+    }
 
-            // A save: the form's nonce, then the capability, then each field sanitised as it is read.
-            $posted = null;
-            if ( isset( $_POST['product_id'] ) ) {
-                check_admin_referer( self::NONCE_ACTION, 'nonce' );
-                if ( ! current_user_can( 'manage_options' ) ) {
-                    wp_die( esc_html__( 'You are not allowed to edit bookings.', 'sales-igniter-rentals-bookings-lite' ), '', [ 'response' => 403 ] );
-                }
-                $posted = [
-                    'id'                         => isset( $_POST['id'] ) ? absint( wp_unslash( $_POST['id'] ) ) : 0,
-                    'product_id'                 => absint( wp_unslash( $_POST['product_id'] ) ),
-                    'quantity'                   => isset( $_POST['quantity'] ) ? absint( wp_unslash( $_POST['quantity'] ) ) : 0,
-                    'start_datetime'             => isset( $_POST['start_datetime'] ) ? sanitize_text_field( wp_unslash( $_POST['start_datetime'] ) ) : '',
-                    'start_with_buffer_datetime' => isset( $_POST['start_with_buffer_datetime'] ) ? sanitize_text_field( wp_unslash( $_POST['start_with_buffer_datetime'] ) ) : '',
-                    'end_datetime'               => isset( $_POST['end_datetime'] ) ? sanitize_text_field( wp_unslash( $_POST['end_datetime'] ) ) : '',
-                    'end_with_buffer_datetime'   => isset( $_POST['end_with_buffer_datetime'] ) ? sanitize_text_field( wp_unslash( $_POST['end_with_buffer_datetime'] ) ) : '',
-                    'orderid'                    => isset( $_POST['orderid'] ) ? absint( wp_unslash( $_POST['orderid'] ) ) : 0,
-                    'notes'                      => isset( $_POST['notes'] ) ? sanitize_text_field( wp_unslash( $_POST['notes'] ) ) : '',
-                ];
-            }
-            $productId = $posted ? $posted['product_id'] : 0;
-            // new booking
-            if($productId && ! $posted['id']){
-                $item = [
-                    'quantity'=>$posted['quantity'],
-                    'start_datetime'=>$posted['start_datetime'],
-                    'start_with_buffer_datetime'=>$posted['start_with_buffer_datetime'],
-                    'end_datetime'=>$posted['end_datetime'],
-                    'end_with_buffer_datetime'=>$posted['end_with_buffer_datetime'],
-                    'product_id'=>$productId,
-                    'notes'=>$posted['notes'],
-                ];
-                $this->bookings->insert($item);
-                $message = __('New booking has been saved','sales-igniter-rentals-bookings-lite');
-                echo '<div class="updated"><p>' . esc_html( $message ) . '</p></div>';
-                $_REQUEST['action'] = null;
-                $_REQUEST['filter_action'] = null;
-                (new \Sibooking\Admin\Bookings\Bookings())->show_table();
-                return;
-            } else if ($productId && $posted['id']) {
-                // edit
-                $id = $posted['id'];
-                $item = [
-                    'quantity'=>$posted['quantity'],
-                    'start_datetime'=>$posted['start_datetime'],
-                    'start_with_buffer_datetime'=>$posted['start_with_buffer_datetime'],
-                    'end_datetime'=>$posted['end_datetime'],
-                    'end_with_buffer_datetime'=>$posted['end_with_buffer_datetime'],
-                    'product_id'=>$productId,
-                    'order_id'=>$posted['orderid'],
-                    'notes'=>$posted['notes'],
-                ];
-                // updating the row is the whole edit: availability is built from the bookings table
-                $this->bookings->update($id, $item);
-                if($posted['orderid']){
-                    $order = wc_get_order( $posted['orderid'] );
-                    $orderItems = $order ? $order->get_items() : [];
-                    foreach($orderItems as $orderItem){
-                        if($orderItem->get_product_id() == $productId){
-                            $this->order->update_order_item_dates($orderItem,$posted['start_datetime'],$posted['end_datetime']);
-                        }
-                    }
-                }
-                $message = __('Booking has been updated', 'sales-igniter-rentals-bookings-lite');
-                echo '<div class="updated"><p>' . esc_html($message) . '</p></div>';
-                $_REQUEST['action'] = null;
-                $_REQUEST['filter_action'] = null;
-                (new \Sibooking\Admin\Bookings\Bookings())->show_table();
-                return;
-            }
-            ?>
-            <?php
-            add_meta_box('booking_form_meta_box', 'Booking', [$this,'booking_form_meta_box_handler'], 'booking', 'normal', 'default');
+    /**
+     * The form's fields with nothing in them. Adding a booking reaches the form with nothing
+     * posted, so neither the edit read nor a save assigns the item -- every $item['...'] in the
+     * form then warned "array offset on value of type null", and the ones inside a textarea
+     * printed the warning into the field.
+     */
+    private static function blankItem() {
+        return [
+            'product_id'                 => '',
+            'quantity'                   => '',
+            'start_datetime'             => '',
+            'start_with_buffer_datetime' => '',
+            'end_datetime'               => '',
+            'end_with_buffer_datetime'   => '',
+            'notes'                      => '',
+            'order_id'                   => '',
+        ];
+    }
 
-            ?>
+    /** A booking added by hand: a row with no order. */
+    private function saveNewBooking( array $posted ) {
+        $this->bookings->insert( [
+            'quantity'                   => $posted['quantity'],
+            'start_datetime'             => $posted['start_datetime'],
+            'start_with_buffer_datetime' => $posted['start_with_buffer_datetime'],
+            'end_datetime'               => $posted['end_datetime'],
+            'end_with_buffer_datetime'   => $posted['end_with_buffer_datetime'],
+            'product_id'                 => $posted['product_id'],
+            'notes'                      => $posted['notes'],
+        ] );
+    }
+
+    /**
+     * An edited booking: updating the row is the whole edit (availability is built from the
+     * bookings table); the order's lines of the product take the new dates. Every line of the
+     * product, not only the booking's own (messy-functions.md, "Bugs found").
+     */
+    private function saveEditedBooking( array $posted ) {
+        $this->bookings->update( $posted['id'], [
+            'quantity'                   => $posted['quantity'],
+            'start_datetime'             => $posted['start_datetime'],
+            'start_with_buffer_datetime' => $posted['start_with_buffer_datetime'],
+            'end_datetime'               => $posted['end_datetime'],
+            'end_with_buffer_datetime'   => $posted['end_with_buffer_datetime'],
+            'product_id'                 => $posted['product_id'],
+            'order_id'                   => $posted['orderid'],
+            'notes'                      => $posted['notes'],
+        ] );
+        if ( ! $posted['orderid'] ) {
+            return;
+        }
+        $order = wc_get_order( $posted['orderid'] );
+        foreach ( $order ? $order->get_items() : [] as $orderItem ) {
+            if ( $orderItem->get_product_id() == $posted['product_id'] ) {
+                $this->order->update_order_item_dates( $orderItem, $posted['start_datetime'], $posted['end_datetime'] );
+            }
+        }
+    }
+
+    /** The add / edit form, its fields in the 'booking' meta box (booking_form_meta_box_handler()). */
+    private function render_form( $id, array $item ) {
+        add_meta_box('booking_form_meta_box', 'Booking', [$this,'booking_form_meta_box_handler'], 'booking', 'normal', 'default');
+        ?>
             <div class="wrap">
                 <div class="icon32 icon32-posts-post" id="icon-edit"><br></div>
                 <h2><?php esc_html_e('Booking', 'sales-igniter-rentals-bookings-lite')?></h2>
-
-                <?php if (!empty($notice)): ?>
-                    <div id="notice" class="error"><p><?php echo wp_kses_post( $notice ) ?></p></div>
-                <?php endif;?>
-                <?php if (!empty($message)): ?>
-                    <div id="message" class="updated"><p><?php echo wp_kses_post( $message ) ?></p></div>
-                <?php endif;?>
 
                 <form id="form" method="POST">
                     <input type="hidden" name="nonce" value="<?php echo esc_attr( wp_create_nonce( self::NONCE_ACTION ) )?>"/>
@@ -145,9 +158,7 @@ class BookingsEdit {
                     </div>
                 </form>
             </div>
-            <?php
-            return;
-        }
+        <?php
     }
 
     function booking_form_meta_box_handler($item) {

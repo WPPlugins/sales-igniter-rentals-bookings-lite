@@ -33,10 +33,16 @@ class Validation
         $isbooking = sibooking_is_booking($product);
         if ($isbooking == true) {
             if ($this->datesCart->isBookingPurchase()) {
-                // a plain purchase of a bookable product carries no dates to validate
+                // a plain purchase of a bookable product carries no dates to validate, but it needs
+                // Allow Purchase and a price above 0 (the variation's own, when one is chosen):
+                // WooCommerce would put it in the cart at 0
+                if (!RentBuy::sellable($variationId ? wc_get_product($variationId) : $product)) {
+                    wc_add_notice(__('This product isn\'t for sale yet.', 'sales-igniter-rentals-bookings-lite'), 'error');
+                    return false;
+                }
                 return $passed;
             }
-            $dates = $this->datesCart->getDatesPostorGlobal();
+            $dates = $this->datesCart->getDatesPostorGlobal((int) $productid);
 
             if (count($dates) == 0 && DatesCart::refused()) {
                 // dates were sent, but by a page whose nonce has expired (or not by our form)
@@ -113,73 +119,19 @@ class Validation
                 return $passed;
             }
 
-            $bookingData = $this->ajaxCalendarData->getCalendarData(null,$productid);
-
-            // not too little buffer or padding
-            $startDate = new Carbon($dates[0]);
-            $minDate = new Carbon($bookingData['minDate']);
-            
-            // if start date does not use times, minDate should not either
-            if (strpos($dates[0], ' ') === false) {
-                $minDate = $minDate->startOfDay();
-            }
-            
-            if($startDate->lessThan($minDate)){
-                wc_add_notice(__('The start date is too early', 'sales-igniter-rentals-bookings-lite'), 'error');
+            // one answer for every entry point (Model\Availability, AVAIL-02): the earliest start,
+            // closed days (both ends, start-only, end-only), the stay or rental length (AVAIL-03),
+            // and the units free for the buffered window (DATA-01), the line's own pool (DATA-03)
+            $reasons = \Sibooking\Model\Availability::check($productid, $dates[0], $dates[1], $quantity, [
+                'source'         => 'cart',
+                'stock_id'       => (int) $variationId > 0 ? (int) $variationId : $productid,
+                'exclude_orders' => self::ownPendingOrderIds(),
+                'stock_message'  => is_callable($shortMessage) ? $shortMessage : null,
+            ]);
+            foreach ($reasons as $message) {
+                wc_add_notice($message, 'error');
                 $passed = false;
             }
-
-            // not disabled date: closures that apply to both ends, plus the start-only
-            // and end-only closures the calendar greys out (they were only enforced in
-            // the browser before, so a crafted request could pick up on a no-pick-up day)
-            $disabledMatch = $this->validate_disabled_dates($dates, $productid, $bookingData['disabled_dates']);
-            if(!$disabledMatch && !empty($bookingData['disabled_dates_start'])){
-                $disabledMatch = $this->validate_disabled_dates([$dates[0], $dates[0]], $productid, $bookingData['disabled_dates_start']);
-            }
-            if(!$disabledMatch && !empty($bookingData['disabled_dates_end'])){
-                $disabledMatch = $this->validate_disabled_dates([$dates[1], $dates[1]], $productid, $bookingData['disabled_dates_end']);
-            }
-            if($disabledMatch == true){
-                wc_add_notice(__('The start or end date is disabled', 'sales-igniter-rentals-bookings-lite'), 'error');
-                $passed = false;
-            }
-
-            // a stay of nights (Model\Stay): at least one night, and the minimum / maximum
-            // length counted in nights (a same-day pick is never a stay)
-            if (\Sibooking\Model\Stay::nightly($productid)) {
-                $nights = \Sibooking\Model\Stay::nights($dates[0], $dates[1]);
-                if ($nights < 1) {
-                    wc_add_notice(__('Choose at least one night: the check-out day must be after the check-in day.', 'sales-igniter-rentals-bookings-lite'), 'error');
-                    return false;
-                }
-                $min = is_array($bookingData['minLength'] ?? null) ? \Sibooking\Model\Stay::wholeDays($bookingData['minLength']['quantity'] ?? 0, $bookingData['minLength']['type'] ?? 'days') : 0;
-                $max = is_array($bookingData['maxLength'] ?? null) ? \Sibooking\Model\Stay::wholeDays($bookingData['maxLength']['quantity'] ?? 0, $bookingData['maxLength']['type'] ?? 'days') : 0;
-                if ($min > 1 && $nights < $min) {
-                    /* translators: %d: nights */
-                    wc_add_notice(sprintf(_n('The minimum stay is %d night.', 'The minimum stay is %d nights.', $min, 'sales-igniter-rentals-bookings-lite'), $min), 'error');
-                    $passed = false;
-                }
-                if ($max > 0 && $nights > $max) {
-                    /* translators: %d: nights */
-                    wc_add_notice(sprintf(_n('The maximum stay is %d night.', 'The maximum stay is %d nights.', $max, 'sales-igniter-rentals-bookings-lite'), $max), 'error');
-                    $passed = false;
-                }
-            }
-
-            // enough inventory for the BUFFERED window (review finding DATA-01): the row this
-            // booking will write holds the unit from start-minus-before-buffer to
-            // end-plus-after-buffer (a date-only rental to 23:59 of its last day), and
-            // the admin editor, REST and extensions already check that window. Checking
-            // the raw dates let the storefront sell into a turnover the shop configured.
-            [$startWithBuffer, $endWithBuffer] = self::bufferedWindow($productid, $dates[0], $dates[1]);
-            // the pool the line draws on: a variation with its own stock, else the product's (DATA-03)
-            $stockId = (int) $variationId > 0 ? (int) $variationId : $productid;
-            $availableInventory = $this->inventory->getAvailableQuantity($stockId, $startWithBuffer, $endWithBuffer, self::ownPendingOrderIds());
-            if($availableInventory < $quantity){
-                wc_add_notice(is_callable($shortMessage) ? call_user_func($shortMessage, $availableInventory) : __('Not enough inventory for the dates selected', 'sales-igniter-rentals-bookings-lite'), 'error');
-                $passed = false;
-            }
-
         }
         return $passed;
     }
@@ -188,7 +140,8 @@ class Validation
     /**
      * The window a booking of these dates holds, exactly as Includes\Order writes it:
      * the start less the before-buffer, the end plus the after-buffer (a date-only
-     * rental's end at 23:59 of its last day first).
+     * rental's end at 23:59 of its last day first, or its last day's 00:00 when the store
+     * lets a rental start on the day another is returned, Model\Buffer::startOnReturnDay()).
      *
      * @param int         $productid
      * @param string      $start
@@ -202,7 +155,7 @@ class Validation
         $buffer = new \Sibooking\Model\Buffer();
         return [
             $buffer->calculateBufferBeforeStartDate($productid, $start, $context),
-            $buffer->calculateBufferAfterEndDate($productid, $end, $context),
+            $buffer->calculateBufferAfterEndDate($productid, $end, $context + ['start' => $start]),
         ];
     }
 
@@ -235,6 +188,14 @@ class Validation
         // only orders that are still waiting: a paid order's units are its own for good
         return array_values(array_filter($ids, static function ($id) {
             $order = wc_get_order($id);
+            /**
+             * The statuses of the shopper's own unpaid orders whose units are not counted against their cart (a
+             * retry after a failed payment does not compete with itself).
+             *
+             * @since 1.0.9
+             *
+             * @param string[] $statuses default pending, failed, checkout-draft
+             */
             return $order && $order->has_status(apply_filters('sibooking_own_pending_order_statuses', ['pending', 'failed', 'checkout-draft']));
         }));
     }

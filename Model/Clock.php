@@ -114,6 +114,8 @@ final class Clock {
          * follow UTC instead of the store's timezone. Deprecated; removed in the
          * release after 1.0.9.
          *
+         * @since 1.0.9
+         *
          * @param bool   $legacy
          * @param string $context Clock::AVAILABILITY | Clock::PRICING
          */

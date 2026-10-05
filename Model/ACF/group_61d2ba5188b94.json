@@ -121,6 +121,26 @@
             "append": ""
         },
         {
+            "key": "field_68f6a00000014",
+            "label": "Allow rentals to start on the same day as they are returned",
+            "name": "sibooking_start_on_return_day",
+            "aria-label": "",
+            "type": "true_false",
+            "instructions": "For date-only products rented by the day. On: a unit returned on a day can go out again that day, so another rental may start on the return day. Off: the return day stays with the rental that ends on it. Turnover time still applies, and rentals booked before a change keep the days they were booked with. Products rented by the night always free the check-out day; rentals with a time of day are held to the minute.",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "message": "",
+            "default_value": 0,
+            "ui": 1,
+            "ui_on_text": "",
+            "ui_off_text": ""
+        },
+        {
             "key": "field_61db9e80c93a5",
             "label": "Store Closed Days / Holidays",
             "name": "sibooking_store_closed_days_holidays",
@@ -380,6 +400,7 @@
                         "id": ""
                     },
                     "choices": {
+                        "minutes": "Minutes",
                         "hours": "Hours",
                         "days": "Days"
                     },
@@ -446,6 +467,7 @@
                         "id": ""
                     },
                     "choices": {
+                        "minutes": "Minutes",
                         "hours": "Hours",
                         "days": "Days"
                     },
@@ -936,6 +958,26 @@
             "aria-label": "",
             "type": "true_false",
             "instructions": "Also write the routine rental events (booking saves, checkout checks, upgrade steps) to WooCommerce > Status > Logs, source \"sibooking\". Errors and warnings are always logged; turn this on while you investigate a problem, then off again.",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "message": "",
+            "default_value": 0,
+            "ui": 1,
+            "ui_on_text": "",
+            "ui_off_text": ""
+        },
+        {
+            "key": "field_68f1d0c000001",
+            "label": "Use legacy pricing (deprecated)",
+            "name": "sibooking_legacy_pricing",
+            "aria-label": "",
+            "type": "true_false",
+            "instructions": "Off (recommended): rentals are priced by the unified pricing engine, the same rules as our Magento and Shopify apps. On: the pricing code from before unified pricing prices every rental exactly as it used to. Kept for checking a price a customer asks about. Orders already placed keep their price either way.",
             "required": 0,
             "conditional_logic": 0,
             "wrapper": {
@@ -1906,5 +1948,5 @@
     "description": "",
     "show_in_rest": 0,
     "private": true,
-    "modified": 1790560775
+    "modified": 1790867000
 }

@@ -67,7 +67,14 @@ trait ListShell {
         <div class="wrap sib-wrap">
             <h1 class="wp-heading-inline"><?php echo esc_html( $this->shell_title() ); ?></h1>
             <hr class="wp-header-end">
-            <?php do_action( 'sibooking_admin_shell_notices' ); ?>
+            <?php
+            /**
+             * Fires above the list on this plugin's list screens, where add-ons print their notices.
+             *
+             * @since 1.0.2
+             */
+            do_action( 'sibooking_admin_shell_notices' );
+            ?>
             <div class="sib-panel">
                 <form method="<?php echo esc_attr( $method ); ?>" id="sib-list-form">
                     <?php echo wp_kses( $hidden, self::shell_allowed_html() ); ?>

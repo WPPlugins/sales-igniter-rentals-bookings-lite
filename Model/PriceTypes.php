@@ -34,6 +34,8 @@ class PriceTypes {
          * The pricing types a product can use. The plugin that adds one prices it,
          * through `sibooking_calculate_price`.
          *
+         * @since 1.0.9
+         *
          * @param array $types type => label
          */
         $filtered = apply_filters( 'sibooking_price_types', $types );
@@ -106,6 +108,8 @@ class PriceTypes {
         /**
          * The rates a product is priced on when its stored pricing type is not
          * registered on this site.
+         *
+         * @since 1.0.2
          *
          * @param array $rates fixed / hourly / daily
          * @param int   $productId

@@ -30,6 +30,13 @@ class AdminUi {
     public static function mode() {
         $mode = get_user_meta( get_current_user_id(), self::META, true );
         $mode = $mode === self::CLASSIC ? self::CLASSIC : self::MODERN;
+        /**
+         * The admin screens' look for the current user (their own choice, modern by default).
+         *
+         * @since 1.0.2
+         *
+         * @param string $mode modern | classic
+         */
         return apply_filters( 'sibooking_admin_ui_mode', $mode );
     }
 

@@ -42,6 +42,8 @@ class Upgrades {
         add_action( 'sibooking_register_migrations', [ __CLASS__, 'register' ] );
     }
 
+    const STEP_KIT_PAGES = '2026-10-01-01-kit-pages-plain-text';
+
     public static function register() {
         Migrations::register(
             self::PLUGIN,
@@ -49,6 +51,28 @@ class Upgrades {
             [ __CLASS__, 'backfill_variation_ids' ],
             'Bookings: the variation of each row written before 1.0.9, from its order line'
         );
+        Migrations::register(
+            self::PLUGIN,
+            self::STEP_KIT_PAGES,
+            [ __CLASS__, 'neutralise_kit_pages' ],
+            'Rental themes: pattern pages stored before 1.0.13 renamed to plain text (no .html in the uploads folder)'
+        );
+    }
+
+    /**
+     * The .html patterns of kits installed before 1.0.13 sit in the public uploads folder, where a
+     * web server serves them as pages (SEC-09). Kit::file() reads either name, so renaming them
+     * changes nothing else.
+     *
+     * @return bool
+     */
+    public static function neutralise_kit_pages() {
+        $up  = wp_upload_dir( null, false );
+        $dir = trailingslashit( $up['basedir'] ) . \Sibooking\Model\Kits\Library::DIR;
+        if ( is_dir( $dir ) ) {
+            \Sibooking\Model\Kits\Library::neutralise_pages( $dir );
+        }
+        return true;
     }
 
     /**

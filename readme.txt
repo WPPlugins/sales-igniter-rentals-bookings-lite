@@ -4,7 +4,7 @@ Tags: woocommerce rental, rental booking, booking calendar, equipment rental, re
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.0.9
+Stable tag: 1.0.13
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -34,7 +34,7 @@ Everything in this plugin works with no time limit and no licence key. It is use
 
 * **Quantity-based inventory**: a product with stock 5 can be hired five times on the same dates, and the sixth customer sees it sold out
 * **Bookings are the source of truth.** Availability is worked out from the bookings table on every request, so two customers cannot both take the last unit
-* **Turnover time** before and after every hire, so a unit that comes back Monday is not offered for Monday morning
+* **Turnover time** before and after every hire, in minutes, hours or days, so a unit that comes back Monday is not offered for Monday morning
 * **Store hours, closed days and holidays** with a reason customers can read on the blocked day
 * **A hire may run through a closed day**, it just cannot start or end on one
 * **Start-date padding, minimum and maximum hire length**, and how far ahead customers may book
@@ -55,6 +55,8 @@ Everything in this plugin works with no time limit and no licence key. It is use
 * **Pickup and return reminder emails** on a schedule you set, in each customer's language
 * **CSV and ICS calendar export**
 * **Rental dates on every order**, in the customer's account and in the order emails
+
+* **Theme Import / Export**: import a ready-made rental theme (products, pages, calendar colours) or export your own shop as one
 
 = Separate paid plugins =
 
@@ -102,7 +104,7 @@ The pick-up and return reminder emails can link your store address to Google Map
 
 Rentals > Upgrade (also the last tab of Rentals > Settings) has an optional form for joining the Sales Igniter mailing list, which sends how-to guides for this plugin and offers on the paid editions.
 
-* What is sent, and when: the email address typed into the form, to rentalbookingsoftware.com (Sales Igniter), only when an administrator presses "Send me the tips". The list is managed with Brevo, and every email has an unsubscribe link.
+* What is sent, and when: the email address typed into the form, to rentalbookingsoftware.com (Sales Igniter), only when an administrator presses "Send me the templates". The list is managed with Brevo, and every email has an unsubscribe link.
 * Sales Igniter: [Terms and conditions](https://rentalbookingsoftware.com/terms-conditions/), [Privacy policy](https://rentalbookingsoftware.com/privacy-policy/). Brevo: [Terms of use](https://www.brevo.com/legal/termsofuse/), [Privacy policy](https://www.brevo.com/legal/privacypolicy/).
 
 == Installation ==
@@ -176,17 +178,10 @@ Bugs go to the WordPress.org support forum. Feature requests go to the [feature 
 
 == Changelog ==
 
-= 1.0.9 =
-* New: stays by the night, with check-in and check-out days.
-* New: guests and party size.
-* New: a Rent / Buy choice for products you rent and sell.
-* Fixed: the whole cart is checked again at checkout, so two orders can't book the same last unit.
-* Changed: rental dates follow the store's timezone everywhere.
-* Requires PHP 8.1 or newer.
-
-[Full changelog](https://rentalbookingsoftware.com/docs/changelog/)
+= 1.0.13 =
+* Unified pricing engine (some rental prices change; Settings > Advanced has a legacy pricing switch), one date picker for grouped rentals, Shop Managers can run rentals, faster product pages, and calendar, cart and order-editor fixes. [Full changelog](https://rentalbookingsoftware.com/docs/changelog/)
 
 == Upgrade Notice ==
 
-= 1.0.9 =
-Stays by the night, a whole-cart availability check at checkout, and dates that follow your store's timezone: a store far from UTC may see its first bookable day move by up to a day.
+= 1.0.13 =
+Unified pricing: some rental prices change (Settings > Advanced has a legacy pricing switch). Also: grouped products of rentals, Shop Managers can run rentals, faster product pages, a same-day return setting, safer price and availability checks.

@@ -35,6 +35,8 @@ class Upgrade {
          * Whether the Upgrade page and settings tab are shown. The paid editions answer
          * false, so their customers are not offered what they already have.
          *
+         * @since 1.0.9
+         *
          * @param bool $shown
          */
         return (bool) apply_filters( 'sibooking_show_upgrade_page', true );
@@ -44,7 +46,7 @@ class Upgrade {
         if ( ! self::shown() ) {
             return;
         }
-        add_submenu_page( AdminMenu::PARENT, __( 'Upgrade', 'sales-igniter-rentals-bookings-lite' ), __( 'Upgrade', 'sales-igniter-rentals-bookings-lite' ), 'manage_options', self::SLUG, [ $this, 'page' ], 90 );
+        add_submenu_page( AdminMenu::PARENT, __( 'Upgrade', 'sales-igniter-rentals-bookings-lite' ), __( 'Upgrade', 'sales-igniter-rentals-bookings-lite' ), \Sibooking\Model\Capabilities::cap( \Sibooking\Model\Capabilities::ADMIN ), self::SLUG, [ $this, 'page' ], 90 );
     }
 
     private function page_slug() {
@@ -67,7 +69,7 @@ class Upgrade {
 
     /** Rentals > Settings: the same content as the last tab (sibooking-admin.js turns .sib-extra-tab into a tab; no data-after = last). */
     public function settings_tab() {
-        if ( ! self::shown() || $this->page_slug() !== 'sibooking-settings' || ! current_user_can( 'manage_options' ) ) {
+        if ( ! self::shown() || $this->page_slug() !== 'sibooking-settings' || ! current_user_can( \Sibooking\Model\Capabilities::cap( \Sibooking\Model\Capabilities::ADMIN ) ) ) {
             return;
         }
         echo '<div id="sib-upgrade-tab" class="sib-extra-tab" data-slug="upgrade" data-label="' . esc_attr__( 'Upgrade', 'sales-igniter-rentals-bookings-lite' ) . '" data-after="">';
@@ -124,7 +126,7 @@ class Upgrade {
             __( 'Integrations', 'sales-igniter-rentals-bookings-lite' ) => [
                 [ __( 'Store API add-to-cart, HPOS, WPML and Polylang, Dokan, Composite Products and Product Bundles', 'sales-igniter-rentals-bookings-lite' ), true, true, true ],
                 [ __( 'REST API and API tester: bookings, availability, pricing, guests, locations, serials with custom fields and photos, send / return', 'sales-igniter-rentals-bookings-lite' ), false, true, true ],
-                [ __( 'Industry kits: import ready-made products, pages, colours and fonts for your kind of rental store', 'sales-igniter-rentals-bookings-lite' ), false, true, true ],
+                [ __( 'Theme import and export: ready-made products, pages, colours and fonts for your kind of rental store', 'sales-igniter-rentals-bookings-lite' ), true, true, true ],
             ],
             __( 'Pro', 'sales-igniter-rentals-bookings-lite' ) => [
                 [ __( 'Signed rental contracts at checkout', 'sales-igniter-rentals-bookings-lite' ), false, false, true ],
@@ -175,14 +177,14 @@ class Upgrade {
 
             <section class="sib-signup" aria-labelledby="sib-signup-title">
                 <div class="sib-signup-text">
-                    <h2 id="sib-signup-title"><?php esc_html_e( 'Tips, how-to guides and offers for rental stores', 'sales-igniter-rentals-bookings-lite' ) ?></h2>
-                    <p><?php esc_html_e( 'Join the Sales Igniter list for the free plugin: short how-to guides for this plugin, ideas that rental stores use to book more, and the discounts and offers on the Regular and Pro editions that go to the list first.', 'sales-igniter-rentals-bookings-lite' ) ?></p>
+                    <h2 id="sib-signup-title"><?php esc_html_e( 'Free rental theme templates, tips and offers', 'sales-igniter-rentals-bookings-lite' ) ?></h2>
+                    <p><?php esc_html_e( 'Join the Sales Igniter list and the link to the free rental theme templates is in your first email: ready-made themes for car hire, boats, bikes, party rentals and more, to import into your store. You also get short how-to guides, ideas that rental stores use to book more, and the discounts and offers on the Regular and Pro editions that go to the list first.', 'sales-igniter-rentals-bookings-lite' ) ?></p>
                 </div>
                 <form class="sib-signup-form" method="post" action="<?php echo esc_url( self::SIGNUP_URL ) ?>" target="_blank" rel="noopener">
                     <label class="screen-reader-text" for="sib-signup-email"><?php esc_html_e( 'Email address', 'sales-igniter-rentals-bookings-lite' ) ?></label>
                     <input type="email" id="sib-signup-email" name="email" value="<?php echo esc_attr( $email ) ?>" required autocomplete="email" placeholder="<?php esc_attr_e( 'you@example.com', 'sales-igniter-rentals-bookings-lite' ) ?>" />
                     <input type="hidden" name="source" value="lite-plugin" />
-                    <button type="submit" class="button button-primary"><?php esc_html_e( 'Send me the tips', 'sales-igniter-rentals-bookings-lite' ) ?></button>
+                    <button type="submit" class="button button-primary"><?php esc_html_e( 'Send me the templates', 'sales-igniter-rentals-bookings-lite' ) ?></button>
                     <p class="sib-signup-note"><?php
                         printf(
                             /* translators: %s: link to the privacy policy */

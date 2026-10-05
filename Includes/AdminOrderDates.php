@@ -8,9 +8,15 @@ use Sibooking\Model\Bookings;
 use Sibooking\Model\Buffer;
 use Sibooking\Model\CalendarConfig;
 use Sibooking\Model\CalendarStyle;
+use Sibooking\Model\DisabledDates;
 use Sibooking\Model\Inventory;
+use Sibooking\Model\InventoryArray;
+use Sibooking\Model\KitLines;
+use Sibooking\Model\Log;
+use Sibooking\Model\OrderLinePrice;
 use Sibooking\Model\PriceCalculation;
 use Sibooking\Model\Guests;
+use Sibooking\Model\StockPool;
 use Sibooking\Model\Utility;
 
 /**
@@ -24,6 +30,15 @@ use Sibooking\Model\Utility;
  * send / return progress kept), optional line re-pricing and an order note — either
  * straight away over AJAX (Ajax\OrderDates) or with the order's Update button
  * (sibooking_od[item_id] hidden fields, read in save_posted_dates()).
+ *
+ * A composite or bundle (Model\KitLines) is edited as ONE rental, the way the storefront
+ * books it: the editor sits on the composite's or bundle's own line and its parts follow it
+ * (read-only, "follows the composite"). Every part is checked against its own stock for its
+ * quantity (the composite's quantity is in it) with its own turnover, all must be free; the
+ * container's line and every part's line and booking row then move together or not at all;
+ * and the price is the cart's for the new dates: the container priced as a rental, its parts
+ * $0 unless priced individually (their own price for the dates, less the part's discount).
+ * One order note covers the whole kit.
  */
 class AdminOrderDates {
 
@@ -130,6 +145,8 @@ class AdminOrderDates {
                 'unchanged'   => __( 'These are the current dates', 'sales-igniter-rentals-bookings-lite' ),
                 'orderTotal'  => __( 'Order total', 'sales-igniter-rentals-bookings-lite' ),
                 'sameDay'     => __( 'Same day', 'sales-igniter-rentals-bookings-lite' ),
+                // a part of a composite or bundle priced individually: its own price for the dates
+                'pricedOwn'   => __( 'priced on its own', 'sales-igniter-rentals-bookings-lite' ),
             ],
         ] );
     }
@@ -163,19 +180,79 @@ class AdminOrderDates {
         $from = (string) $item->get_meta( 'sibooking-from' );
         $to   = (string) $item->get_meta( 'sibooking-to' );
         $bookable = $product && sibooking_is_booking( $product ) && empty( $item->get_meta( '_sibooking-isbookingpurchase' ) );
+        $order    = $item->get_order();
+        $kit      = $order instanceof \WC_Order ? KitLines::of( $order, $item ) : null;
+        if ( $kit && ! $kit->isParent( $item ) ) {
+            // a part of a composite or bundle: its dates, read-only; it moves with its container
+            if ( $from === '' && ! $bookable ) {
+                return;
+            }
+            $words = self::kit_words( $kit->type );
+            echo wp_kses( $this->editor_html( $item, $from, $to, $this->uses_time( $item->get_product_id() ), false, $words['follows'] ), self::editor_allowed_html() );
+            return;
+        }
+        if ( $kit ) {
+            // the composite or bundle line: one editor for it and every part (the container may
+            // be sold without dates of its own when only its parts are rentals)
+            if ( ! $bookable && $from === '' && ! $kit->rentedParts() ) {
+                return;
+            }
+            list( $from, $to ) = $kit->dates();
+            $editable = current_user_can( 'edit_shop_orders' );
+            echo wp_kses( $this->editor_html( $item, $from, $to, $this->uses_time( $item->get_product_id() ), $editable, '', $kit->type ), self::editor_allowed_html() );
+            return;
+        }
         if ( $from === '' && ! $bookable ) {
             return;
         }
+        // a composite or bundle whose parts are not on the order (removed by hand): nothing to move
         $parent   = $product && ( $product->is_type( 'composite' ) || $product->is_type( 'bundle' ) );
         $editable = $bookable && ! $parent && current_user_can( 'edit_shop_orders' );
         $useTime  = $this->uses_time( $item->get_product_id() );
         echo wp_kses( $this->editor_html( $item, $from, $to, $useTime, $editable ), self::editor_allowed_html() );
     }
 
+    /**
+     * The words for a composite's or a bundle's lines (Model\KitLines), each a whole sentence or
+     * label of its own for the translators.
+     *
+     * @param string $type KitLines::COMPOSITE | KitLines::BUNDLE
+     * @return array<string,string> follows, refuse, moves, drift (%s: the parts on other dates)
+     */
+    public static function kit_words( $type ) {
+        if ( KitLines::BUNDLE === $type ) {
+            return [
+                'follows' => __( 'follows the bundle', 'sales-igniter-rentals-bookings-lite' ),
+                'refuse'  => __( 'This line is part of a bundle and follows its dates: change the dates on the bundle line.', 'sales-igniter-rentals-bookings-lite' ),
+                'moves'   => __( 'The bundled items move with it:', 'sales-igniter-rentals-bookings-lite' ),
+                /* translators: %s: the bundled items whose dates differ, e.g. "Kayak × 2, Paddle set × 2" */
+                'drift'   => __( 'Some bundled items are on other dates than the bundle (%s). Saving puts every item on the dates chosen here.', 'sales-igniter-rentals-bookings-lite' ),
+            ];
+        }
+        return [
+            'follows' => __( 'follows the composite', 'sales-igniter-rentals-bookings-lite' ),
+            'refuse'  => __( 'This line is part of a composite and follows its dates: change the dates on the composite line.', 'sales-igniter-rentals-bookings-lite' ),
+            'moves'   => __( 'Its components move with it:', 'sales-igniter-rentals-bookings-lite' ),
+            /* translators: %s: the components whose dates differ, e.g. "Kayak × 2, Paddle set × 2" */
+            'drift'   => __( 'Some components are on other dates than the composite (%s). Saving puts every component on the dates chosen here.', 'sales-igniter-rentals-bookings-lite' ),
+        ];
+    }
+
+    /**
+     * Why a line's dates cannot be edited on their own: it is a part of a composite or bundle,
+     * which moves as one from its container's line. '' for any other line.
+     *
+     * @return string
+     */
+    public function follows_message( \WC_Order $order, \WC_Order_Item_Product $item ) {
+        $kit = KitLines::of( $order, $item );
+        return $kit && ! $kit->isParent( $item ) ? self::kit_words( $kit->type )['refuse'] : '';
+    }
+
     /** What editor_html() builds; the panel inside it is filled in by order-dates.js. */
     public static function editor_allowed_html() {
         return [
-            'div'    => [ 'class' => true, 'hidden' => true, 'data-item' => true, 'data-order' => true, 'data-product' => true, 'data-editable' => true ],
+            'div'    => [ 'class' => true, 'hidden' => true, 'data-item' => true, 'data-order' => true, 'data-product' => true, 'data-editable' => true, 'data-kit' => true ],
             'span'   => [ 'class' => true ],
             'strong' => [],
             'button' => [ 'type' => true, 'class' => true ],
@@ -185,15 +262,22 @@ class AdminOrderDates {
         ];
     }
 
-    /** @return string */
-    public function editor_html( \WC_Order_Item_Product $item, $from, $to, $useTime, $editable ) {
+    /**
+     * @param string $follows a part of a composite or bundle: "follows the composite", shown after its dates
+     * @param string $kit     the composite's or bundle's own line: its type (KitLines), for the script
+     * @return string
+     */
+    public function editor_html( \WC_Order_Item_Product $item, $from, $to, $useTime, $editable, $follows = '', $kit = '' ) {
         $icon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>';
-        $html  = '<div class="sib-od' . ( $from === '' ? ' sib-od--empty' : '' ) . '" data-item="' . (int) $item->get_id() . '" data-order="' . (int) $item->get_order_id() . '" data-product="' . (int) $item->get_product_id() . '" data-editable="' . ( $editable ? '1' : '0' ) . '">';
+        $html  = '<div class="sib-od' . ( $from === '' ? ' sib-od--empty' : '' ) . ( $follows !== '' ? ' sib-od--follows' : '' ) . '" data-item="' . (int) $item->get_id() . '" data-order="' . (int) $item->get_order_id() . '" data-product="' . (int) $item->get_product_id() . '" data-editable="' . ( $editable ? '1' : '0' ) . '"' . ( $kit !== '' ? ' data-kit="' . esc_attr( $kit ) . '"' : '' ) . '>';
         $html .= '<div class="sib-od-summary">' . $icon . '<span class="sib-od-text">' . $this->summary_html( $from, $to, $useTime, $item->get_product_id() ) . '</span>';
         // "· 3 guests": the party is part of what was booked (guest mode, Guests tab)
         $guests = \Sibooking\Model\Guests::fromOrderItem( $item );
         if ( $guests && ! \Sibooking\Model\Guests::isEmpty( $guests ) ) {
             $html .= ' <span class="sib-od-guests">· ' . esc_html( \Sibooking\Model\Guests::summary( $guests, \Sibooking\Model\Guests::config( $item->get_product_id() ) ) ) . '</span>';
+        }
+        if ( $follows !== '' ) {
+            $html .= ' <span class="sib-od-follows">' . esc_html( $follows ) . '</span>';
         }
         if ( $editable ) {
             $label = $from === '' ? __( 'Set dates', 'sales-igniter-rentals-bookings-lite' ) : __( 'Edit dates', 'sales-igniter-rentals-bookings-lite' );
@@ -304,6 +388,10 @@ class AdminOrderDates {
      * line's quantity, and the current line total.
      */
     public function calendar_data( \WC_Order $order, \WC_Order_Item_Product $item ) {
+        $kit = KitLines::of( $order, $item );
+        if ( $kit && $kit->isParent( $item ) ) {
+            return $this->kit_calendar_data( $order, $kit );
+        }
         return $this->for_line( $order, $item, function () use ( $order, $item ) {
             return $this->line_calendar_data( $order, $item );
         } );
@@ -359,8 +447,9 @@ class AdminOrderDates {
             'max_length'      => $config->getMaxBookingLength( $pid ),
             'max_future'      => $data['maxFutureDaysDate'],
             'time_format'     => wc_time_format(),
-            'line_total'      => (float) $item->get_total(),
-            'line_total_html' => wc_price( (float) $item->get_total(), [ 'currency' => $order->get_currency() ] ),
+            // what the line costs as entered, before coupons: the figure a new price is compared with
+            'line_total'      => OrderLinePrice::asEntered( $item ),
+            'line_total_html' => wc_price( OrderLinePrice::asEntered( $item ), [ 'currency' => $order->get_currency() ] ),
             'paid'            => $order->is_paid(),
             'reprice_default' => ! $order->is_paid(),
             'summary'         => $this->summary_html( $from, $to, $useTime, $pid ),
@@ -419,9 +508,22 @@ class AdminOrderDates {
      * the line's quantity, with the product's buffers applied to the new range the
      * way they will be stored.
      *
+     * A composite's or bundle's line is checked as the whole kit (every part, its quantity and
+     * its own turnover; `kit`, and the line by line prices in `lines`); one of its parts is
+     * refused, as it follows the kit.
+     *
      * @return array{ok:bool,errors:string[],from:string,to:string,available:int,price:array|null}
      */
     public function check( \WC_Order $order, \WC_Order_Item_Product $item, $from, $to, $guests = null ) {
+        $kit = KitLines::of( $order, $item );
+        if ( $kit ) {
+            if ( ! $kit->isParent( $item ) ) {
+                // a part follows its composite or bundle: never moved on its own
+                $message = self::kit_words( $kit->type )['refuse'];
+                return [ 'ok' => false, 'errors' => [ $message ], 'from' => $from, 'to' => $to, 'available' => 0, 'price' => null, 'unchanged' => false, 'guests' => null, 'quantity' => (int) $item->get_quantity() ];
+            }
+            return $this->kit_check( $order, $kit, $from, $to );
+        }
         return $this->for_line( $order, $item, function () use ( $order, $item, $from, $to, $guests ) {
             return $this->line_check( $order, $item, $from, $to, $guests );
         } );
@@ -449,43 +551,21 @@ class AdminOrderDates {
         }
         list( $from, $to ) = $range;
         $errors = [];
-        // a stay of nights is at least one night (Model\Stay), whatever the staff member picks
-        if ( \Sibooking\Includes\Order::lineNightly( $item ) && \Sibooking\Model\Stay::nights( $from, $to ) < 1 ) {
-            $errors[] = __( 'Choose at least one night: the check-out day must be after the check-in day.', 'sales-igniter-rentals-bookings-lite' );
+        // the rules every entry point shares (Model\Availability, AVAIL-02): closed days, the
+        // stay or rental length (a stay is at least one night), under the line's own rule; staff
+        // may book before the earliest start, and the stock is counted below with this order left out
+        $nightly = \Sibooking\Includes\Order::lineNightly( $item );
+        foreach ( \Sibooking\Model\Availability::check( $pid, $from, $to, $qty, [
+            'source'  => 'admin',
+            'skip'    => [ \Sibooking\Model\Availability::TOO_EARLY, \Sibooking\Model\Availability::STOCK ],
+            'nightly' => $nightly,
+            'line'    => $item,
+        ] ) as $reason => $message ) {
+            $errors[] = \Sibooking\Model\Availability::CLOSED === $reason ? __( 'The start or end date falls on a closed day', 'sales-igniter-rentals-bookings-lite' ) : $message;
         }
         if ( $party ) {
             foreach ( Guests::errors( $gConfig, $party, $qty ) as $message ) {
                 $errors[] = $message;
-            }
-        }
-
-        // closed days: a rental may run through one but cannot start or end on one
-        $data = $this->calendar->getCalendarData( null, $pid, [ $order->get_id() ] );
-        $closed = $this->validation->validate_disabled_dates( [ $from, $to ], $pid, (array) $data['disabled_dates'] );
-        if ( ! $closed && ! empty( $data['disabled_dates_start'] ) ) {
-            $closed = $this->validation->validate_disabled_dates( [ $from, $from ], $pid, (array) $data['disabled_dates_start'] );
-        }
-        if ( ! $closed && ! empty( $data['disabled_dates_end'] ) ) {
-            $closed = $this->validation->validate_disabled_dates( [ $to, $to ], $pid, (array) $data['disabled_dates_end'] );
-        }
-        if ( $closed ) {
-            $errors[] = __( 'The start or end date falls on a closed day', 'sales-igniter-rentals-bookings-lite' );
-        }
-
-        // minimum / maximum length
-        $config = new CalendarConfig();
-        $min = $config->getMinBookingLength( $pid );
-        if ( ! empty( $min['quantity'] ) && ! empty( $min['type'] ) ) {
-            $minEnd = Utility::addCarbonInterval( new Carbon( $from ), $min['quantity'], $min['type'] );
-            if ( ( new Carbon( $to ) )->lessThan( $minEnd->copy()->subMinutes( 2 ) ) ) {
-                $errors[] = sprintf( /* translators: 1: number, 2: unit (hours or days) */ __( 'The minimum rental length is %1$s %2$s', 'sales-igniter-rentals-bookings-lite' ), $min['quantity'], $min['type'] );
-            }
-        }
-        $max = $config->getMaxBookingLength( $pid );
-        if ( ! empty( $max['quantity'] ) && ! empty( $max['type'] ) ) {
-            $maxEnd = Utility::addCarbonInterval( new Carbon( $from ), $max['quantity'], $max['type'] );
-            if ( ( new Carbon( $to ) )->greaterThan( $maxEnd->copy()->addMinutes( 2 ) ) ) {
-                $errors[] = sprintf( /* translators: 1: number, 2: unit (hours or days) */ __( 'The maximum rental length is %1$s %2$s', 'sales-igniter-rentals-bookings-lite' ), $max['quantity'], $max['type'] );
             }
         }
 
@@ -494,7 +574,7 @@ class AdminOrderDates {
         // the line's own rule (a stay of nights frees its check-out day, Model\Stay)
         $stay = [ 'nightly' => \Sibooking\Includes\Order::lineNightly( $item ) ];
         $sb = $this->buffer->calculateBufferBeforeStartDate( $pid, $from, $stay );
-        $eb = $this->buffer->calculateBufferAfterEndDate( $pid, $endForBuffer, $stay );
+        $eb = $this->buffer->calculateBufferAfterEndDate( $pid, $endForBuffer, $stay + [ 'start' => $from ] );
         // the line's pool of stock: its variation's (own or the parent's), else the product's (DATA-03)
         $stockId   = (int) $item->get_variation_id() > 0 ? (int) $item->get_variation_id() : $pid;
         $available = (int) $this->inventory->getAvailableQuantity( $stockId, $sb, $eb, [ $order->get_id() ] );
@@ -515,7 +595,10 @@ class AdminOrderDates {
                 $line  = ( new PriceCalculation() )->linePrice( $pid, $dates['start'], $dates['end'], $qty, $party, [ 'order_item' => $item ] );
                 $unit  = PriceCalculation::averageUnit( $line );
                 $total = round( (float) $line['total'], wc_get_price_decimals() );
-                $cur   = (float) $item->get_total();
+                // compared with what the line costs as entered and before coupons, as the new price
+                // is: get_total() is excluding tax and after coupons, so a store that enters prices
+                // with tax saw a "+tax" difference with the dates unchanged (PRC-09)
+                $cur   = round( OrderLinePrice::asEntered( $item ), wc_get_price_decimals() );
                 $price = [
                     'unit'            => $unit,
                     'quantity'        => $qty,
@@ -525,9 +608,12 @@ class AdminOrderDates {
                     'line_total_html' => wc_price( $cur, [ 'currency' => $order->get_currency() ] ),
                     'diff'            => round( $total - $cur, wc_get_price_decimals() ),
                     'diff_html'       => ( $total - $cur >= 0 ? '+' : '−' ) . wc_price( abs( $total - $cur ), [ 'currency' => $order->get_currency() ] ),
+                    // unified pricing: what apply() stores on the line when it takes this price
+                    'snapshot'        => \Sibooking\Model\Pricing\Unified::snapshotJson( $line ),
                 ];
             }
         } catch ( \Throwable $e ) {
+            \Sibooking\Model\PricingGuard::record( $e, [ 'product_id' => (int) $pid, 'start' => $from, 'end' => $to, 'path' => 'admin_order_dates' ] );
             $price = null;
         }
 
@@ -556,6 +642,14 @@ class AdminOrderDates {
      * @return array|\WP_Error
      */
     public function apply( \WC_Order $order, \WC_Order_Item_Product $item, $from, $to, $reprice = true, $user_id = null, $guests = null ) {
+        $kit = KitLines::of( $order, $item );
+        if ( $kit ) {
+            if ( ! $kit->isParent( $item ) ) {
+                $message = self::kit_words( $kit->type )['refuse'];
+                return new \WP_Error( 'sibooking_dates', $message, [ 'errors' => [ $message ] ] );
+            }
+            return $this->kit_apply( $order, $kit, $from, $to, $reprice, $user_id );
+        }
         $result = $this->check( $order, $item, $from, $to, $guests );
         if ( ! $result['ok'] ) {
             return new \WP_Error( 'sibooking_dates', implode( ' ', $result['errors'] ), $result );
@@ -593,7 +687,7 @@ class AdminOrderDates {
         $endForBuffer = apply_filters( 'sibooking_end_datetime_for_buffer', $to, $item );
         $stay = [ 'nightly' => \Sibooking\Includes\Order::lineNightly( $item ) ];
         $sb  = $this->buffer->calculateBufferBeforeStartDate( $pid, $from, $stay );
-        $eb  = $this->buffer->calculateBufferAfterEndDate( $pid, $endForBuffer, $stay );
+        $eb  = $this->buffer->calculateBufferAfterEndDate( $pid, $endForBuffer, $stay + [ 'start' => $from ] );
         $row = $this->booking_row( $order, $item );
         if ( $row ) {
             $this->bookings->update( $row->booking_id, [
@@ -611,13 +705,20 @@ class AdminOrderDates {
             $bookingId = $new ? (int) $new->booking_id : 0;
         }
 
-        // 3. price
-        $oldTotal = (float) $item->get_total();
+        // 3. price: as entered, written excluding tax as WooCommerce stores a line, and keeping the
+        // line's coupon discount (this wrote subtotal = total = the price as entered: tax charged
+        // twice on a store that enters prices with tax, and the coupon dropped -- PRC-09)
+        $oldTotal = OrderLinePrice::asEntered( $item );
         $newTotal = $oldTotal;
         if ( $priceChanged ) {
             $newTotal = (float) $result['price']['total'];
-            $item->set_subtotal( $newTotal );
-            $item->set_total( $newTotal );
+            OrderLinePrice::write( $item, $newTotal, true );
+            // the line now costs the price for its new dates: so does its snapshot (none: the classic price)
+            if ( ! empty( $result['price']['snapshot'] ) ) {
+                $item->update_meta_data( \Sibooking\Model\Pricing\Unified::SNAPSHOT_META, $result['price']['snapshot'] );
+            } else {
+                $item->delete_meta_data( \Sibooking\Model\Pricing\Unified::SNAPSHOT_META );
+            }
             $item->save();
             $order->calculate_totals();
         }
@@ -675,6 +776,611 @@ class AdminOrderDates {
             'summary'     => $this->summary_html( $from, $to, $useTime, $item->get_product_id() ),
             'guests'      => $result['guests'],
         ];
+    }
+
+    /* ------------------------------------------------- composites and bundles */
+
+    /**
+     * The editor's data for a composite or bundle: the container's own (its rental type, closed
+     * days, length rules and the editor's settings), with the days any rented part cannot cover
+     * its quantity on (this order left out), each part's own closed days, and the kit's dates,
+     * total and parts.
+     */
+    private function kit_calendar_data( \WC_Order $order, KitLines $kit ) {
+        $parent = $kit->parent;
+        $data   = $this->for_line( $order, $parent, function () use ( $order, $parent ) {
+            return $this->line_calendar_data( $order, $parent );
+        } );
+        $full = array_fill_keys( (array) $data['full'], true );
+        foreach ( $this->kit_pools( $kit ) as $pool => $p ) {
+            // the part's own pool of stock for every unit of it the kit holds, at the part's own location
+            $days = $this->for_line( $order, $p['parts'][0], function () use ( $order, $pool, $p ) {
+                $intervals = ( new InventoryArray() )->getUpcomingInventoryArrayForProductId( (int) $pool, [ $order->get_id() ] );
+                $booked    = $this->inventory->getFullyBookedDays( (int) $pool, $intervals );
+                return $this->inventory->removeQuantityBelow( $booked, (int) $this->inventory->getMaxQty( (int) $pool ), (int) $p['qty'] );
+            } );
+            foreach ( $days as $day ) {
+                $full[ $day['date'] ] = true;
+            }
+        }
+        $full = array_keys( $full );
+        sort( $full );
+        $data['full'] = $full;
+        // a part's own closed days: the checkout refuses a part that starts or ends on one
+        $disabled = new DisabledDates();
+        $seen     = [ (int) $parent->get_product_id() => true ];
+        foreach ( $kit->rentedParts() as $part ) {
+            $pid = (int) $part->get_product_id();
+            if ( isset( $seen[ $pid ] ) ) {
+                continue;
+            }
+            $seen[ $pid ] = true;
+            // at the part's own location, as its check
+            $closed = $this->for_line( $order, $part, function () use ( $disabled, $pid ) {
+                $out = [];
+                foreach ( [ 'closed' => 'both', 'closed_start' => 'start', 'closed_end' => 'end' ] as $key => $type ) {
+                    $out[ $key ] = (array) $disabled->get_disabled_dates_by_product( $pid, true, $type );
+                }
+                return $out;
+            } );
+            foreach ( $closed as $key => $ranges ) {
+                foreach ( $ranges as $range ) {
+                    if ( ! in_array( $range, $data[ $key ], true ) ) {
+                        $data[ $key ][] = $range;
+                    }
+                }
+            }
+        }
+
+        list( $from, $to ) = $kit->dates();
+        $words   = self::kit_words( $kit->type );
+        $drifted = $kit->driftedParts();
+        $current = $this->kit_current_total( $kit );
+        $data['from']            = $from;
+        $data['to']              = $to;
+        $data['summary']         = $this->summary_html( $from, $to, $data['use_time'], $parent->get_product_id() );
+        $data['line_total']      = $current;
+        $data['line_total_html'] = wc_price( $current, [ 'currency' => $order->get_currency() ] );
+        // the party stays the line's own: the kit editor moves dates
+        $data['guests'] = null;
+        $data['kit']    = [
+            'type'  => $kit->type,
+            'moves' => $kit->rentedParts() ? $words['moves'] . ' ' . $kit->partNames() : '',
+            'drift' => $drifted ? sprintf( $words['drift'], $kit->partNames( $drifted ) ) : '',
+            'parts' => array_map( static function ( $part ) {
+                return [
+                    'item_id'  => (int) $part->get_id(),
+                    'name'     => $part->get_name(),
+                    'quantity' => (int) $part->get_quantity(),
+                    'from'     => (string) $part->get_meta( 'sibooking-from' ),
+                    'to'       => (string) $part->get_meta( 'sibooking-to' ),
+                ];
+            }, $kit->rentedParts() ),
+        ];
+        return $data;
+    }
+
+    /**
+     * Validate a range for a composite or bundle and price it, by the rules the storefront and
+     * the checkout apply to one: the container's own rules (closed days, rental length), each
+     * rented part's own rules, and each part's stock for its quantity -- which already holds the
+     * kit's quantity -- with its own turnover buffers, this order's reservations left out. Parts
+     * that draw on one pool of stock count together. A message about a part names it.
+     *
+     * @return array as check(), plus `kit` (type, parts, drift) and the server-only `lines`
+     *               (item id => total, current, snapshot: what apply writes)
+     */
+    private function kit_check( \WC_Order $order, KitLines $kit, $from, $to ) {
+        $parent  = $kit->parent;
+        $pid     = $parent->get_product_id();
+        $useTime = $this->uses_time( $pid );
+        $qty     = max( 1, (int) $parent->get_quantity() );
+        $kitInfo = [ 'type' => $kit->type, 'drift' => (bool) $kit->driftedParts() ];
+        $range   = $this->normalize_range( $from, $to, '', '', $useTime );
+        if ( is_wp_error( $range ) ) {
+            return [ 'ok' => false, 'errors' => [ $range->get_error_message() ], 'from' => $from, 'to' => $to, 'available' => 0, 'price' => null, 'unchanged' => false, 'guests' => null, 'quantity' => $qty, 'kit' => $kitInfo, 'lines' => [] ];
+        }
+        list( $from, $to ) = $range;
+
+        // 1. the composite's or bundle's own rules, then each part's (the checkout checks every
+        // part line by its own product's rules); a rule they share is said once
+        $errors = [];
+        $said   = [];
+        if ( KitLines::rented( $parent ) ) {
+            foreach ( $this->for_line( $order, $parent, function () use ( $parent, $from, $to ) {
+                return $this->rule_errors( $parent, $from, $to );
+            } ) as $message ) {
+                $errors[]         = $message;
+                $said[ $message ] = true;
+            }
+        }
+        foreach ( $kit->rentedParts() as $part ) {
+            foreach ( $this->for_line( $order, $part, function () use ( $part, $from, $to ) {
+                return $this->rule_errors( $part, $from, $to );
+            } ) as $message ) {
+                if ( isset( $said[ $message ] ) ) {
+                    continue;
+                }
+                $said[ $message ] = true;
+                /* translators: 1: the part's name (a component or bundled item), 2: what is wrong */
+                $errors[] = sprintf( __( '%1$s: %2$s', 'sales-igniter-rentals-bookings-lite' ), $part->get_name(), $message );
+            }
+        }
+
+        // 2. stock: every rented part, all at once
+        $available = null;
+        foreach ( $this->kit_pools( $kit ) as $pool => $p ) {
+            $starts = [];
+            $ends   = [];
+            foreach ( $p['parts'] as $part ) {
+                list( $sb, $eb ) = $this->kit_window( $part, $from, $to );
+                $starts[] = $sb;
+                $ends[]   = $eb;
+            }
+            $sb   = min( $starts );
+            $eb   = max( $ends );
+            $free = (int) $this->for_line( $order, $p['parts'][0], function () use ( $order, $pool, $sb, $eb ) {
+                return $this->inventory->getAvailableQuantity( (int) $pool, $sb, $eb, [ $order->get_id() ] );
+            } );
+            $available = null === $available ? $free : min( $available, $free );
+            if ( $free < $p['qty'] ) {
+                $errors[] = sprintf(
+                    /* translators: 1: the part's name (a component or bundled item), 2: what is wrong */
+                    __( '%1$s: %2$s', 'sales-igniter-rentals-bookings-lite' ),
+                    implode( ', ', array_map( static function ( $part ) {
+                        return $part->get_name();
+                    }, $p['parts'] ) ),
+                    sprintf(
+                        /* translators: 1: units available, 2: units needed */
+                        _n( 'Only %1$d of the %2$d units needed is free for these dates', 'Only %1$d of the %2$d units needed are free for these dates', max( 0, $free ), 'sales-igniter-rentals-bookings-lite' ),
+                        max( 0, $free ),
+                        $p['qty']
+                    )
+                );
+            }
+        }
+
+        // 3. the price the cart would charge for these dates
+        list( $price, $lines ) = $this->kit_price( $order, $kit, $from, $to );
+
+        list( $kitFrom, $kitTo ) = $kit->dates();
+        return [
+            'ok'        => empty( $errors ),
+            'errors'    => $errors,
+            'from'      => $from,
+            'to'        => $to,
+            'available' => null === $available ? 0 : max( 0, $available ),
+            'price'     => $price,
+            'summary'   => $this->summary_html( $from, $to, $useTime, $pid ),
+            // the kit's dates, and every part already on them (an older order's drifted parts are a change)
+            'unchanged' => KitLines::sameTime( $from, $kitFrom ) && KitLines::sameTime( $to, $kitTo ) && ! $kitInfo['drift'],
+            'guests'    => null,
+            'quantity'  => $qty,
+            'kit'       => $kitInfo + [
+                'parts' => array_values( array_map( static function ( $part ) use ( $lines, $kit, $order ) {
+                    $line = $lines[ (int) $part->get_id() ] ?? null;
+                    return [
+                        'item_id'    => (int) $part->get_id(),
+                        'name'       => $part->get_name(),
+                        'quantity'   => (int) $part->get_quantity(),
+                        'priced'     => $kit->pricedIndividually( $part ),
+                        'total'      => $line ? $line['total'] : null,
+                        'total_html' => $line ? wc_price( $line['total'], [ 'currency' => $order->get_currency() ] ) : '',
+                    ];
+                }, $kit->rentedParts() ) ),
+            ],
+            'lines'     => $lines,
+        ];
+    }
+
+    /**
+     * Move a composite or bundle to new dates as one: the container's line, every rented part's
+     * line and booking row (in place: booking ids and send / return progress kept, buffers
+     * recalculated through Model\Buffer), optionally the price the cart would charge, and one
+     * order note. Nothing is written when kit_check() refuses; a write that fails part-way puts
+     * back everything already written.
+     *
+     * @return array|\WP_Error
+     */
+    private function kit_apply( \WC_Order $order, KitLines $kit, $from, $to, $reprice, $user_id ) {
+        $parent = $kit->parent;
+        list( $oldFrom, $oldTo ) = $kit->dates();
+        $drifted = $kit->driftedParts();
+        // the parts' pools are locked while the kit is checked and written, as a checkout locks
+        // them around its booking write (Includes\Order): a checkout in the same moment waits
+        $locks = Order::lockProducts( array_keys( $this->kit_pools( $kit ) ) );
+        try {
+            $result = $this->kit_check( $order, $kit, $from, $to );
+            if ( ! $result['ok'] ) {
+                return new \WP_Error( 'sibooking_dates', implode( ' ', $result['errors'] ), $result );
+            }
+            $from = $result['from'];
+            $to   = $result['to'];
+            $moved = [];
+            foreach ( $kit->lines() as $line ) {
+                if ( KitLines::rented( $line ) && ( ! KitLines::sameTime( $line->get_meta( 'sibooking-from' ), $from ) || ! KitLines::sameTime( $line->get_meta( 'sibooking-to' ), $to ) ) ) {
+                    $moved[] = $line;
+                }
+            }
+            $priceDiffers = false;
+            foreach ( $result['lines'] as $line ) {
+                $priceDiffers = $priceDiffers || abs( $line['total'] - $line['current'] ) >= 0.005;
+            }
+            $priceChanged = $reprice && $result['price'] && $priceDiffers;
+            if ( ! $moved && ! $priceChanged ) {
+                return [ 'changed' => false, 'from' => $from, 'to' => $to, 'summary' => $result['summary'], 'booking_ids' => $this->kit_booking_ids( $order, $kit ), 'booking_id' => 0 ];
+            }
+
+            $journal = $this->kit_journal( $order, $kit );
+            try {
+                $bookingIds = $this->kit_write( $order, $kit, $from, $to, $result, $priceChanged );
+            } catch ( \Throwable $e ) {
+                $this->kit_rollback( $order, $kit, $journal, $priceChanged );
+                Log::error( 'The new dates of a composite or bundle could not be saved; everything written was put back', [
+                    'order' => (int) $order->get_id(),
+                    'line'  => (int) $parent->get_id(),
+                    'from'  => $from,
+                    'to'    => $to,
+                    'error' => $e->getMessage(),
+                ] );
+                $message = __( 'The new dates could not be saved, so nothing was changed. Try again.', 'sales-igniter-rentals-bookings-lite' );
+                return new \WP_Error( 'sibooking_dates', $message, [ 'errors' => [ $message ] ] );
+            }
+        } finally {
+            Order::unlockProducts( $locks );
+        }
+
+        // one order note for the whole kit
+        $user     = $user_id ? get_userdata( $user_id ) : wp_get_current_user();
+        $who      = $user && $user->exists() ? $user->display_name : __( 'the system', 'sales-igniter-rentals-bookings-lite' );
+        $useTime  = $this->uses_time( $parent->get_product_id() );
+        $period   = function ( $a, $b ) use ( $useTime ) {
+            return $this->short_date( $a, $useTime ) . ' ' . sibooking_onward_arrow() . ' ' . $this->short_date( $b, $useTime );
+        };
+        $kitMoved = ! KitLines::sameTime( $oldFrom, $from ) || ! KitLines::sameTime( $oldTo, $to );
+        if ( $kitMoved ) {
+            $note = sprintf(
+                /* translators: 1: the composite's or bundle's line name, 2: its parts, e.g. "Kayak × 2, Paddle set × 2", 3: old dates, 4: new dates, 5: user */
+                __( 'Rental dates for %1$s and its parts (%2$s) changed from %3$s to %4$s by %5$s.', 'sales-igniter-rentals-bookings-lite' ),
+                $parent->get_name(),
+                $kit->partNames(),
+                $oldFrom !== '' ? $period( $oldFrom, $oldTo ) : __( '(no dates)', 'sales-igniter-rentals-bookings-lite' ),
+                $period( $from, $to ),
+                $who
+            );
+            if ( $drifted ) {
+                $note .= ' ' . __( 'Parts that were on other dates now follow it.', 'sales-igniter-rentals-bookings-lite' );
+            }
+        } elseif ( $moved ) {
+            $note = sprintf(
+                /* translators: 1: the parts that were on other dates, 2: the composite's or bundle's line name, 3: its dates, 4: user */
+                __( 'Rental dates for %1$s put back on the dates of %2$s (%3$s) by %4$s.', 'sales-igniter-rentals-bookings-lite' ),
+                $kit->partNames( $drifted ),
+                $parent->get_name(),
+                $period( $from, $to ),
+                $who
+            );
+        } else {
+            $note = sprintf( /* translators: 1: line item name, 2: user name */ __( 'Rental line %1$s re-priced by %2$s.', 'sales-igniter-rentals-bookings-lite' ), $parent->get_name(), $who );
+        }
+        $oldTotal = array_sum( array_column( $result['lines'], 'current' ) );
+        $newTotal = array_sum( array_column( $result['lines'], 'total' ) );
+        if ( $priceChanged ) {
+            $note .= ' ' . sprintf( /* translators: 1: old total, 2: new total */ __( 'Line total %1$s → %2$s.', 'sales-igniter-rentals-bookings-lite' ), wc_price( $oldTotal ), wc_price( $newTotal ) );
+        } elseif ( $result['price'] && $priceDiffers ) {
+            $note .= ' ' . sprintf( /* translators: 1: current total, 2: price for the new dates */ __( 'Line total left at %1$s (price for the new dates would be %2$s).', 'sales-igniter-rentals-bookings-lite' ), wc_price( $oldTotal ), wc_price( $newTotal ) );
+        }
+        $order->add_order_note( wp_strip_all_tags( html_entity_decode( $note, ENT_QUOTES, 'UTF-8' ) ), 0, (bool) ( $user && $user->exists() ) );
+
+        // the kit moved as one rental: once, for its container's line
+        do_action( 'sibooking_admin_order_dates_changed', $order, $parent, $from, $to, $oldFrom, $oldTo );
+
+        $order = wc_get_order( $order->get_id() );
+        return [
+            'changed'     => true,
+            'from'        => $from,
+            'to'          => $to,
+            'booking_id'  => $bookingIds ? (int) reset( $bookingIds ) : 0,
+            'booking_ids' => $bookingIds,
+            'repriced'    => $priceChanged,
+            'line_total'  => $priceChanged ? $newTotal : $oldTotal,
+            'order_total' => $order ? (float) $order->get_total() : 0.0,
+            'summary'     => $this->summary_html( $from, $to, $useTime, $parent->get_product_id() ),
+            'guests'      => null,
+        ];
+    }
+
+    /**
+     * The writes of kit_apply(): each rented line's dates; each part's booking row; then, with
+     * re-pricing, every line's price and the order's totals. Throws when a write fails.
+     *
+     * @return array<int,int> item id => booking id
+     */
+    private function kit_write( \WC_Order $order, KitLines $kit, $from, $to, array $result, $priceChanged ) {
+        $bookingIds = [];
+        foreach ( $kit->lines() as $line ) {
+            if ( ! KitLines::rented( $line ) ) {
+                continue;
+            }
+            // 1. item meta
+            $this->order->update_order_item_dates( $line, $from, $to );
+            // 2. the booking row (a composite's or bundle's own line holds none: its parts do)
+            if ( $this->holds_booking( $line ) ) {
+                $bookingIds[ (int) $line->get_id() ] = $this->kit_row( $order, $line, $from, $to );
+            }
+        }
+        // 3. price: the container as a rental, each part as the cart prices it
+        if ( $priceChanged ) {
+            foreach ( $kit->lines() as $line ) {
+                $new = $result['lines'][ (int) $line->get_id() ] ?? null;
+                if ( ! $new ) {
+                    continue;
+                }
+                if ( abs( $new['total'] - $new['current'] ) >= 0.005 ) {
+                    OrderLinePrice::write( $line, $new['total'], true );
+                }
+                if ( KitLines::rented( $line ) ) {
+                    if ( ! empty( $new['snapshot'] ) ) {
+                        $line->update_meta_data( \Sibooking\Model\Pricing\Unified::SNAPSHOT_META, $new['snapshot'] );
+                    } else {
+                        $line->delete_meta_data( \Sibooking\Model\Pricing\Unified::SNAPSHOT_META );
+                    }
+                }
+                $line->save();
+            }
+            $order->calculate_totals();
+        }
+        return $bookingIds;
+    }
+
+    /**
+     * One part's booking row for new dates: updated in place (the booking id and its send /
+     * return progress kept), or written when the part has none yet. Throws when the database
+     * refuses it.
+     *
+     * @return int the booking id
+     */
+    private function kit_row( \WC_Order $order, \WC_Order_Item_Product $line, $from, $to ) {
+        list( $sb, $eb ) = $this->kit_window( $line, $from, $to );
+        $row = $this->booking_row( $order, $line );
+        if ( $row ) {
+            $ok = $this->bookings->update( $row->booking_id, [
+                'quantity'                   => $line->get_quantity(),
+                'start_datetime'             => $from,
+                'start_with_buffer_datetime' => $sb,
+                'end_datetime'               => $to,
+                'end_with_buffer_datetime'   => $eb,
+                'is_booked'                  => in_array( $order->get_status(), $this->order->released_statuses(), true ) ? 0 : 1,
+            ] );
+            if ( ! $ok ) {
+                throw new \RuntimeException( 'booking ' . (int) $row->booking_id . ' could not be updated' );
+            }
+            return (int) $row->booking_id;
+        }
+        $this->order->saveOrUpdateBookings( $line, $sb, $eb, 'new' );
+        $new = $this->booking_row( $order, $line );
+        if ( ! $new ) {
+            throw new \RuntimeException( 'no booking could be written for line ' . (int) $line->get_id() );
+        }
+        return (int) $new->booking_id;
+    }
+
+    /**
+     * What kit_write() may change, as it is before: each line's dates, price and price snapshot,
+     * each part's booking row.
+     */
+    private function kit_journal( \WC_Order $order, KitLines $kit ) {
+        $journal = [ 'lines' => [], 'rows' => [] ];
+        foreach ( $kit->lines() as $line ) {
+            $journal['lines'][ (int) $line->get_id() ] = [
+                'from'     => $line->meta_exists( 'sibooking-from' ) ? (string) $line->get_meta( 'sibooking-from' ) : null,
+                'to'       => $line->meta_exists( 'sibooking-to' ) ? (string) $line->get_meta( 'sibooking-to' ) : null,
+                'subtotal' => $line->get_subtotal( 'edit' ),
+                'total'    => $line->get_total( 'edit' ),
+                'taxes'    => $line->get_taxes( 'edit' ),
+                'snapshot' => $line->meta_exists( \Sibooking\Model\Pricing\Unified::SNAPSHOT_META ) ? $line->get_meta( \Sibooking\Model\Pricing\Unified::SNAPSHOT_META, true ) : null,
+            ];
+            $row = $this->holds_booking( $line ) ? $this->booking_row( $order, $line ) : null;
+            $journal['rows'][ (int) $line->get_id() ] = $row ? (array) $row : null;
+        }
+        return $journal;
+    }
+
+    /** Put back what kit_journal() recorded: the lines, the booking rows, and the totals when they were recalculated. */
+    private function kit_rollback( \WC_Order $order, KitLines $kit, array $journal, $recalculate ) {
+        foreach ( $kit->lines() as $line ) {
+            $was = $journal['lines'][ (int) $line->get_id() ] ?? null;
+            if ( ! $was ) {
+                continue;
+            }
+            try {
+                foreach ( [ 'sibooking-from' => 'from', 'sibooking-to' => 'to', \Sibooking\Model\Pricing\Unified::SNAPSHOT_META => 'snapshot' ] as $key => $field ) {
+                    if ( null === $was[ $field ] ) {
+                        $line->delete_meta_data( $key );
+                    } else {
+                        $line->update_meta_data( $key, $was[ $field ] );
+                    }
+                }
+                $line->set_subtotal( $was['subtotal'] );
+                $line->set_total( $was['total'] );
+                $line->set_taxes( $was['taxes'] );
+                $line->save();
+            } catch ( \Throwable $e ) {
+                Log::error( 'An order line could not be put back after a failed date change', [ 'line' => (int) $line->get_id(), 'error' => $e->getMessage() ] );
+            }
+            if ( ! $this->holds_booking( $line ) ) {
+                continue;
+            }
+            $row = $journal['rows'][ (int) $line->get_id() ] ?? null;
+            $now = $this->booking_row( $order, $line );
+            if ( $row ) {
+                $this->bookings->update( $row['booking_id'], array_intersect_key( $row, array_flip( [ 'quantity', 'start_datetime', 'start_with_buffer_datetime', 'end_datetime', 'end_with_buffer_datetime', 'is_booked', 'item_id' ] ) ) );
+            } elseif ( $now ) {
+                // a row this change wrote for a part that had none
+                $this->bookings->delete( $now->booking_id );
+            }
+        }
+        if ( $recalculate ) {
+            $order->calculate_totals();
+        }
+    }
+
+    /** @return array<int,int> item id => booking id, for the parts that have one */
+    private function kit_booking_ids( \WC_Order $order, KitLines $kit ) {
+        $ids = [];
+        foreach ( $kit->rentedParts() as $part ) {
+            $row = $this->holds_booking( $part ) ? $this->booking_row( $order, $part ) : null;
+            if ( $row ) {
+                $ids[ (int) $part->get_id() ] = (int) $row->booking_id;
+            }
+        }
+        return $ids;
+    }
+
+    /**
+     * The price the cart would charge for the kit on new dates, line by line: the container
+     * priced as a rental (PriceCalculation::linePrice(), as Includes\Price prices it in the
+     * cart); a part priced individually at its own rental price less the part's discount; any
+     * other rented part $0. A part that is not a rental keeps its price, which the dates do not
+     * change. Each rented line also gets its engine snapshot, as the cart gives it one.
+     *
+     * @return array{0:array|null,1:array} [ the price block check() returns, item id => total, current, snapshot ]
+     */
+    private function kit_price( \WC_Order $order, KitLines $kit, $from, $to ) {
+        $decimals = wc_get_price_decimals();
+        $lines    = [];
+        try {
+            foreach ( $kit->lines() as $line ) {
+                $current = round( OrderLinePrice::asEntered( $line ), $decimals );
+                $entry   = [ 'total' => $current, 'current' => $current, 'snapshot' => null ];
+                if ( KitLines::rented( $line ) ) {
+                    $priced            = $this->rental_line_price( $line, $from, $to );
+                    $entry['snapshot'] = $priced['snapshot'];
+                    if ( $kit->isParent( $line ) ) {
+                        $entry['total'] = $priced['total'];
+                    } elseif ( $kit->pricedIndividually( $line ) ) {
+                        $entry['total'] = $priced['total'] * ( 100 - $kit->discount( $line ) ) / 100;
+                    } else {
+                        $entry['total'] = 0.0;
+                    }
+                }
+                $entry['total']                 = round( (float) $entry['total'], $decimals );
+                $lines[ (int) $line->get_id() ] = $entry;
+            }
+        } catch ( \Throwable $e ) {
+            \Sibooking\Model\PricingGuard::record( $e, [ 'product_id' => (int) $kit->parent->get_product_id(), 'start' => $from, 'end' => $to, 'path' => 'admin_order_dates' ] );
+            return [ null, [] ];
+        }
+        $total = round( array_sum( array_column( $lines, 'total' ) ), $decimals );
+        $cur   = round( array_sum( array_column( $lines, 'current' ) ), $decimals );
+        $qty   = max( 1, (int) $kit->parent->get_quantity() );
+        $price = [
+            'unit'            => $total / $qty,
+            'quantity'        => $qty,
+            'total'           => $total,
+            'total_html'      => wc_price( $total, [ 'currency' => $order->get_currency() ] ),
+            'line_total'      => $cur,
+            'line_total_html' => wc_price( $cur, [ 'currency' => $order->get_currency() ] ),
+            'diff'            => round( $total - $cur, $decimals ),
+            'diff_html'       => ( $total - $cur >= 0 ? '+' : '−' ) . wc_price( abs( $total - $cur ), [ 'currency' => $order->get_currency() ] ),
+        ];
+        return [ $price, $lines ];
+    }
+
+    /**
+     * One rented line's price for new dates, as the cart prices a rental line: its own party,
+     * its quantity, `sibooking_adjustdates_beforeadminorder` on the dates.
+     *
+     * @return array{total:float,snapshot:string|null}
+     */
+    private function rental_line_price( \WC_Order_Item_Product $line, $from, $to ) {
+        $pid   = $line->get_product_id();
+        $party = [];
+        if ( Guests::MODE_OFF !== Guests::config( $line->get_variation_id() ? $line->get_variation_id() : $pid )['mode'] ) {
+            $party = Guests::fromOrderItem( $line );
+            $party = $party && ! Guests::isEmpty( $party ) ? $party : [];
+        }
+        $dates  = apply_filters( 'sibooking_adjustdates_beforeadminorder', [ 'start' => $from, 'end' => $to ], $line );
+        $priced = ( new PriceCalculation() )->linePrice( $pid, $dates['start'], $dates['end'], max( 1, (int) $line->get_quantity() ), $party, [ 'order_item' => $line ] );
+        return [
+            'total'    => (float) $priced['total'],
+            'snapshot' => \Sibooking\Model\Pricing\Unified::snapshotJson( $priced ),
+        ];
+    }
+
+    /** What the kit costs now, as entered and before coupons: every line's. */
+    private function kit_current_total( KitLines $kit ) {
+        $sum = 0.0;
+        foreach ( $kit->lines() as $line ) {
+            $sum += OrderLinePrice::asEntered( $line );
+        }
+        return round( $sum, wc_get_price_decimals() );
+    }
+
+    /**
+     * The kit's rented lines that hold a booking (its parts; a composite's or bundle's own line
+     * holds none), by pool of stock (Model\StockPool): lines that draw on one pool count together.
+     *
+     * @return array<int,array{parts:\WC_Order_Item_Product[],qty:int}>
+     */
+    private function kit_pools( KitLines $kit ) {
+        $pools = [];
+        foreach ( $kit->lines() as $part ) {
+            if ( ! KitLines::rented( $part ) || ! $this->holds_booking( $part ) ) {
+                continue;
+            }
+            $pool = StockPool::forItem( $part );
+            if ( ! isset( $pools[ $pool ] ) ) {
+                $pools[ $pool ] = [ 'parts' => [], 'qty' => 0 ];
+            }
+            $pools[ $pool ]['parts'][] = $part;
+            $pools[ $pool ]['qty']    += max( 1, (int) $part->get_quantity() );
+        }
+        return $pools;
+    }
+
+    /**
+     * Whether a line holds a booking row of its own: every rental line but a composite's or
+     * bundle's own line, whose parts are booked instead (Includes\Order).
+     */
+    private function holds_booking( \WC_Order_Item_Product $line ) {
+        $product = $line->get_product();
+        return ! ( $product && ( $product->is_type( 'composite' ) || $product->is_type( 'bundle' ) ) );
+    }
+
+    /**
+     * The window a part will hold for new dates, buffered the way Includes\Order writes its row:
+     * its own turnover, under its kit's stay rule.
+     *
+     * @return string[] [ start with buffer, end with buffer ]
+     */
+    private function kit_window( \WC_Order_Item_Product $part, $from, $to ) {
+        $pid          = $part->get_product_id();
+        $endForBuffer = apply_filters( 'sibooking_end_datetime_for_buffer', $to, $part );
+        $stay         = [ 'line' => $part, 'parent' => Order::kitParentId( $part ), 'nightly' => Order::lineNightly( $part ) ];
+        return [
+            $this->buffer->calculateBufferBeforeStartDate( $pid, $from, $stay ),
+            $this->buffer->calculateBufferAfterEndDate( $pid, $endForBuffer, $stay + [ 'start' => $from ] ),
+        ];
+    }
+
+    /**
+     * A line's own rules for a range (Model\Availability): closed days and the rental length; the
+     * earliest start is not enforced for staff and the stock is counted separately.
+     *
+     * @return string[]
+     */
+    private function rule_errors( \WC_Order_Item_Product $line, $from, $to ) {
+        $errors = [];
+        foreach ( \Sibooking\Model\Availability::check( $line->get_product_id(), $from, $to, max( 1, (int) $line->get_quantity() ), [
+            'source'  => 'admin',
+            'skip'    => [ \Sibooking\Model\Availability::TOO_EARLY, \Sibooking\Model\Availability::STOCK ],
+            'nightly' => Order::lineNightly( $line ),
+            'line'    => $line,
+        ] ) as $reason => $message ) {
+            $errors[] = \Sibooking\Model\Availability::CLOSED === $reason ? __( 'The start or end date falls on a closed day', 'sales-igniter-rentals-bookings-lite' ) : $message;
+        }
+        return $errors;
     }
 
     /** The line's booking row: by item id first, then an older row no line has claimed yet. */

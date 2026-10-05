@@ -40,16 +40,56 @@ class Order {
         add_action('woocommerce_untrash_order', [$this, 'restore_bookings_for_order'], 10, 1);
         add_action('woocommerce_before_delete_order', [$this, 'delete_bookings_for_order'], 10, 1);
         add_action('before_delete_post', [$this, 'delete_bookings_for_order_post'], 10, 2);
+        // the admin order screen prints every line meta key WooCommerce is not told to hide
+        add_filter('woocommerce_hidden_order_itemmeta', [$this, 'hide_line_meta']);
+    }
+
+    /** Line meta: the rule a line was sold under, 1 = a stay of nights (see lineNightly()). */
+    const NIGHTLY_META = '_sibooking_nightly';
+
+    /**
+     * Line meta this class writes for its own use, never for a person to read or edit.
+     * The admin order screen shows a line's meta keys raw unless they are hidden here, and
+     * what they mean is already on that screen: the rental editor under each line counts
+     * the nights of a stay. Under unified pricing a line also carries the engine's snapshot of
+     * its price (`_sibooking_price`, Model\Pricing\Unified::SNAPSHOT_META).
+     */
+    const HIDDEN_LINE_META = [ self::NIGHTLY_META, \Sibooking\Model\Pricing\Unified::SNAPSHOT_META ];
+
+    /**
+     * woocommerce_hidden_order_itemmeta: read by the admin order screen and the orders
+     * list preview only; the customer's order, My Account and emails never print a key
+     * that starts with an underscore.
+     *
+     * @param string[] $hidden
+     * @return string[]
+     */
+    public function hide_line_meta( $hidden ) {
+        return array_values( array_unique( array_merge( (array) $hidden, self::HIDDEN_LINE_META ) ) );
+    }
+
+    /** @return string[] statuses without the wc- prefix (releasedStatuses()) */
+    public function released_statuses() {
+        return self::releasedStatuses();
     }
 
     /**
      * Order statuses that no longer hold a reservation. Anything else (pending,
      * on-hold, processing, completed, custom paid statuses) keeps or restores it.
+     * Add-ons ask Api::releasedOrderStatuses().
      *
      * @return string[] statuses without the wc- prefix
      */
-    public function released_statuses() {
-        return apply_filters('sibooking_released_order_statuses', ['cancelled', 'refunded', 'failed', 'trash']);
+    public static function releasedStatuses() {
+        /**
+         * Order statuses that no longer hold a reservation: a booking of an order in one of
+         * them is released (and restored when the order leaves it). Without the wc- prefix.
+         *
+         * @since 1.0.2
+         *
+         * @param string[] $statuses default cancelled, refunded, failed, trash
+         */
+        return (array) apply_filters( 'sibooking_released_order_statuses', [ 'cancelled', 'refunded', 'failed', 'trash' ] );
     }
 
     /**
@@ -181,13 +221,23 @@ class Order {
                 // Allows another plugin (a subscriptions plugin, say) to override the end date used
                 // for the turnover-buffer calculation -- subscription rentals only pick a
                 // start date, so their real reservation end date isn't sibooking-to itself.
+                /**
+                 * The end date the turnover buffer is counted from when a booking is saved (a subscription
+                 * rental only picks a start, so its real end is not the line's sibooking-to).
+                 *
+                 * @since 1.0.2
+                 *
+                 * @param string                 $end        the line's sibooking-to
+                 * @param \WC_Order_Item_Product $order_item
+                 */
                 $endDate = apply_filters('sibooking_end_datetime_for_buffer', $order_item->get_meta('sibooking-to'), $order_item);
 
                 // a kit's children follow the parent's rule (a stay of nights frees the kayak
                 // on the cabin's check-out day too, Model\Stay)
                 $stayContext = [ 'line' => $order_item, 'parent' => self::kitParentId( $order_item ), 'nightly' => self::lineNightly( $order_item ) ];
                 $startDateWithBuffer = $this->buffer->calculateBufferBeforeStartDate($order_item->get_product_id(),$order_item->get_meta('sibooking-from'), $stayContext);
-                $endDateWithBuffer = $this->buffer->calculateBufferAfterEndDate($order_item->get_product_id(),$endDate, $stayContext);
+                // the start tells a date-only rental's end whether its return day is held (Model\Buffer)
+                $endDateWithBuffer = $this->buffer->calculateBufferAfterEndDate($order_item->get_product_id(),$endDate, $stayContext + [ 'start' => $order_item->get_meta('sibooking-from') ]);
 
                 $this->saveOrUpdateBookings($order_item,$startDateWithBuffer,$endDateWithBuffer,$newOrUpdate);
 
@@ -239,13 +289,13 @@ class Order {
      * @return bool
      */
     public static function lineNightly( $item ) {
-        $stored = $item->get_meta( '_sibooking_nightly', true );
+        $stored = $item->get_meta( self::NIGHTLY_META, true );
         if ( '' !== $stored && null !== $stored ) {
             return (bool) (int) $stored;
         }
         $nightly = \Sibooking\Model\Stay::nightly( $item->get_product_id(), [ 'line' => $item, 'parent' => self::kitParentId( $item ) ] );
         if ( $item->get_id() ) {
-            $item->update_meta_data( '_sibooking_nightly', $nightly ? '1' : '0' );
+            $item->update_meta_data( self::NIGHTLY_META, $nightly ? '1' : '0' );
             $item->save_meta_data();
         }
         return $nightly;
@@ -273,6 +323,8 @@ class Order {
         /**
          * How long a checkout waits for another checkout of the same product to finish
          * writing its booking, in seconds (0 to not wait: the post-write check still runs).
+         *
+         * @since 1.0.9
          *
          * @param int $seconds
          */
@@ -347,6 +399,8 @@ class Order {
         /**
          * The clashes the post-write check found (an add-on that splits stock may add its
          * own, at a location). Each: product, start, end, booked, capacity.
+         *
+         * @since 1.0.9
          *
          * @param array[]   $clashes
          * @param \WC_Order $order
@@ -437,42 +491,32 @@ class Order {
         return $row;
     }
 
+    /**
+     * Writes an order line's booking row: a new row, or with 'update' the line's existing row
+     * rewritten in place (insertLineBooking() / updateLineBooking()). An 'update' for a line
+     * that has no row yet writes a new one.
+     *
+     * @param \WC_Order_Item $order_item          a product line
+     * @param string         $startDateWithBuffer Y-m-d H:i:s, the start widened by the turnover buffer
+     * @param string         $endDateWithBuffer   Y-m-d H:i:s, the end widened by the turnover buffer
+     * @param string         $newOrUpdate         'new' | 'update'
+     */
     public function saveOrUpdateBookings($order_item,$startDateWithBuffer,$endDateWithBuffer,$newOrUpdate = 'new'){
-
-        if($newOrUpdate == 'update'){
+        if ($newOrUpdate == 'update') {
             $existing = $this->bookingForLine($order_item);
-            if(!empty($existing)){
-                // Update the row in place rather than delete + insert, so the booking id
-                // and its send / return progress survive an admin order edit.
-                $changes = [
-                    'quantity'                   => $order_item->get_quantity(),
-                    'start_datetime'             => $order_item->get_meta('sibooking-from'),
-                    'start_with_buffer_datetime' => $startDateWithBuffer,
-                    'end_datetime'               => $order_item->get_meta('sibooking-to'),
-                    'end_with_buffer_datetime'   => $endDateWithBuffer,
-                    // the variation (DATA-03): an admin edit can change it; 0 for a simple product
-                    'variation_id'               => (int) $order_item->get_variation_id(),
-                    // the rule the row's dates were written under (Model\Stay)
-                    'nightly'                    => self::lineNightly( $order_item ) ? 1 : 0,
-                ];
-                /** This filter is documented below, where a new row is written. */
-                $changes = (array) apply_filters('sibooking_booking_row', $changes, $order_item, 'update');
-                $dirty = false;
-                foreach($changes as $column => $value){
-                    $current = property_exists($existing, $column) ? $existing->$column : null;
-                    if((string) $current !== (string) $value){
-                        $dirty = true;
-                    }
-                }
-                if($dirty){
-                    $this->bookings->update($existing->booking_id, $changes);
-                }
-                /** This action is documented below, where a new row is written. */
-                do_action('sibooking_booking_saved', (int) $existing->booking_id, $order_item, 'update');
+            if (!empty($existing)) {
+                $this->updateLineBooking($existing, $order_item, $startDateWithBuffer, $endDateWithBuffer);
                 return;
             }
         }
+        $this->insertLineBooking($order_item, $startDateWithBuffer, $endDateWithBuffer);
+    }
 
+    /**
+     * A new booking row for the line. When the database refuses it the order and the admin
+     * are told (reportFailedBooking()).
+     */
+    private function insertLineBooking($order_item, $startDateWithBuffer, $endDateWithBuffer) {
         $item = [
             'quantity' => $order_item->get_quantity(),
             'start_datetime' => $order_item->get_meta('sibooking-from'),
@@ -503,6 +547,8 @@ class Order {
          * values (a wider turnover buffer, say) before they are stored; keys that are not
          * columns are dropped by the repository. Nothing in this plugin listens.
          *
+         * @since 1.0.9
+         *
          * @param array                  $row        column => value
          * @param \WC_Order_Item_Product $order_item the line the row belongs to
          * @param string                 $mode       'new' (insert) | 'update' (an existing row)
@@ -514,19 +560,65 @@ class Order {
             // could be sold again. Say so on the order and to the admin (DATA-04);
             // Bookings::insert() has already logged the database's error.
             $this->reportFailedBooking($order_item);
+            return;
         }
-        if ($bookingId > 0) {
-            /**
-             * A line's booking row has been written (inserted, or re-saved by an order
-             * edit), so an add-on can keep its own data about the booking in step with
-             * the line. Fires for every save, whether or not a column changed.
-             *
-             * @param int                    $booking_id
-             * @param \WC_Order_Item_Product $order_item
-             * @param string                 $mode 'new' | 'update'
-             */
-            do_action('sibooking_booking_saved', $bookingId, $order_item, 'new');
+        /**
+         * A line's booking row has been written (inserted, or re-saved by an order
+         * edit), so an add-on can keep its own data about the booking in step with
+         * the line. Fires for every save, whether or not a column changed.
+         *
+         * @since 1.0.9
+         *
+         * @param int                         $booking_id
+         * @param \WC_Order_Item_Product|null $order_item null for a row written without an order line (Api::writeBooking(), e.g. a Subscriptions queue send)
+         * @param string                      $mode 'new' | 'update'
+         */
+        do_action('sibooking_booking_saved', $bookingId, $order_item, 'new');
+    }
+
+    /**
+     * The line's existing row, updated in place rather than deleted and inserted again, so the
+     * booking id and its send / return progress survive an admin order edit. Nothing is written
+     * when no value changed; the saved action fires either way.
+     */
+    private function updateLineBooking($existing, $order_item, $startDateWithBuffer, $endDateWithBuffer) {
+        $changes = [
+            'quantity'                   => $order_item->get_quantity(),
+            'start_datetime'             => $order_item->get_meta('sibooking-from'),
+            'start_with_buffer_datetime' => $startDateWithBuffer,
+            'end_datetime'               => $order_item->get_meta('sibooking-to'),
+            'end_with_buffer_datetime'   => $endDateWithBuffer,
+            // the variation (DATA-03): an admin edit can change it; 0 for a simple product
+            'variation_id'               => (int) $order_item->get_variation_id(),
+            // the rule the row's dates were written under (Model\Stay)
+            'nightly'                    => self::lineNightly( $order_item ) ? 1 : 0,
+        ];
+        /**
+         * This filter is documented in insertLineBooking().
+         *
+         * @since 1.0.9
+         */
+        $changes = (array) apply_filters('sibooking_booking_row', $changes, $order_item, 'update');
+        if ($this->rowDiffers($existing, $changes)) {
+            $this->bookings->update($existing->booking_id, $changes);
         }
+        /**
+         * This action is documented in insertLineBooking().
+         *
+         * @since 1.0.9
+         */
+        do_action('sibooking_booking_saved', (int) $existing->booking_id, $order_item, 'update');
+    }
+
+    /** Whether any of $values differs from the row's column, compared as strings (a missing column is null). */
+    private function rowDiffers($row, array $values) {
+        foreach ($values as $column => $value) {
+            $current = property_exists($row, $column) ? $row->$column : null;
+            if ((string) $current !== (string) $value) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

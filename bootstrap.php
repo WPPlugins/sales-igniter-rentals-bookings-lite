@@ -22,7 +22,7 @@ if ( ! defined( 'WPINC' ) ) {
  * is the base other Sales Igniter plugins build on, and they read these.
  */
 define( 'SIBOOKING_URL', plugin_dir_url( __FILE__ ) );
-define( 'SIBOOKING_VERSION', '1.0.9' );
+define( 'SIBOOKING_VERSION', '1.0.13' );
 /**
  * The add-on contract's version (Sibooking\Api, review ARCH-01). Raised only when a method
  * of Sibooking\Api changes incompatibly or goes away, never for an addition; add-ons refuse
@@ -36,6 +36,8 @@ define( 'SIBOOKING_PLUGINNAME', 'sibookinglite' );
 define( 'SIBOOKING_LITE', true );
 
 $sibookinglite_libraries = require_once SIBOOKING_PLUGIN_ROOT . 'vendor/autoload.php';
+// the bundled rental-pricing engine (Core only: decision K15), for unified pricing (docs/unified-pricing.md)
+require_once SIBOOKING_PLUGIN_ROOT . 'vendor-prefixed/salesigniter/rental-pricing/autoload.php';
 
 function sibookinglite_activate() {
 	require_once plugin_dir_path( __FILE__ ) . 'ActivateDeactivate.php';
@@ -148,6 +150,8 @@ add_action( 'plugins_loaded', static function () use ( $sibookinglite_libraries 
 	add_action( \Sibooking\Model\Migrations::HOOK, [ \Sibooking\ActivateDeactivate::class, 'maybe_upgrade_tables' ], 5, 0 );
 	/**
 	 * Fires once the base plugin has booted. Plugins built on it start from here.
+	 *
+	 * @since 1.0.2
 	 */
 	do_action( 'sibooking_loaded' );
 } );

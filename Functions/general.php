@@ -25,7 +25,7 @@ function sibooking_add_settings_options_page() {
         'parent_slug'   => 'sibooking-inventory-report',
         // Without it ACF falls back to edit_posts, so Authors and Contributors could
         // open and save every rental setting. Shop managers and administrators only.
-        'capability'    => 'manage_woocommerce',
+        'capability'    => \Sibooking\Model\Capabilities::cap( \Sibooking\Model\Capabilities::CONFIGURE ),
     ));
 }
 /**
@@ -63,6 +63,9 @@ add_filter( 'woocommerce_data_stores', 'sibooking_register_data_stores', 10, 1 )
 
 /**
  * Register data stores for bookings.
+ *
+ * The store is deprecated since 1.0.13 (nothing loads it, DEAD-01); this registration goes
+ * with it in a later release.
  *
  * @param  array  $data_stores
  * @return array

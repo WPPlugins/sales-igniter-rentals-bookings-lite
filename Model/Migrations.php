@@ -70,6 +70,8 @@ final class Migrations {
             /**
              * Register migration steps: Migrations::register( $plugin, $id, $callback, $description ).
              * Fires once, the first time the runner is asked anything.
+             *
+             * @since 1.0.9
              */
             do_action( 'sibooking_register_migrations' );
         }

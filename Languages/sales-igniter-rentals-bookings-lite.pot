@@ -2,26 +2,27 @@
 # This file is distributed under the GPL-2.0+.
 msgid ""
 msgstr ""
-"Project-Id-Version: Sales Igniter Rentals & Bookings Lite 1.0.9\n"
+"Project-Id-Version: Sales Igniter Rentals & Bookings Lite 1.0.13\n"
 "Report-Msgid-Bugs-To: https://rentalbookingsoftware.com/support/\n"
 "Last-Translator: Sales Igniter <support@rentalbookingsoftware.com>\n"
 "Language-Team: Sales Igniter <support@rentalbookingsoftware.com>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-09-28T16:57:09+08:00\n"
+"POT-Creation-Date: 2026-10-05T08:35:41+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: sales-igniter-rentals-bookings-lite\n"
 
 #. Plugin Name of the plugin
 #: sales-igniter-rentals-bookings-lite.php
+#: Model/Kits/Schema.php:294
 msgid "Sales Igniter Rentals & Bookings Lite"
 msgstr ""
 
 #. Plugin URI of the plugin
 #: sales-igniter-rentals-bookings-lite.php
-msgid "https://rentalbookingsoftware.com/woocommerce-bookings/"
+msgid "https://rentalbookingsoftware.com/free-woocommerce-rental-booking-plugin/"
 msgstr ""
 
 #. Description of the plugin
@@ -40,59 +41,59 @@ msgid "https://rentalbookingsoftware.com"
 msgstr ""
 
 #: Admin/AddOrderColumns.php:32
-#: Admin/Bookings/BookingsEdit.php:215
-#: Includes/DatesCart.php:445
-#: Includes/DatesCart.php:511
-#: Includes/DatesCart.php:561
+#: Admin/Bookings/BookingsEdit.php:226
+#: Includes/DatesCart.php:499
+#: Includes/DatesCart.php:573
+#: Includes/DatesCart.php:639
 #: Languages/acf-strings.php:92
-#: Model/CalendarStyle.php:206
-#: Assets/public/js/sibookingCalendarUi.js:98
+#: Model/CalendarStyle.php:212
+#: Assets/public/js/sibookingCalendarUi.js:99
 msgid "Start Date"
 msgstr ""
 
 #: Admin/AddOrderColumns.php:33
-#: Admin/Bookings/BookingsEdit.php:234
-#: Includes/DatesCart.php:451
-#: Includes/DatesCart.php:516
-#: Includes/DatesCart.php:564
+#: Admin/Bookings/BookingsEdit.php:245
+#: Includes/DatesCart.php:505
+#: Includes/DatesCart.php:578
+#: Includes/DatesCart.php:642
 #: Languages/acf-strings.php:93
-#: Model/CalendarStyle.php:208
-#: Assets/public/js/sibookingCalendarUi.js:100
+#: Model/CalendarStyle.php:214
+#: Assets/public/js/sibookingCalendarUi.js:101
 msgid "End Date"
 msgstr ""
 
-#: Admin/AdminMenu.php:86
-#: Includes/Diagnostics.php:163
-#: Includes/Diagnostics.php:196
-#: Includes/Diagnostics.php:267
+#: Admin/AdminMenu.php:96
+#: Includes/Diagnostics.php:226
+#: Includes/Diagnostics.php:259
+#: Includes/Diagnostics.php:332
 msgid "Rentals"
 msgstr ""
 
-#: Admin/AdminMenu.php:91
+#: Admin/AdminMenu.php:101
 #: Admin/InventoryReport/InventoryReport.php:14
 #: Admin/InventoryReport/InventoryReport.php:21
-#: Languages/acf-strings.php:212
+#: Languages/acf-strings.php:217
 msgid "Inventory Report"
 msgstr ""
 
-#: Admin/AdminMenu.php:93
-#: Admin/AdminMenu.php:105
-#: Admin/AdminMenu.php:107
+#: Admin/AdminMenu.php:103
+#: Admin/AdminMenu.php:115
+#: Admin/AdminMenu.php:117
 msgid "Rentals & Tours"
 msgstr ""
 
-#: Admin/AdminMenu.php:93
+#: Admin/AdminMenu.php:103
 #: Admin/CalendarReport/CalendarReport.php:54
 #: Admin/CalendarReport/CalendarReport.php:61
 msgid "Bookings Calendar"
 msgstr ""
 
-#: Admin/AdminMenu.php:95
+#: Admin/AdminMenu.php:105
 #: Admin/Bookings/Bookings.php:52
 msgid "Bookings"
 msgstr ""
 
-#: Admin/AdminMenu.php:110
+#: Admin/AdminMenu.php:120
 msgid "Edit Booking"
 msgstr ""
 
@@ -132,35 +133,36 @@ msgid "No Bookings Found"
 msgstr ""
 
 #: Admin/Bookings/Bookings.php:154
-#: Ajax/InventoryReport.php:225
-#: Includes/AdminOrderDates.php:109
+#: Ajax/InventoryReport.php:229
+#: Includes/AdminOrderDates.php:124
 msgid "Start"
 msgstr ""
 
 #: Admin/Bookings/Bookings.php:155
-#: Ajax/InventoryReport.php:226
-#: Includes/AdminOrderDates.php:110
+#: Ajax/InventoryReport.php:230
+#: Includes/AdminOrderDates.php:125
 msgid "End"
 msgstr ""
 
 #: Admin/Bookings/Bookings.php:156
-#: Admin/Bookings/BookingsEdit.php:162
-#: Admin/Bookings/BookingsEdit.php:180
-#: Ajax/InventoryReport.php:167
-#: Ajax/InventoryReport.php:209
-#: Languages/acf-strings.php:205
+#: Admin/Bookings/BookingsEdit.php:173
+#: Admin/Bookings/BookingsEdit.php:191
+#: Admin/Kits/KitsPage.php:201
+#: Ajax/InventoryReport.php:172
+#: Ajax/InventoryReport.php:213
+#: Languages/acf-strings.php:210
 msgid "Product"
 msgstr ""
 
 #. translators: %s: order number
 #: Admin/Bookings/Bookings.php:157
-#: Ajax/CalendarReport.php:422
-#: Ajax/InventoryReport.php:224
+#: Ajax/CalendarReport.php:443
+#: Ajax/InventoryReport.php:228
 msgid "Qty"
 msgstr ""
 
 #: Admin/Bookings/Bookings.php:158
-#: Ajax/InventoryReport.php:222
+#: Ajax/InventoryReport.php:226
 msgid "Order"
 msgstr ""
 
@@ -169,7 +171,7 @@ msgid "State"
 msgstr ""
 
 #: Admin/Bookings/Bookings.php:160
-#: Admin/Bookings/BookingsEdit.php:253
+#: Admin/Bookings/BookingsEdit.php:264
 msgid "Notes"
 msgstr ""
 
@@ -198,85 +200,85 @@ msgid_plural "%s bookings have been deleted."
 msgstr[0] ""
 msgstr[1] ""
 
-#: Admin/Bookings/BookingsEdit.php:53
+#: Admin/Bookings/BookingsEdit.php:48
 msgid "You are not allowed to edit bookings."
 msgstr ""
 
-#: Admin/Bookings/BookingsEdit.php:80
-msgid "New booking has been saved"
-msgstr ""
-
-#: Admin/Bookings/BookingsEdit.php:110
+#: Admin/Bookings/BookingsEdit.php:65
 msgid "Booking has been updated"
 msgstr ""
 
-#: Admin/Bookings/BookingsEdit.php:124
+#: Admin/Bookings/BookingsEdit.php:68
+msgid "New booking has been saved"
+msgstr ""
+
+#: Admin/Bookings/BookingsEdit.php:144
 msgid "Booking"
 msgstr ""
 
-#: Admin/Bookings/BookingsEdit.php:141
+#: Admin/Bookings/BookingsEdit.php:154
 msgid "Back to list"
 msgstr ""
 
-#: Admin/Bookings/BookingsEdit.php:142
+#: Admin/Bookings/BookingsEdit.php:155
 msgid "Save"
 msgstr ""
 
-#: Admin/Bookings/BookingsEdit.php:165
+#: Admin/Bookings/BookingsEdit.php:176
 msgid "Search for a product&hellip;"
 msgstr ""
 
 #. translators: %d: product id
-#: Admin/Bookings/BookingsEdit.php:169
-#: Admin/Bookings/BookingsEdit.php:186
-#: Admin/Ui/Format.php:92
+#: Admin/Bookings/BookingsEdit.php:180
+#: Admin/Bookings/BookingsEdit.php:197
+#: Admin/Ui/Format.php:109
 #, php-format
 msgid "Product #%d (deleted)"
 msgstr ""
 
-#: Admin/Bookings/BookingsEdit.php:195
+#: Admin/Bookings/BookingsEdit.php:206
 msgid "Quantity"
 msgstr ""
 
-#: Admin/Bookings/BookingsEdit.php:206
+#: Admin/Bookings/BookingsEdit.php:217
 #: Admin/Ui/Format.php:41
 #: Admin/Ui/Format.php:45
-#: Includes/AdminOrderDates.php:394
-#: Includes/DatesCart.php:494
+#: Includes/AdminOrderDates.php:483
+#: Includes/DatesCart.php:556
 #: Languages/acf-strings.php:58
-#: Model/Guests.php:118
+#: Model/Guests.php:113
 msgid "Guests"
 msgstr ""
 
-#: Admin/Bookings/BookingsEdit.php:209
+#: Admin/Bookings/BookingsEdit.php:220
 msgid "From the order line. Change the party on the order, where the price follows it."
 msgstr ""
 
-#: Admin/Bookings/BookingsEdit.php:215
+#: Admin/Bookings/BookingsEdit.php:226
 msgid "Start Date as chosen by customer"
 msgstr ""
 
-#: Admin/Bookings/BookingsEdit.php:225
+#: Admin/Bookings/BookingsEdit.php:236
 msgid "Start Date With Turnover"
 msgstr ""
 
-#: Admin/Bookings/BookingsEdit.php:225
+#: Admin/Bookings/BookingsEdit.php:236
 msgid "Start Date with turnover - start date actually reserved"
 msgstr ""
 
-#: Admin/Bookings/BookingsEdit.php:234
+#: Admin/Bookings/BookingsEdit.php:245
 msgid "End Date as chosen by customer"
 msgstr ""
 
-#: Admin/Bookings/BookingsEdit.php:243
+#: Admin/Bookings/BookingsEdit.php:254
 msgid "End Date With Turnover"
 msgstr ""
 
-#: Admin/Bookings/BookingsEdit.php:243
+#: Admin/Bookings/BookingsEdit.php:254
 msgid "End Date with turnover - end date actually reserved"
 msgstr ""
 
-#: Admin/Bookings/BookingsEdit.php:262
+#: Admin/Bookings/BookingsEdit.php:273
 msgid "Order ID"
 msgstr ""
 
@@ -293,7 +295,7 @@ msgid "Orders"
 msgstr ""
 
 #: Admin/CalendarReport/CalendarReport.php:19
-#: Ajax/InventoryReport.php:221
+#: Ajax/InventoryReport.php:225
 msgid "Customer"
 msgstr ""
 
@@ -319,8 +321,8 @@ msgid "Copy"
 msgstr ""
 
 #: Admin/CalendarReport/CalendarReport.php:25
-#: Ajax/CalendarReport.php:313
-#: Ajax/InventoryReport.php:55
+#: Ajax/CalendarReport.php:334
+#: Ajax/InventoryReport.php:58
 msgid "Manual booking"
 msgstr ""
 
@@ -330,13 +332,13 @@ msgstr ""
 
 #: Admin/CalendarReport/CalendarReport.php:27
 #: templates/single-product/add-to-cart/calendar.php:71
-#: Assets/admin/js/InventoryReport.js:351
-#: Assets/admin/js/InventoryReport.js:413
+#: Assets/admin/js/InventoryReport.js:350
+#: Assets/admin/js/InventoryReport.js:399
 msgid "Close"
 msgstr ""
 
 #: Admin/CalendarReport/CalendarReport.php:28
-#: Model/BookingStates.php:108
+#: Model/BookingStates.php:110
 msgid "Out"
 msgstr ""
 
@@ -371,7 +373,7 @@ msgstr ""
 
 #: Admin/CalendarReport/CalendarReport.php:80
 #: Admin/InventoryReport/InventoryReport.php:34
-#: Languages/acf-strings.php:204
+#: Languages/acf-strings.php:209
 msgid "Filters"
 msgstr ""
 
@@ -405,203 +407,212 @@ msgstr ""
 msgid "Click a day to list the orders"
 msgstr ""
 
-#: Admin/CalendarStyler.php:105
-#: Admin/CalendarStyler.php:322
+#. translators: %d: number of settings
+#: Admin/CalendarStyler.php:109
+#: Admin/CalendarStyler.php:326
+#: Model/Kits/Importer.php:198
+#: Model/Kits/Importer.php:200
+#: Model/Kits/Remover.php:48
+#: Model/Kits/Remover.php:52
 msgid "Calendar Styler"
 msgstr ""
 
-#: Admin/CalendarStyler.php:105
-#: Languages/acf-strings.php:116
+#: Admin/CalendarStyler.php:109
+#: Languages/acf-strings.php:117
 msgid "Calendar"
 msgstr ""
 
-#: Admin/CalendarStyler.php:163
+#: Admin/CalendarStyler.php:167
+#: Admin/Kits/KitsPage.php:489
 #: Includes/Tools.php:35
 msgid "You do not have permission to do that."
 msgstr ""
 
-#: Admin/CalendarStyler.php:311
+#: Admin/CalendarStyler.php:315
 msgid "Rounded cells on a light card"
 msgstr ""
 
-#: Admin/CalendarStyler.php:312
+#: Admin/CalendarStyler.php:316
 msgid "Taller cells, deeper card shadow"
 msgstr ""
 
-#: Admin/CalendarStyler.php:313
+#: Admin/CalendarStyler.php:317
 msgid "Dark header band, high contrast"
 msgstr ""
 
-#: Admin/CalendarStyler.php:314
+#: Admin/CalendarStyler.php:318
 msgid "The plain flatpickr look"
 msgstr ""
 
-#: Admin/CalendarStyler.php:323
+#: Admin/CalendarStyler.php:327
 msgid "Pick the front-end date picker and its look. The preview on the right is the real calendar with sample bookings: sold-out days, \"1 left\" days, a same-day booking that blocks 10:00–14:00, and two closed days (one with a reason)."
 msgstr ""
 
-#: Admin/CalendarStyler.php:327
+#: Admin/CalendarStyler.php:331
 msgid "Calendar settings saved."
 msgstr ""
 
-#: Admin/CalendarStyler.php:341
+#: Admin/CalendarStyler.php:345
 msgid "Date picker"
 msgstr ""
 
-#: Admin/CalendarStyler.php:359
+#: Admin/CalendarStyler.php:363
 msgid "Product page layout"
 msgstr ""
 
-#: Admin/CalendarStyler.php:375
+#: Admin/CalendarStyler.php:379
 msgid "Style"
 msgstr ""
 
-#: Admin/CalendarStyler.php:389
+#: Admin/CalendarStyler.php:393
 msgid "Colour"
 msgstr ""
 
-#: Admin/CalendarStyler.php:391
+#: Admin/CalendarStyler.php:395
 msgid "Main colour"
 msgstr ""
 
-#: Admin/CalendarStyler.php:393
+#: Admin/CalendarStyler.php:397
 msgid "Pick a colour"
 msgstr ""
 
-#: Admin/CalendarStyler.php:395
+#: Admin/CalendarStyler.php:399
 msgid "Suggested colours"
 msgstr ""
 
-#: Admin/CalendarStyler.php:402
+#: Admin/CalendarStyler.php:406
 msgid "Selected days, buttons, the today marker and the progress bar all derive from this one colour; the light tints are computed from it."
 msgstr ""
 
-#: Admin/CalendarStyler.php:404
+#: Admin/CalendarStyler.php:408
 msgid "Availability badge"
 msgstr ""
 
-#: Admin/CalendarStyler.php:415
+#: Admin/CalendarStyler.php:419
 msgid "Low stock below"
 msgstr ""
 
-#: Admin/CalendarStyler.php:418
+#: Admin/CalendarStyler.php:422
 msgid "Units left at or below which the badge switches to the low-stock colours. The default is 2, so \"1 left\" and \"2 left\" are the warning pair and \"3 left\" is not."
 msgstr ""
 
-#: Admin/CalendarStyler.php:421
+#: Admin/CalendarStyler.php:425
 msgid "The \"3 left\" badge under a day number, shown when \"Show units left in each day\" is on. Only colours you change are written to the page, so leaving them alone keeps the stock green and amber."
 msgstr ""
 
-#: Admin/CalendarStyler.php:425
+#: Admin/CalendarStyler.php:429
 msgid "Options"
 msgstr ""
 
-#: Admin/CalendarStyler.php:427
+#: Admin/CalendarStyler.php:431
 msgid "Corner radius"
 msgstr ""
 
-#: Admin/CalendarStyler.php:434
+#: Admin/CalendarStyler.php:438
 msgid "Time slot interval"
 msgstr ""
 
 #. translators: %d: minutes
-#: Admin/CalendarStyler.php:438
+#. translators: %d: number of minutes
+#: Admin/CalendarStyler.php:442
+#: Model/Pricing/Unified.php:303
 #, php-format
 msgid "%d minute"
 msgid_plural "%d minutes"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Admin/CalendarStyler.php:441
+#: Admin/CalendarStyler.php:445
 msgid "Spacing of the pick-up / return time buttons on time-of-day products."
 msgstr ""
 
-#: Admin/CalendarStyler.php:445
+#: Admin/CalendarStyler.php:449
 msgid "Show progress legend"
 msgstr ""
 
-#: Admin/CalendarStyler.php:448
+#: Admin/CalendarStyler.php:452
 msgid "The Start Date · Start Time · End Date · End Time row at the top of the picker. Each finished step shows its value and can be clicked to go back."
 msgstr ""
 
-#: Admin/CalendarStyler.php:452
+#: Admin/CalendarStyler.php:456
 msgid "Show price per day"
 msgstr ""
 
-#: Admin/CalendarStyler.php:455
+#: Admin/CalendarStyler.php:459
 msgid "The price of a one-day rental under each day number, so customers see what a day costs before they pick it. Not shown on time-of-day or composite products."
 msgstr ""
 
-#: Admin/CalendarStyler.php:459
+#: Admin/CalendarStyler.php:463
 msgid "Show units left in each day"
 msgstr ""
 
-#: Admin/CalendarStyler.php:462
+#: Admin/CalendarStyler.php:466
 msgid "Quantity-based inventory only: e.g. \"2 left\" under the day number."
 msgstr ""
 
-#: Admin/CalendarStyler.php:484
+#: Admin/CalendarStyler.php:488
 msgid "Labels"
 msgstr ""
 
-#: Admin/CalendarStyler.php:491
+#: Admin/CalendarStyler.php:495
 msgid "Shown on the progress legend, the field labels and the calendar headings. Leave a field empty to keep the default. With WPML String Translation or Polylang the texts are registered under the \"sibooking\" domain, so they can be translated per language."
 msgstr ""
 
-#: Admin/CalendarStyler.php:495
+#: Admin/CalendarStyler.php:499
 msgid "Save Changes"
 msgstr ""
 
-#: Admin/CalendarStyler.php:496
+#: Admin/CalendarStyler.php:500
 msgid "Reset to defaults"
 msgstr ""
 
-#: Admin/CalendarStyler.php:503
+#: Admin/CalendarStyler.php:507
 msgid "Live preview"
 msgstr ""
 
-#: Admin/CalendarStyler.php:504
+#: Admin/CalendarStyler.php:508
 msgid "Preview width"
 msgstr ""
 
-#: Admin/CalendarStyler.php:505
+#: Admin/CalendarStyler.php:509
 msgid "Product column"
 msgstr ""
 
-#: Admin/CalendarStyler.php:506
+#: Admin/CalendarStyler.php:510
 msgid "Phone"
 msgstr ""
 
-#: Admin/CalendarStyler.php:507
+#: Admin/CalendarStyler.php:511
 msgid "Wide"
 msgstr ""
 
-#: Admin/CalendarStyler.php:511
-#: Admin/CalendarStyler.php:665
+#: Admin/CalendarStyler.php:515
+#: Admin/CalendarStyler.php:669
 msgid "Calendar preview"
 msgstr ""
 
-#: Admin/CalendarStyler.php:513
+#: Admin/CalendarStyler.php:517
 msgid "Colour and radius update instantly; changing the picker or style reloads the preview. Nothing is saved until you click Save Changes."
 msgstr ""
 
-#: Admin/CalendarStyler.php:580
+#: Admin/CalendarStyler.php:584
 msgid "This preview link has expired. Reload the Calendar Styler and try again."
 msgstr ""
 
-#: Admin/CalendarStyler.php:583
-msgid "The calendar preview is only available to administrators."
+#: Admin/CalendarStyler.php:587
+msgid "You are not allowed to see the calendar preview."
 msgstr ""
 
-#: Admin/CalendarStyler.php:670
+#: Admin/CalendarStyler.php:674
 msgid "Preview · sample product, 3 in stock"
 msgstr ""
 
-#: Admin/CalendarStyler.php:678
-#: Includes/Calendar.php:54
+#: Admin/CalendarStyler.php:682
+#: Includes/Calendar.php:105
 #: Includes/Category.php:20
-#: Includes/Category.php:55
-#: Includes/Category.php:63
+#: Includes/Category.php:64
+#: Includes/Category.php:71
+#: Includes/GroupedRentals.php:255
 msgid "Reserve"
 msgstr ""
 
@@ -644,12 +655,12 @@ msgid "OFF: rental data is kept when the plugin is deleted."
 msgstr ""
 
 #: Admin/DataRemovalSettings.php:87
-#: Ajax/InventoryReport.php:228
+#: Ajax/InventoryReport.php:232
 msgid "Yes"
 msgstr ""
 
 #: Admin/DataRemovalSettings.php:87
-#: Ajax/InventoryReport.php:230
+#: Ajax/InventoryReport.php:234
 msgid "No"
 msgstr ""
 
@@ -766,7 +777,7 @@ msgid "Partly booked"
 msgstr ""
 
 #: Admin/InventoryReport/InventoryReport.php:90
-#: Assets/public/js/sibookingCalendarUi.js:604
+#: Assets/public/js/sibookingCalendarUi.js:629
 msgid "Fully booked"
 msgstr ""
 
@@ -778,6 +789,426 @@ msgstr ""
 msgid "rentals that day — click to list"
 msgstr ""
 
+#: Admin/Kits/KitsPage.php:67
+#: Admin/Kits/KitsPage.php:118
+#: Admin/Kits/KitsPage.php:120
+msgid "Theme Import / Export"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:102
+msgid "Delete this theme package? Content you already imported stays."
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:103
+msgid "Say where the images come from and that you may share them, or leave images out."
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:121
+msgid "Theme import and export"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:122
+msgid "Import Theme"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:123
+msgid "Export Theme"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:161
+msgid "What happened"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:167
+msgid "Result"
+msgstr ""
+
+#. translators: %s: order number
+#: Admin/Kits/KitsPage.php:167
+#: Ajax/CalendarReport.php:443
+msgid "Item"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:167
+msgid "Details"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:202
+#: Languages/acf-strings.php:211
+msgid "Category"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:203
+msgid "Image"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:204
+msgid "Page"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:205
+msgid "Patterns"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:206
+#: Admin/Kits/KitsPage.php:207
+msgid "Settings"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:208
+msgid "Theme styling"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:209
+msgid "Fonts"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:210
+msgid "Step"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:211
+msgid "Theme package"
+msgstr ""
+
+#. translators: %s: theme name
+#: Admin/Kits/KitsPage.php:221
+#, php-format
+msgid "Your WordPress theme is %s: an imported theme can also set its colours and fonts (fonts are served from this site, never from Google)."
+msgstr ""
+
+#. translators: %s: theme name
+#: Admin/Kits/KitsPage.php:224
+#, php-format
+msgid "Your WordPress theme is %s, a block theme: an imported theme adds its style to Appearance → Editor → Styles, and can apply it for you."
+msgstr ""
+
+#. translators: %s: theme name
+#: Admin/Kits/KitsPage.php:227
+#, php-format
+msgid "Your WordPress theme is %s: an imported theme brings its settings, products and page sections; colours and fonts stay your WordPress theme's."
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:235
+msgid "A rental theme starts your shop off for one kind of rental business: calendar settings in its words, sample categories and products with their rental settings, page sections, and colours and fonts for your WordPress theme. You choose what to import, re-importing never duplicates anything, and removing a theme only removes what you have not changed."
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:243
+msgid "Add a theme (.zip)"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:245
+msgid "Upload theme"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:250
+msgid "No themes yet"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:250
+msgid "Upload a theme zip above. Each theme is one kind of rental business: boats, stays, party rentals and so on."
+msgstr ""
+
+#. translators: %s: version number
+#: Admin/Kits/KitsPage.php:277
+#, php-format
+msgid "Version %s"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:279
+msgid "Update available"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:281
+msgid "Imported"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:283
+msgid "Not imported"
+msgstr ""
+
+#. translators: %d: number of products
+#: Admin/Kits/KitsPage.php:292
+#: Admin/Kits/KitsPage.php:342
+#, php-format
+msgid "%d sample product"
+msgid_plural "%d sample products"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of block patterns
+#: Admin/Kits/KitsPage.php:294
+#, php-format
+msgid "%d page section"
+msgid_plural "%d page sections"
+msgstr[0] ""
+msgstr[1] ""
+
+#: Admin/Kits/KitsPage.php:297
+msgid "Update…"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:297
+msgid "Import again…"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:297
+msgid "Import…"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:299
+msgid "Remove theme content…"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:304
+msgid "Delete package"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:313
+#: Admin/Kits/KitsPage.php:525
+msgid "That theme is not installed."
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:318
+#: Admin/Kits/KitsPage.php:400
+msgid "All themes"
+msgstr ""
+
+#. translators: %s: kit name
+#: Admin/Kits/KitsPage.php:320
+#, php-format
+msgid "Import %s"
+msgstr ""
+
+#. translators: %s: version
+#: Admin/Kits/KitsPage.php:323
+#, php-format
+msgid "Version %s was imported before. Importing again updates only what you have not changed, and lists everything else."
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:333
+msgid "What to import"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:335
+msgid "Colours and labels of the date picker, in this industry's words."
+msgstr ""
+
+#. translators: 1: "3 categories", 2: "7 sample products"
+#: Admin/Kits/KitsPage.php:338
+#, php-format
+msgid "%1$s and %2$s with prices and rental settings, and their photos."
+msgstr ""
+
+#. translators: %d: number of product categories
+#: Admin/Kits/KitsPage.php:340
+#, php-format
+msgid "%d category"
+msgid_plural "%d categories"
+msgstr[0] ""
+msgstr[1] ""
+
+#: Admin/Kits/KitsPage.php:344
+msgid "Homepage and section patterns in the block inserter, under \"Rental theme sections\". Works with any WordPress theme."
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:345
+msgid "A page built from the homepage pattern, ready to edit."
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:346
+msgid "Astra's nine colours, heading and body fonts and button shape. Free Astra settings only."
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:347
+msgid "Adds the theme's colours and fonts as a style you can pick in Appearance → Editor → Styles."
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:348
+msgid "Switches your site to that style now. You can undo it in Styles → Revisions, or by removing the theme's content."
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:365
+msgid "Also make it my homepage (Settings → Reading)"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:370
+msgid "Shop name used in the page sections"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:372
+msgid "Import theme"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:373
+#: Admin/Kits/KitsPage.php:424
+#: Includes/AdminOrderDates.php:133
+msgid "Cancel"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:384
+msgid "Image and font licences"
+msgstr ""
+
+#. translators: %s: kit name
+#: Admin/Kits/KitsPage.php:402
+#, php-format
+msgid "Remove the content of %s?"
+msgstr ""
+
+#. translators: 1: products, 2: pages, 3: images, 4: categories
+#: Admin/Kits/KitsPage.php:411
+#, php-format
+msgid "The theme added %1$d products, %2$d pages, %3$d images and %4$d categories to this site."
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:417
+msgid "Only what you have not edited since the import is deleted; everything else stays and is listed."
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:418
+msgid "Products with orders or bookings always stay."
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:419
+msgid "Calendar and theme settings go back to what they were, unless you changed them since."
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:423
+msgid "Remove theme content"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:431
+msgid "Save this shop's set-up as a theme you can import on another site: the Calendar Styler settings, your WordPress theme's colours and fonts, and the products of the categories you choose with their rental settings."
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:447
+msgid "Theme name"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:448
+msgid "Theme id"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:448
+msgid "Lowercase letters, digits and hyphens."
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:449
+msgid "Version"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:450
+msgid "Shop name for page sections"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:452
+msgid "Include"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:453
+msgid "Calendar settings"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:454
+msgid "WordPress theme colours and fonts"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:454
+msgid "As astra.json."
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:454
+msgid "As a block theme style (style.json)."
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:454
+msgid "Nothing to export for this WordPress theme."
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:458
+msgid "Products from these categories"
+msgstr ""
+
+#. translators: %d: maximum number of products
+#: Admin/Kits/KitsPage.php:467
+#, php-format
+msgid "At most %d products."
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:469
+msgid "Product photos"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:470
+msgid "Include the product photos"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:471
+msgid "Where the photos come from, and that you may share them"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:471
+msgid "e.g. Our own photos, free to reuse"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:472
+msgid "A theme may only carry images you are allowed to give away. Without this note the products are exported without photos, and an importing site refuses any image that has no licence entry."
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:475
+msgid "Homepage pattern from a page (optional)"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:475
+#: Languages/acf-strings.php:87
+msgid "None"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:480
+msgid "Download theme (.zip)"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:506
+msgid "The file did not arrive. Choose a theme zip and try again."
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:509
+msgid "A theme is a .zip file."
+msgstr ""
+
+#. translators: 1: kit name, 2: version
+#: Admin/Kits/KitsPage.php:516
+#, php-format
+msgid "%1$s %2$s is ready to import."
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:534
+msgid "The import finished with errors; see below."
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:534
+msgid "Theme imported."
+msgstr ""
+
+#. translators: %s: kit name
+#: Admin/Kits/KitsPage.php:538
+#, php-format
+msgid "Importing %s"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:548
+msgid "Theme content removed where you had not changed it."
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:550
+msgid "Removing theme content"
+msgstr ""
+
+#: Admin/Kits/KitsPage.php:559
+msgid "Theme package deleted. Anything you imported from it stays."
+msgstr ""
+
 #: Admin/RemindersSummary.php:55
 msgid "No rental reminders are configured yet. Add a row above to remind customers before a pickup or before a return."
 msgstr ""
@@ -785,7 +1216,7 @@ msgstr ""
 #. translators: 1: a kind of reminder, e.g. "Pickup Reminder"; 2: how many of its rules are on
 #. translators: 1: what the product calls its guests ("Riders"), 2: how many
 #: Admin/RemindersSummary.php:63
-#: Model/Guests.php:550
+#: Model/Guests.php:549
 #: Assets/public/js/sibooking-guests.js:321
 #, php-format,js-format
 msgid "%1$s: %2$d"
@@ -815,14 +1246,14 @@ msgstr ""
 msgid "Last 7 days: %1$d sent, %2$d skipped (cancelled orders, changed dates, rentals already collected or returned)."
 msgstr ""
 
-#: Admin/Ui/Format.php:59
+#: Admin/Ui/Format.php:74
 msgid "order not found"
 msgstr ""
 
 #: Admin/Ui/ListShell.php:42
-#: Admin/Ui/ListShell.php:98
-#: Admin/Ui/ListShell.php:168
-#: Languages/acf-strings.php:213
+#: Admin/Ui/ListShell.php:105
+#: Admin/Ui/ListShell.php:175
+#: Languages/acf-strings.php:218
 msgid "Search"
 msgstr ""
 
@@ -832,459 +1263,438 @@ msgstr ""
 msgid "%d selected"
 msgstr ""
 
-#: Admin/Ui/ListShell.php:101
+#: Admin/Ui/ListShell.php:108
 msgid "Filter"
 msgstr ""
 
-#: Admin/Ui/ListShell.php:122
+#: Admin/Ui/ListShell.php:129
 msgid "Delete the selected items? This cannot be undone."
 msgstr ""
 
-#: Admin/Upgrade.php:47
-#: Admin/Upgrade.php:73
+#: Admin/Upgrade.php:49
+#: Admin/Upgrade.php:75
 msgid "Upgrade"
 msgstr ""
 
-#: Admin/Upgrade.php:85
-#: Admin/Upgrade.php:202
+#: Admin/Upgrade.php:87
+#: Admin/Upgrade.php:204
 msgid "Lite"
 msgstr ""
 
-#: Admin/Upgrade.php:87
+#: Admin/Upgrade.php:89
 msgid "Booking calendar"
 msgstr ""
 
-#: Admin/Upgrade.php:88
+#: Admin/Upgrade.php:90
 msgid "Date and date-and-time rentals with turnover buffers, store hours and closed days"
 msgstr ""
 
-#: Admin/Upgrade.php:89
+#: Admin/Upgrade.php:91
 msgid "Stays by the night: check-in and check-out days, prices and turnover in nights"
 msgstr ""
 
-#: Admin/Upgrade.php:90
+#: Admin/Upgrade.php:92
 msgid "Extras for nightly stays: half-day cells for partly booked days, a Stay type bulk action, room-nights in the Usage Report"
 msgstr ""
 
-#: Admin/Upgrade.php:91
+#: Admin/Upgrade.php:93
 msgid "Guests and party size: a single count, or adults, children, infants and pets with age notes and limits"
 msgstr ""
 
-#: Admin/Upgrade.php:92
+#: Admin/Upgrade.php:94
 msgid "Popup Range Picker with the Calendar Styler (four looks, your colours)"
 msgstr ""
 
-#: Admin/Upgrade.php:93
+#: Admin/Upgrade.php:95
 msgid "In Line and Separate date pickers"
 msgstr ""
 
-#: Admin/Upgrade.php:94
+#: Admin/Upgrade.php:96
 msgid "Modern Pricing layout: the pricing card under the product title"
 msgstr ""
 
-#: Admin/Upgrade.php:95
+#: Admin/Upgrade.php:97
 msgid "Modern Pricing & Layout (booking bar with total, quantity and Reserve) and the Original layout"
 msgstr ""
 
-#: Admin/Upgrade.php:96
+#: Admin/Upgrade.php:98
 msgid "Fixed-length and fixed-date rentals (tours, courses, departures)"
 msgstr ""
 
-#: Admin/Upgrade.php:97
+#: Admin/Upgrade.php:99
 msgid "Customers extend a rental that is already out"
 msgstr ""
 
-#: Admin/Upgrade.php:98
+#: Admin/Upgrade.php:100
 msgid "Date search on any page with the Search Builder: party size, a Where field, results as a list or beside a map"
 msgstr ""
 
-#: Admin/Upgrade.php:99
+#: Admin/Upgrade.php:101
 msgid "Product locations and maps: a map on the product page and a [sibooking_map] shortcode with price pins; the exact address stays hidden until the booking is confirmed"
 msgstr ""
 
-#: Admin/Upgrade.php:101
+#: Admin/Upgrade.php:103
 #: Languages/acf-strings.php:39
 msgid "Pricing"
 msgstr ""
 
-#: Admin/Upgrade.php:102
+#: Admin/Upgrade.php:104
 msgid "Fixed, daily and hourly rates"
 msgstr ""
 
-#: Admin/Upgrade.php:103
+#: Admin/Upgrade.php:105
 msgid "Seasonal (date-based) and booking-length pricing rules"
 msgstr ""
 
-#: Admin/Upgrade.php:104
+#: Admin/Upgrade.php:106
 msgid "Guest fees: extra guests, pets and child prices"
 msgstr ""
 
-#: Admin/Upgrade.php:105
+#: Admin/Upgrade.php:107
 msgid "Advanced pricing: rental periods with their own price and add-on periods (1 day, 3 days, 1 week...)"
 msgstr ""
 
-#: Admin/Upgrade.php:107
+#: Admin/Upgrade.php:109
 msgid "Inventory and operations"
 msgstr ""
 
-#: Admin/Upgrade.php:108
+#: Admin/Upgrade.php:110
 msgid "Quantity-based inventory, worked out from the bookings on every request"
 msgstr ""
 
-#: Admin/Upgrade.php:109
+#: Admin/Upgrade.php:111
 msgid "Inventory Report for the week ahead (7 days)"
 msgstr ""
 
-#: Admin/Upgrade.php:110
+#: Admin/Upgrade.php:112
 msgid "Inventory Report over 14 or 30 days"
 msgstr ""
 
-#: Admin/Upgrade.php:111
+#: Admin/Upgrade.php:113
 msgid "Bookings list, Bookings Calendar, manual bookings and date changes on the order"
 msgstr ""
 
-#: Admin/Upgrade.php:112
+#: Admin/Upgrade.php:114
 msgid "Overdue and Returned booking states and the calendar's overdue marks (they need the Send and Return records)"
 msgstr ""
 
-#: Admin/Upgrade.php:113
+#: Admin/Upgrade.php:115
 msgid "Serial numbers: every unit tracked by its own number, with a history page, custom fields (odometer, hour meter, fuel, condition) and photos at send and return"
 msgstr ""
 
-#: Admin/Upgrade.php:114
+#: Admin/Upgrade.php:116
 msgid "Send and Return desk with barcode scanning, pick lists, movement history and Sent / Returned emails"
 msgstr ""
 
-#: Admin/Upgrade.php:115
+#: Admin/Upgrade.php:117
 msgid "Early send and early return that free the calendar"
 msgstr ""
 
-#: Admin/Upgrade.php:116
+#: Admin/Upgrade.php:118
 msgid "Rentals Dashboard and Usage Report"
 msgstr ""
 
-#: Admin/Upgrade.php:117
+#: Admin/Upgrade.php:119
 msgid "iCal feeds and imports to share availability with other calendars"
 msgstr ""
 
-#: Admin/Upgrade.php:119
+#: Admin/Upgrade.php:121
 msgid "Customer messages"
 msgstr ""
 
-#: Admin/Upgrade.php:120
+#: Admin/Upgrade.php:122
 msgid "Pickup and return reminder emails with editable wording"
 msgstr ""
 
-#: Admin/Upgrade.php:121
+#: Admin/Upgrade.php:123
 msgid "Overdue reminders (they need the Send and Return records)"
 msgstr ""
 
-#: Admin/Upgrade.php:122
+#: Admin/Upgrade.php:124
 msgid "SMS and WhatsApp reminders through Twilio or Meta"
 msgstr ""
 
-#: Admin/Upgrade.php:124
+#: Admin/Upgrade.php:126
 msgid "Integrations"
 msgstr ""
 
-#: Admin/Upgrade.php:125
+#: Admin/Upgrade.php:127
 msgid "Store API add-to-cart, HPOS, WPML and Polylang, Dokan, Composite Products and Product Bundles"
 msgstr ""
 
-#: Admin/Upgrade.php:126
+#: Admin/Upgrade.php:128
 msgid "REST API and API tester: bookings, availability, pricing, guests, locations, serials with custom fields and photos, send / return"
 msgstr ""
 
-#: Admin/Upgrade.php:127
-msgid "Industry kits: import ready-made products, pages, colours and fonts for your kind of rental store"
-msgstr ""
-
 #: Admin/Upgrade.php:129
-#: Admin/Upgrade.php:204
-msgid "Pro"
-msgstr ""
-
-#: Admin/Upgrade.php:130
-msgid "Signed rental contracts at checkout"
+msgid "Theme import and export: ready-made products, pages, colours and fonts for your kind of rental store"
 msgstr ""
 
 #: Admin/Upgrade.php:131
-msgid "Refundable security deposits"
+#: Admin/Upgrade.php:206
+msgid "Pro"
 msgstr ""
 
 #: Admin/Upgrade.php:132
-msgid "Subscriptions and memberships with recurring billing"
+msgid "Signed rental contracts at checkout"
 msgstr ""
 
 #: Admin/Upgrade.php:133
-msgid "Custom checkout fields, damage waiver and ID verification"
+msgid "Refundable security deposits"
+msgstr ""
+
+#: Admin/Upgrade.php:134
+msgid "Subscriptions and memberships with recurring billing"
 msgstr ""
 
 #: Admin/Upgrade.php:135
-#: Admin/Upgrade.php:136
+msgid "Custom checkout fields, damage waiver and ID verification"
+msgstr ""
+
+#: Admin/Upgrade.php:137
+#: Admin/Upgrade.php:138
 msgid "Support"
 msgstr ""
 
-#: Admin/Upgrade.php:136
+#: Admin/Upgrade.php:138
 msgid "WordPress.org forum"
 msgstr ""
 
-#: Admin/Upgrade.php:136
+#: Admin/Upgrade.php:138
 msgid "A year of email support and updates"
 msgstr ""
 
-#: Admin/Upgrade.php:136
+#: Admin/Upgrade.php:138
 msgid "A year of email support and updates, plus installation"
 msgstr ""
 
-#: Admin/Upgrade.php:143
+#: Admin/Upgrade.php:145
 msgid "Included"
 msgstr ""
 
-#: Admin/Upgrade.php:146
+#: Admin/Upgrade.php:148
 msgid "Not included"
 msgstr ""
 
-#: Admin/Upgrade.php:171
+#: Admin/Upgrade.php:173
 msgid "Sales Igniter Rentals & Bookings"
 msgstr ""
 
-#: Admin/Upgrade.php:172
+#: Admin/Upgrade.php:174
 msgid "What the Regular and Pro editions add"
 msgstr ""
 
-#: Admin/Upgrade.php:173
+#: Admin/Upgrade.php:175
 msgid "Everything in Lite keeps working when you upgrade. Regular is an add-on that installs next to this plugin and shares its products, settings and bookings; Pro builds on Regular. Nothing is migrated and nothing is lost."
 msgstr ""
 
-#: Admin/Upgrade.php:178
-msgid "Tips, how-to guides and offers for rental stores"
+#: Admin/Upgrade.php:180
+msgid "Free rental theme templates, tips and offers"
 msgstr ""
 
-#: Admin/Upgrade.php:179
-msgid "Join the Sales Igniter list for the free plugin: short how-to guides for this plugin, ideas that rental stores use to book more, and the discounts and offers on the Regular and Pro editions that go to the list first."
+#: Admin/Upgrade.php:181
+msgid "Join the Sales Igniter list and the link to the free rental theme templates is in your first email: ready-made themes for car hire, boats, bikes, party rentals and more, to import into your store. You also get short how-to guides, ideas that rental stores use to book more, and the discounts and offers on the Regular and Pro editions that go to the list first."
 msgstr ""
 
-#: Admin/Upgrade.php:182
+#: Admin/Upgrade.php:184
 msgid "Email address"
 msgstr ""
 
-#: Admin/Upgrade.php:183
+#: Admin/Upgrade.php:185
 msgid "you@example.com"
 msgstr ""
 
-#: Admin/Upgrade.php:185
-msgid "Send me the tips"
+#: Admin/Upgrade.php:187
+msgid "Send me the templates"
 msgstr ""
 
 #. translators: %s: link to the privacy policy
-#: Admin/Upgrade.php:189
+#: Admin/Upgrade.php:191
 #, php-format
 msgid "Only the address you enter is sent, to Sales Igniter (rentalbookingsoftware.com), which manages the list with Brevo. Every email has an unsubscribe link. %s"
 msgstr ""
 
-#: Admin/Upgrade.php:190
+#: Admin/Upgrade.php:192
 msgid "Privacy policy"
 msgstr ""
 
-#: Admin/Upgrade.php:196
+#: Admin/Upgrade.php:198
 msgid "Compare the editions"
 msgstr ""
 
-#: Admin/Upgrade.php:201
+#: Admin/Upgrade.php:203
 msgid "Feature"
 msgstr ""
 
-#: Admin/Upgrade.php:202
+#: Admin/Upgrade.php:204
 msgid "this plugin, free"
 msgstr ""
 
-#: Admin/Upgrade.php:203
+#: Admin/Upgrade.php:205
 msgid "Regular"
 msgstr ""
 
-#: Admin/Upgrade.php:203
+#: Admin/Upgrade.php:205
 msgid "add-on to Lite"
 msgstr ""
 
-#: Admin/Upgrade.php:204
+#: Admin/Upgrade.php:206
 msgid "Regular plus the Pro add-ons"
 msgstr ""
 
-#: Admin/Upgrade.php:222
+#: Admin/Upgrade.php:224
 msgid "See Regular and Pro pricing"
 msgstr ""
 
-#: Admin/Upgrade.php:223
+#: Admin/Upgrade.php:225
 msgid "Compare the editions in detail"
 msgstr ""
 
-#: Admin/Upgrade.php:224
+#: Admin/Upgrade.php:226
 msgid "Try the live demo store"
 msgstr ""
 
-#: Ajax/Calendar.php:553
+#: Ajax/Calendar.php:777
 msgid "Closed for stocktake"
 msgstr ""
 
-#: Ajax/CalendarReport.php:181
 #: Ajax/CalendarReport.php:200
+#: Ajax/CalendarReport.php:219
 msgid "You are not allowed to view this calendar"
 msgstr ""
 
-#: Ajax/CalendarReport.php:204
+#: Ajax/CalendarReport.php:223
 msgid "Missing date"
 msgstr ""
 
-#: Ajax/CalendarReport.php:318
-#: Ajax/CalendarReport.php:419
-#: Ajax/InventoryReport.php:69
+#: Ajax/CalendarReport.php:339
+#: Ajax/CalendarReport.php:440
+#: Ajax/InventoryReport.php:72
 msgid "Guest"
 msgstr ""
 
 #. translators: %d: product id
-#: Ajax/CalendarReport.php:328
+#: Ajax/CalendarReport.php:349
 #, php-format
 msgid "Product #%d"
 msgstr ""
 
 #. translators: %d: order id
-#: Ajax/CalendarReport.php:414
+#: Ajax/CalendarReport.php:435
 #, php-format
 msgid "Order #%d"
 msgstr ""
 
 #. translators: %d: order id
-#: Ajax/CalendarReport.php:414
+#: Ajax/CalendarReport.php:435
 msgid "This order no longer exists."
 msgstr ""
 
 #. translators: %s: order number
-#: Ajax/CalendarReport.php:421
+#: Ajax/CalendarReport.php:442
 #, php-format
 msgid "Order #%s"
 msgstr ""
 
 #. translators: %s: order number
-#: Ajax/CalendarReport.php:422
-msgid "Item"
-msgstr ""
-
-#. translators: %s: order number
-#: Ajax/CalendarReport.php:422
+#: Ajax/CalendarReport.php:443
 msgid "Rental period"
 msgstr ""
 
 #. translators: %s: order number
-#: Ajax/CalendarReport.php:422
+#: Ajax/CalendarReport.php:443
 msgid "Total"
 msgstr ""
 
-#: Ajax/CalendarReport.php:428
+#: Ajax/CalendarReport.php:449
 msgid "not a rental"
 msgstr ""
 
-#: Ajax/CalendarReport.php:431
-#: Includes/AdminOrderDates.php:131
+#: Ajax/CalendarReport.php:452
+#: Includes/AdminOrderDates.php:146
 msgid "Order total"
 msgstr ""
 
-#: Ajax/CalendarReport.php:446
+#: Ajax/CalendarReport.php:469
 msgid "Open order"
 msgstr ""
 
-#: Ajax/InventoryReport.php:38
+#: Ajax/InventoryReport.php:39
 msgid "You are not allowed to view this report"
 msgstr ""
 
-#: Ajax/InventoryReport.php:47
+#: Ajax/InventoryReport.php:48
 msgid "Missing product or date"
 msgstr ""
 
-#: Ajax/InventoryReport.php:143
+#: Ajax/InventoryReport.php:148
 msgid "You are not allowed to export this report"
 msgstr ""
 
-#: Ajax/InventoryReport.php:167
+#: Ajax/InventoryReport.php:172
 msgid "Units"
 msgstr ""
 
-#: Ajax/InventoryReport.php:174
+#: Ajax/InventoryReport.php:179
 #: Assets/admin/js/InventoryReport.js:147
 msgid "unlimited"
 msgstr ""
 
-#: Ajax/InventoryReport.php:180
-#: Ajax/InventoryReport.php:210
+#: Ajax/InventoryReport.php:185
+#: Ajax/InventoryReport.php:214
 msgid "Units out"
 msgstr ""
 
-#: Ajax/InventoryReport.php:211
+#: Ajax/InventoryReport.php:215
 msgid "rentals"
 msgstr ""
 
-#: Ajax/InventoryReport.php:212
+#: Ajax/InventoryReport.php:216
 msgid "rental"
 msgstr ""
 
-#: Ajax/InventoryReport.php:213
+#: Ajax/InventoryReport.php:217
 msgid "available"
 msgstr ""
 
 #. translators: %d: how many units are currently out on hire.
-#: Ajax/InventoryReport.php:215
+#: Ajax/InventoryReport.php:219
 #, php-format
 msgid "%d out"
 msgstr ""
 
 #. translators: 1: units still available, 2: the product's total stock.
-#: Ajax/InventoryReport.php:217
+#: Ajax/InventoryReport.php:221
 #, php-format
 msgid "%1$d available of %2$d"
 msgstr ""
 
-#: Ajax/InventoryReport.php:218
+#: Ajax/InventoryReport.php:222
 msgid "Stock not managed — unlimited"
 msgstr ""
 
-#: Ajax/InventoryReport.php:219
+#: Ajax/InventoryReport.php:223
 msgid "No rentals on this day"
 msgstr ""
 
-#: Ajax/InventoryReport.php:220
+#: Ajax/InventoryReport.php:224
 msgid "Failed to load rentals for this day"
 msgstr ""
 
-#: Ajax/InventoryReport.php:223
+#: Ajax/InventoryReport.php:227
 msgid "Subscription"
 msgstr ""
 
-#: Ajax/InventoryReport.php:227
+#: Ajax/InventoryReport.php:231
 msgid "with buffer"
 msgstr ""
 
-#: Ajax/InventoryReport.php:229
+#: Ajax/InventoryReport.php:233
 msgid "Yes (renewal)"
 msgstr ""
 
-#: Ajax/InventoryReport.php:231
-msgid "Edit product"
-msgstr ""
-
-#: Ajax/InventoryReport.php:232
-msgid "Rebuild inventory cache"
-msgstr ""
-
-#: Ajax/InventoryReport.php:233
-msgid "Recomputes this product's cached availability from its bookings. Only needed if the numbers look wrong."
-msgstr ""
-
-#: Ajax/InventoryReport.php:234
-msgid "Inventory rebuilt"
-msgstr ""
-
 #: Ajax/InventoryReport.php:235
-msgid "Failed to rebuild inventory"
+msgid "Edit product"
 msgstr ""
 
 #: Ajax/InventoryReport.php:236
@@ -1299,9 +1709,9 @@ msgstr ""
 #. translators: %d: number of days
 #. translators: %d: a number of days
 #: Ajax/InventoryReport.php:257
-#: Includes/Price.php:196
+#: Includes/Price.php:199
 #: Model/Reminders/Rule.php:140
-#: Assets/public/js/sibookingCalendarUi.js:1113
+#: Assets/public/js/sibookingCalendarUi.js:1234
 #, php-format,js-format
 msgid "%d day"
 msgid_plural "%d days"
@@ -1317,54 +1727,55 @@ msgid "Order line not found"
 msgstr ""
 
 #. translators: %s: hours
-#: Ajax/Price.php:187
+#: Ajax/Price.php:270
 #, php-format
 msgid "%s hour"
 msgid_plural "%s hours"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Ajax/Price.php:251
+#: Ajax/Price.php:343
+#: Model/Pricing/Unified.php:264
 msgid "Rental"
 msgstr ""
 
-#: Ajax/Price.php:253
+#: Ajax/Price.php:345
 msgid "Discount"
 msgstr ""
 
-#: Ajax/Price.php:253
+#: Ajax/Price.php:345
 msgid "Rate adjustment"
 msgstr ""
 
-#: bootstrap.php:93
+#: bootstrap.php:95
 msgid "Activate Secure Custom Fields"
 msgstr ""
 
-#: bootstrap.php:101
+#: bootstrap.php:103
 msgid "Install Secure Custom Fields"
 msgstr ""
 
-#: bootstrap.php:111
+#: bootstrap.php:113
 msgid "Sales Igniter Rentals & Bookings is not running yet."
 msgstr ""
 
-#: bootstrap.php:112
+#: bootstrap.php:114
 msgid "It needs the free Secure Custom Fields plugin for its product fields and settings. Install and activate it first; the rentals plugin starts by itself once it is there."
 msgstr ""
 
-#: bootstrap.php:115
+#: bootstrap.php:117
 msgid "About Secure Custom Fields"
 msgstr ""
 
-#: bootstrap.php:125
+#: bootstrap.php:127
 msgid "Sales Igniter Rentals & Bookings needs WooCommerce."
 msgstr ""
 
-#: bootstrap.php:126
+#: bootstrap.php:128
 msgid "Install and activate WooCommerce, then the rentals plugin starts by itself."
 msgstr ""
 
-#: Includes/AcfTooltips.php:66
+#: Includes/AcfTooltips.php:80
 msgid "Help"
 msgstr ""
 
@@ -1373,558 +1784,640 @@ msgstr ""
 msgid "Booking Calendar"
 msgstr ""
 
-#: Includes/AdminOrderDates.php:104
+#: Includes/AdminOrderDates.php:119
 msgid "Loading calendar…"
 msgstr ""
 
-#: Includes/AdminOrderDates.php:105
+#: Includes/AdminOrderDates.php:120
 msgid "Checking availability…"
 msgstr ""
 
-#: Includes/AdminOrderDates.php:106
+#: Includes/AdminOrderDates.php:121
 msgid "Saving…"
 msgstr ""
 
-#: Includes/AdminOrderDates.php:107
+#: Includes/AdminOrderDates.php:122
 msgid "Dates saved"
 msgstr ""
 
-#: Includes/AdminOrderDates.php:108
+#: Includes/AdminOrderDates.php:123
 msgid "Could not save — try again"
 msgstr ""
 
-#: Includes/AdminOrderDates.php:114
+#: Includes/AdminOrderDates.php:129
 msgid "Now pick the end date"
 msgstr ""
 
-#: Includes/AdminOrderDates.php:115
+#: Includes/AdminOrderDates.php:130
 msgid "Pick the start date"
 msgstr ""
 
-#: Includes/AdminOrderDates.php:116
-#: Includes/AdminOrderDates.php:284
+#: Includes/AdminOrderDates.php:131
+#: Includes/AdminOrderDates.php:368
 msgid "Set the start and end times"
 msgstr ""
 
-#: Includes/AdminOrderDates.php:117
+#: Includes/AdminOrderDates.php:132
 msgid "Apply dates"
 msgstr ""
 
-#: Includes/AdminOrderDates.php:118
-msgid "Cancel"
-msgstr ""
-
-#: Includes/AdminOrderDates.php:119
+#: Includes/AdminOrderDates.php:134
 msgid "Price for these dates:"
 msgstr ""
 
-#: Includes/AdminOrderDates.php:120
+#: Includes/AdminOrderDates.php:135
 msgid "currently"
 msgstr ""
 
-#: Includes/AdminOrderDates.php:121
+#: Includes/AdminOrderDates.php:136
 msgid "Update the line total"
 msgstr ""
 
-#: Includes/AdminOrderDates.php:122
+#: Includes/AdminOrderDates.php:137
 msgid "The order is paid — totals are left unchanged unless you tick this."
 msgstr ""
 
-#: Includes/AdminOrderDates.php:123
-#: Includes/AdminOrderDates.php:126
+#: Includes/AdminOrderDates.php:138
+#: Includes/AdminOrderDates.php:141
 msgid "Fully booked by other orders"
 msgstr ""
 
-#: Includes/AdminOrderDates.php:124
-#: Includes/AdminOrderDates.php:127
+#: Includes/AdminOrderDates.php:139
+#: Includes/AdminOrderDates.php:142
 msgid "Closed"
 msgstr ""
 
-#: Includes/AdminOrderDates.php:125
+#: Includes/AdminOrderDates.php:140
 msgid "Current dates"
 msgstr ""
 
-#: Includes/AdminOrderDates.php:128
+#: Includes/AdminOrderDates.php:143
 msgid "Will be saved with Update"
 msgstr ""
 
-#: Includes/AdminOrderDates.php:129
+#: Includes/AdminOrderDates.php:144
 msgid "Not available"
 msgstr ""
 
-#: Includes/AdminOrderDates.php:130
+#: Includes/AdminOrderDates.php:145
 msgid "These are the current dates"
 msgstr ""
 
-#: Includes/AdminOrderDates.php:132
+#: Includes/AdminOrderDates.php:147
 msgid "Same day"
 msgstr ""
 
-#: Includes/AdminOrderDates.php:199
+#: Includes/AdminOrderDates.php:149
+msgid "priced on its own"
+msgstr ""
+
+#: Includes/AdminOrderDates.php:225
+msgid "follows the bundle"
+msgstr ""
+
+#: Includes/AdminOrderDates.php:226
+msgid "This line is part of a bundle and follows its dates: change the dates on the bundle line."
+msgstr ""
+
+#: Includes/AdminOrderDates.php:227
+msgid "The bundled items move with it:"
+msgstr ""
+
+#. translators: %s: the bundled items whose dates differ, e.g. "Kayak × 2, Paddle set × 2"
+#: Includes/AdminOrderDates.php:229
+#, php-format
+msgid "Some bundled items are on other dates than the bundle (%s). Saving puts every item on the dates chosen here."
+msgstr ""
+
+#: Includes/AdminOrderDates.php:233
+msgid "follows the composite"
+msgstr ""
+
+#: Includes/AdminOrderDates.php:234
+msgid "This line is part of a composite and follows its dates: change the dates on the composite line."
+msgstr ""
+
+#: Includes/AdminOrderDates.php:235
+msgid "Its components move with it:"
+msgstr ""
+
+#. translators: %s: the components whose dates differ, e.g. "Kayak × 2, Paddle set × 2"
+#: Includes/AdminOrderDates.php:237
+#, php-format
+msgid "Some components are on other dates than the composite (%s). Saving puts every component on the dates chosen here."
+msgstr ""
+
+#: Includes/AdminOrderDates.php:283
 msgid "Set dates"
 msgstr ""
 
-#: Includes/AdminOrderDates.php:199
+#: Includes/AdminOrderDates.php:283
 msgid "Edit dates"
 msgstr ""
 
-#: Includes/AdminOrderDates.php:212
-#: Includes/AdminOrderDates.php:214
+#: Includes/AdminOrderDates.php:296
+#: Includes/AdminOrderDates.php:298
 msgid "Rental:"
 msgstr ""
 
-#: Includes/AdminOrderDates.php:212
+#: Includes/AdminOrderDates.php:296
 msgid "no dates set yet"
 msgstr ""
 
 #. translators: %d: hours
+#. translators: %d: number of hours
 #. translators: %d: a number of hours
-#: Includes/AdminOrderDates.php:243
+#: Includes/AdminOrderDates.php:327
+#: Includes/GroupedRentals.php:470
+#: Model/Pricing/Unified.php:306
 #: Model/Reminders/Rule.php:134
-#: Assets/public/js/sibookingCalendarUi.js:1114
+#: Assets/public/js/sibookingCalendarUi.js:1235
 #, php-format,js-format
 msgid "%d hour"
 msgid_plural "%d hours"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Includes/AdminOrderDates.php:279
+#: Includes/AdminOrderDates.php:363
 msgid "Pick a start and an end date"
 msgstr ""
 
-#: Includes/AdminOrderDates.php:293
+#: Includes/AdminOrderDates.php:377
 msgid "The end must be after the start"
 msgstr ""
 
-#: Includes/AdminOrderDates.php:296
+#: Includes/AdminOrderDates.php:380
+#: Includes/CartAvailability.php:198
 msgid "Those dates could not be read"
 msgstr ""
 
-#: Includes/AdminOrderDates.php:454
-#: Includes/Validation.php:152
-msgid "Choose at least one night: the check-out day must be after the check-in day."
-msgstr ""
-
-#: Includes/AdminOrderDates.php:472
+#: Includes/AdminOrderDates.php:564
+#: Includes/AdminOrderDates.php:1381
 msgid "The start or end date falls on a closed day"
 msgstr ""
 
-#. translators: 1: number, 2: unit (hours or days)
-#: Includes/AdminOrderDates.php:481
-#, php-format
-msgid "The minimum rental length is %1$s %2$s"
-msgstr ""
-
-#. translators: 1: number, 2: unit (hours or days)
-#: Includes/AdminOrderDates.php:488
-#, php-format
-msgid "The maximum rental length is %1$s %2$s"
-msgstr ""
-
 #. translators: 1: units available, 2: units needed
-#: Includes/AdminOrderDates.php:504
+#: Includes/AdminOrderDates.php:584
+#: Includes/AdminOrderDates.php:935
 #, php-format
 msgid "Only %1$d of the %2$d units needed is free for these dates"
 msgid_plural "Only %1$d of the %2$d units needed are free for these dates"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Includes/AdminOrderDates.php:627
+#: Includes/AdminOrderDates.php:728
+#: Includes/AdminOrderDates.php:1035
 msgid "the system"
 msgstr ""
 
 #. translators: 1: line item name, 2: old party, 3: new party, 4: user
-#: Includes/AdminOrderDates.php:633
+#: Includes/AdminOrderDates.php:734
 #, php-format
 msgid "Guests for %1$s changed from %2$s to %3$s by %4$s."
 msgstr ""
 
-#: Includes/AdminOrderDates.php:635
+#: Includes/AdminOrderDates.php:736
 msgid "(none)"
 msgstr ""
 
 #. translators: 1 item name, 2 old dates, 3 new dates, 4 user
-#: Includes/AdminOrderDates.php:643
+#: Includes/AdminOrderDates.php:744
 #, php-format
 msgid "Rental dates for %1$s changed from %2$s to %3$s by %4$s."
 msgstr ""
 
-#: Includes/AdminOrderDates.php:645
+#: Includes/AdminOrderDates.php:746
+#: Includes/AdminOrderDates.php:1047
 msgid "(no dates)"
 msgstr ""
 
 #. translators: 1: line item name, 2: user name
-#: Includes/AdminOrderDates.php:653
+#: Includes/AdminOrderDates.php:754
+#: Includes/AdminOrderDates.php:1064
 #, php-format
 msgid "Rental line %1$s re-priced by %2$s."
 msgstr ""
 
 #. translators: 1: old total, 2: new total
-#: Includes/AdminOrderDates.php:659
+#: Includes/AdminOrderDates.php:760
+#: Includes/AdminOrderDates.php:1069
 #, php-format
 msgid "Line total %1$s → %2$s."
 msgstr ""
 
 #. translators: 1: current total, 2: price for the new dates
-#: Includes/AdminOrderDates.php:661
+#: Includes/AdminOrderDates.php:762
+#: Includes/AdminOrderDates.php:1071
 #, php-format
 msgid "Line total left at %1$s (price for the new dates would be %2$s)."
 msgstr ""
 
+#. translators: 1: the part's name (a component or bundled item), 2: what is wrong
+#. translators: 1: a product name, 2: why it could not be added to the cart
+#. translators: 1: a product name, 2: why it cannot be booked ("Only 2 left on your dates")
+#: Includes/AdminOrderDates.php:906
+#: Includes/AdminOrderDates.php:929
+#: Includes/GroupedRentals.php:512
+#: Assets/public/js/sibooking-grouped.js:116
+#: Assets/public/js/sibooking-grouped.js:156
+#, php-format,js-format
+msgid "%1$s: %2$s"
+msgstr ""
+
+#: Includes/AdminOrderDates.php:1026
+msgid "The new dates could not be saved, so nothing was changed. Try again."
+msgstr ""
+
+#. translators: 1: the composite's or bundle's line name, 2: its parts, e.g. "Kayak × 2, Paddle set × 2", 3: old dates, 4: new dates, 5: user
+#: Includes/AdminOrderDates.php:1044
+#, php-format
+msgid "Rental dates for %1$s and its parts (%2$s) changed from %3$s to %4$s by %5$s."
+msgstr ""
+
+#: Includes/AdminOrderDates.php:1052
+msgid "Parts that were on other dates now follow it."
+msgstr ""
+
+#. translators: 1: the parts that were on other dates, 2: the composite's or bundle's line name, 3: its dates, 4: user
+#: Includes/AdminOrderDates.php:1057
+#, php-format
+msgid "Rental dates for %1$s put back on the dates of %2$s (%3$s) by %4$s."
+msgstr ""
+
 #. translators: %d: number of order lines
-#: Includes/AdminOrderDates.php:757
+#: Includes/AdminOrderDates.php:1463
 #, php-format
 msgid "Rental dates updated on %d line."
 msgid_plural "Rental dates updated on %d lines."
 msgstr[0] ""
 msgstr[1] ""
 
-#: Includes/AdminOrderDates.php:760
+#: Includes/AdminOrderDates.php:1466
 msgid "Rental dates not changed —"
 msgstr ""
 
-#: Includes/AdminUi.php:54
+#: Includes/AdminUi.php:61
 msgid "Please log in first"
 msgstr ""
 
 #. translators: %s: Modern or Classic
-#: Includes/AdminUi.php:71
+#: Includes/AdminUi.php:78
 #, php-format
 msgid "UI: %s"
 msgstr ""
 
 #. translators: %s: Modern or Classic
-#: Includes/AdminUi.php:71
+#: Includes/AdminUi.php:78
 msgid "Modern"
 msgstr ""
 
 #. translators: %s: Modern or Classic
-#: Includes/AdminUi.php:71
-#: Model/CalendarStyle.php:194
+#: Includes/AdminUi.php:78
+#: Model/CalendarStyle.php:200
 msgid "Classic"
 msgstr ""
 
-#: Includes/AdminUi.php:73
+#: Includes/AdminUi.php:80
 msgid "Switch between the modern and classic admin screens"
 msgstr ""
 
-#: Includes/AdminUi.php:78
+#: Includes/AdminUi.php:85
 msgid "Modern UI"
 msgstr ""
 
-#: Includes/AdminUi.php:84
+#: Includes/AdminUi.php:91
 msgid "Classic UI"
 msgstr ""
 
-#: Includes/Calendar.php:48
-#: Includes/RentBuy.php:203
+#: Includes/Calendar.php:84
+msgid "First choose product options to load the booking calendar"
+msgstr ""
+
+#: Includes/Calendar.php:85
+#: templates/single-product/add-to-cart/calendar.php:33
+msgid "Loading the booking calendar…"
+msgstr ""
+
+#: Includes/Calendar.php:100
+#: Includes/RentBuy.php:332
 msgid "Add to cart"
 msgstr ""
 
 #. translators: %s: product name
-#: Includes/CartAvailability.php:151
+#: Includes/CartAvailability.php:157
 #, php-format
 msgid "%s can no longer be rented for dates, so it has been removed from your cart."
 msgstr ""
 
+#. translators: 1: product name, 2: the rule, e.g. "The minimum rental length is 2 days"
+#: Includes/CartAvailability.php:196
+#: Includes/CartAvailability.php:254
+#, php-format
+msgid "The dates chosen for %1$s can no longer be booked: %2$s. Remove it from your cart and choose new dates."
+msgstr ""
+
 #. translators: 1: product name, 2: the rental's start
-#: Includes/CartAvailability.php:219
+#: Includes/CartAvailability.php:238
 #, php-format
 msgid "The dates chosen for %1$s start on %2$s, which can no longer be booked. Remove it from your cart and choose new dates."
 msgstr ""
 
 #. translators: %s: product name
-#: Includes/CartAvailability.php:232
+#: Includes/CartAvailability.php:246
 #, php-format
 msgid "The store is now closed on the start or end date chosen for %s. Remove it from your cart and choose new dates."
 msgstr ""
 
 #. translators: 1: product name, 2: rental dates
-#: Includes/CartAvailability.php:267
+#: Includes/CartAvailability.php:290
 #, php-format
 msgid "%1$s is no longer available for %2$s. Remove it from your cart or choose other dates."
 msgstr ""
 
 #. translators: 1: units free, 2: product name, 3: rental dates, 4: units in the cart
-#: Includes/CartAvailability.php:273
+#: Includes/CartAvailability.php:296
 #, php-format
 msgid "Only %1$d %2$s is free for %3$s, and your cart has %4$d. Change the quantity or the dates."
 msgid_plural "Only %1$d of %2$s are free for %3$s, and your cart has %4$d. Change the quantity or the dates."
 msgstr[0] ""
 msgstr[1] ""
 
-#: Includes/CsvIcsExport.php:37
+#: Includes/CsvIcsExport.php:43
 msgid "This calendar feed link is not valid. Copy the ICS feed link again from Rentals > Calendar."
 msgstr ""
 
-#: Includes/Diagnostics.php:53
+#: Includes/Diagnostics.php:52
+msgid "Custom fields plugin"
+msgstr ""
+
+#: Includes/Diagnostics.php:88
 msgid "Base plugin (Lite)"
 msgstr ""
 
 #. translators: 1: version, 2: "bundled" or "standalone", 3: folder
-#: Includes/Diagnostics.php:55
+#: Includes/Diagnostics.php:90
 #, php-format
 msgid "%1$s, %2$s, in %3$s"
 msgstr ""
 
-#: Includes/Diagnostics.php:57
+#: Includes/Diagnostics.php:92
 msgid "bundled in another plugin"
 msgstr ""
 
-#: Includes/Diagnostics.php:57
+#: Includes/Diagnostics.php:92
 msgid "standalone"
 msgstr ""
 
-#: Includes/Diagnostics.php:62
-msgid "Custom fields plugin"
-msgstr ""
-
-#: Includes/Diagnostics.php:67
-msgid "no database error recorded"
-msgstr ""
-
-#: Includes/Diagnostics.php:69
+#: Includes/Diagnostics.php:102
 msgid "Base tables"
 msgstr ""
 
+#: Includes/Diagnostics.php:104
+msgid "no database error recorded"
+msgstr ""
+
 #. translators: 1: what is missing, 2: database error
-#: Includes/Diagnostics.php:70
+#: Includes/Diagnostics.php:105
 #, php-format
 msgid "upgrade incomplete, missing %1$s (%2$s)"
 msgstr ""
 
 #. translators: %s: schema stamp
-#: Includes/Diagnostics.php:71
+#: Includes/Diagnostics.php:108
 #, php-format
 msgid "up to date (%s)"
 msgstr ""
 
 #. translators: 1: stored stamp, 2: expected stamp
-#: Includes/Diagnostics.php:71
+#: Includes/Diagnostics.php:110
 #, php-format
 msgid "upgrade pending (%1$s, expected %2$s)"
 msgstr ""
 
-#: Includes/Diagnostics.php:76
+#: Includes/Diagnostics.php:118
 msgid "missing"
 msgstr ""
 
 #. translators: %s: table name
-#: Includes/Diagnostics.php:78
+#: Includes/Diagnostics.php:120
 #, php-format
 msgid "Table %s"
 msgstr ""
 
 #. translators: %s: number of rows
-#: Includes/Diagnostics.php:78
+#: Includes/Diagnostics.php:120
 #, php-format
 msgid "%s row"
 msgid_plural "%s rows"
 msgstr[0] ""
 msgstr[1] ""
 
+#. translators: %s: plugin slug
+#: Includes/Diagnostics.php:139
+#, php-format
+msgid "Upgrade steps (%s)"
+msgstr ""
+
 #. translators: 1: steps done, 2: steps registered
-#: Includes/Diagnostics.php:85
+#: Includes/Diagnostics.php:140
 #, php-format
 msgid "%1$d of %2$d steps done"
 msgstr ""
 
 #. translators: %s: step ids and errors
-#: Includes/Diagnostics.php:92
+#: Includes/Diagnostics.php:146
 #, php-format
 msgid "failed: %s"
 msgstr ""
 
 #. translators: %s: step ids
-#: Includes/Diagnostics.php:95
+#: Includes/Diagnostics.php:150
 #, php-format
 msgid "pending: %s"
 msgstr ""
 
-#. translators: %s: plugin slug
-#: Includes/Diagnostics.php:98
-#, php-format
-msgid "Upgrade steps (%s)"
-msgstr ""
-
-#: Includes/Diagnostics.php:111
+#: Includes/Diagnostics.php:167
 msgid "Reminder jobs (next run)"
 msgstr ""
 
-#: Includes/Diagnostics.php:112
+#: Includes/Diagnostics.php:168
 msgid "Last reminder sweep"
 msgstr ""
 
-#: Includes/Diagnostics.php:115
+#: Includes/Diagnostics.php:175
 msgid "Store timezone"
 msgstr ""
 
 #. translators: 1: timezone, 2: UTC offset, 3: store date and time now
-#: Includes/Diagnostics.php:115
+#: Includes/Diagnostics.php:175
 #, php-format
 msgid "%1$s (UTC%2$s), store time now %3$s"
 msgstr ""
 
-#: Includes/Diagnostics.php:117
+#: Includes/Diagnostics.php:177
 msgid "Order storage"
 msgstr ""
 
-#: Includes/Diagnostics.php:117
+#: Includes/Diagnostics.php:177
 msgid "High-performance order storage (HPOS)"
 msgstr ""
 
-#: Includes/Diagnostics.php:117
+#: Includes/Diagnostics.php:177
 msgid "WordPress posts"
 msgstr ""
 
-#: Includes/Diagnostics.php:118
+#: Includes/Diagnostics.php:178
 msgid "Checkout page"
 msgstr ""
 
-#: Includes/Diagnostics.php:118
+#: Includes/Diagnostics.php:178
 msgid "Checkout block"
 msgstr ""
 
-#: Includes/Diagnostics.php:118
+#: Includes/Diagnostics.php:178
 msgid "Classic shortcode"
 msgstr ""
 
-#: Includes/Diagnostics.php:120
-#: Languages/acf-strings.php:164
+#: Includes/Diagnostics.php:179
+#: Languages/acf-strings.php:167
 msgid "Debug logging"
 msgstr ""
 
-#: Includes/Diagnostics.php:120
+#: Includes/Diagnostics.php:179
 msgid "on"
 msgstr ""
 
-#: Includes/Diagnostics.php:120
+#: Includes/Diagnostics.php:179
 msgid "off (errors and warnings are always logged)"
 msgstr ""
 
-#: Includes/Diagnostics.php:124
+#: Includes/Diagnostics.php:187
 msgid "Open alerts"
 msgstr ""
 
-#: Includes/Diagnostics.php:126
-#: Includes/Diagnostics.php:128
-#: Includes/Diagnostics.php:279
+#: Includes/Diagnostics.php:189
+#: Includes/Diagnostics.php:191
+#: Includes/Diagnostics.php:344
 msgid "none"
 msgstr ""
 
-#: Includes/Diagnostics.php:128
+#: Includes/Diagnostics.php:191
 msgid "Features that failed to start (24 h)"
 msgstr ""
 
-#: Includes/Diagnostics.php:132
+#: Includes/Diagnostics.php:195
+msgid "Pricing errors (24 h)"
+msgstr ""
+
+#: Includes/Diagnostics.php:203
 msgid "Rental order lines without a booking row"
 msgstr ""
 
 #. translators: 1: count, 2: order numbers
-#: Includes/Diagnostics.php:132
+#: Includes/Diagnostics.php:203
 #, php-format
 msgid "%1$d (orders %2$s)"
 msgstr ""
 
-#: Includes/Diagnostics.php:134
+#: Includes/Diagnostics.php:205
 msgid "Booking rows of deleted orders"
 msgstr ""
 
-#: Includes/Diagnostics.php:136
+#: Includes/Diagnostics.php:207
 msgid "Booking rows ending before they start"
 msgstr ""
 
-#: Includes/Diagnostics.php:138
+#: Includes/Diagnostics.php:209
 msgid "Orders flagged as double bookings (90 days)"
 msgstr ""
 
-#: Includes/Diagnostics.php:142
-#: Languages/acf-strings.php:166
+#: Includes/Diagnostics.php:216
+#: Languages/acf-strings.php:171
 msgid "Delete rental data on uninstall"
 msgstr ""
 
-#: Includes/Diagnostics.php:142
+#: Includes/Diagnostics.php:216
 msgid "off: deleting the plugin keeps the data"
 msgstr ""
 
-#: Includes/Diagnostics.php:204
-#: Includes/Diagnostics.php:213
+#: Includes/Diagnostics.php:267
+#: Includes/Diagnostics.php:276
 msgid "Rental reminder jobs are scheduled"
 msgstr ""
 
-#: Includes/Diagnostics.php:205
-#: Includes/Diagnostics.php:246
+#: Includes/Diagnostics.php:268
+#: Includes/Diagnostics.php:311
 msgid "Rental tables are up to date"
 msgstr ""
 
-#: Includes/Diagnostics.php:206
-#: Includes/Diagnostics.php:256
+#: Includes/Diagnostics.php:269
+#: Includes/Diagnostics.php:321
 msgid "Every rental feature started"
 msgstr ""
 
-#: Includes/Diagnostics.php:213
+#: Includes/Diagnostics.php:276
 msgid "Some rental reminder jobs are not scheduled"
 msgstr ""
 
 #. translators: %s: job names
-#: Includes/Diagnostics.php:215
+#: Includes/Diagnostics.php:278
 #, php-format
 msgid "Missing: %s. Pickup and return reminders are not sent until they are. They are scheduled again automatically on the next admin page load; if this stays, check that WP-Cron and Action Scheduler run."
 msgstr ""
 
 #. translators: %s: job names
-#: Includes/Diagnostics.php:216
+#: Includes/Diagnostics.php:279
 msgid "The hourly reminder sweep and the daily reminder jobs are scheduled."
 msgstr ""
 
-#: Includes/Diagnostics.php:246
+#: Includes/Diagnostics.php:311
 msgid "The rental tables could not be upgraded"
 msgstr ""
 
 #. translators: %s: what failed
-#: Includes/Diagnostics.php:248
+#: Includes/Diagnostics.php:313
 #, php-format
 msgid "Problem: %s. Bookings keep working; the upgrade is retried every hour. WooCommerce > Status > Logs, source \"sibooking\", has the database error."
 msgstr ""
 
 #. translators: %s: what failed
-#: Includes/Diagnostics.php:249
+#: Includes/Diagnostics.php:314
 msgid "Every rental table, column and index is in place, and no upgrade step has failed."
 msgstr ""
 
-#: Includes/Diagnostics.php:256
+#: Includes/Diagnostics.php:321
 msgid "Part of the rentals plugin failed to start"
 msgstr ""
 
 #. translators: %s: the failures
-#: Includes/Diagnostics.php:258
+#: Includes/Diagnostics.php:323
 #, php-format
 msgid "In the last 24 hours: %s. That part is switched off until the cause is fixed; the log (source \"sibooking\") has the details."
 msgstr ""
 
 #. translators: %s: the failures
-#: Includes/Diagnostics.php:259
+#: Includes/Diagnostics.php:324
 msgid "No rental feature failed to start in the last 24 hours."
 msgstr ""
 
-#: Includes/Diagnostics.php:307
+#: Includes/Diagnostics.php:372
 msgid "NOT SCHEDULED"
 msgstr ""
 
-#: Includes/Diagnostics.php:312
+#: Includes/Diagnostics.php:377
 msgid "unknown (no Action Scheduler)"
 msgstr ""
 
-#: Includes/Diagnostics.php:317
+#: Includes/Diagnostics.php:382
 msgid "never"
 msgstr ""
 
-#: Includes/Diagnostics.php:320
+#: Includes/Diagnostics.php:385
 msgid "done"
 msgstr ""
 
 #: Includes/Emails/Pickup.php:44
-#: Languages/acf-strings.php:170
+#: Languages/acf-strings.php:175
 #: Model/Emails/Defaults.php:177
 msgid "Pickup Reminder"
 msgstr ""
@@ -1962,19 +2455,19 @@ msgstr ""
 
 #: Includes/Emails/Pickup.php:150
 #: Includes/Emails/Reminder.php:131
-#: Languages/acf-strings.php:185
+#: Languages/acf-strings.php:190
 msgid "Subject"
 msgstr ""
 
 #: Includes/Emails/Pickup.php:158
 #: Includes/Emails/Reminder.php:139
-#: Languages/acf-strings.php:187
+#: Languages/acf-strings.php:192
 msgid "Email heading"
 msgstr ""
 
 #: Includes/Emails/Pickup.php:167
 #: Includes/Emails/Reminder.php:148
-#: Languages/acf-strings.php:194
+#: Languages/acf-strings.php:199
 msgid "Additional content"
 msgstr ""
 
@@ -1990,7 +2483,7 @@ msgstr ""
 
 #: Includes/Emails/Pickup.php:176
 #: Includes/Emails/Reminder.php:157
-#: Languages/acf-strings.php:198
+#: Languages/acf-strings.php:203
 msgid "Email type"
 msgstr ""
 
@@ -2000,7 +2493,7 @@ msgid "Choose which format of email to send."
 msgstr ""
 
 #: Includes/Emails/Reminder.php:41
-#: Languages/acf-strings.php:179
+#: Languages/acf-strings.php:184
 #: Model/Emails/Defaults.php:168
 #: Model/Emails/Defaults.php:179
 msgid "Return Reminder"
@@ -2010,70 +2503,107 @@ msgstr ""
 msgid "Email used for Rental Return Reminders."
 msgstr ""
 
-#: Includes/Emails/ReminderBody.php:122
-#: Languages/acf-strings.php:189
+#: Includes/Emails/ReminderBody.php:124
+#: Languages/acf-strings.php:194
 msgid "Email body"
 msgstr ""
 
-#: Includes/Emails/ReminderBody.php:126
+#: Includes/Emails/ReminderBody.php:128
 msgid "The whole email, apart from the header and footer your shop uses everywhere. {items} prints every product with its own pickup and return date, {store_address} your shop address, and {map_link} a Google Maps address for it."
 msgstr ""
 
-#: Includes/Emails/ReminderBody.php:127
+#: Includes/Emails/ReminderBody.php:129
 msgid "An edited wording is sent to every customer whatever language they booked in; leave it empty to use the wording we ship, which is already translated. Per-language wording is edited in Rentals → Settings → Emails."
 msgstr ""
 
-#: Includes/GuestsCart.php:126
+#. translators: %d: how many units are free on the chosen dates
+#: Includes/GroupedRentals.php:421
+#, php-format
+msgid "Only %d left on your dates"
+msgid_plural "Only %d left on your dates"
+msgstr[0] ""
+msgstr[1] ""
+
+#: Includes/GroupedRentals.php:428
+#: Assets/public/js/sibooking-grouped.js:266
+msgid "Available on your dates"
+msgstr ""
+
+#: Includes/GroupedRentals.php:432
+msgid "Booked out on your dates"
+msgstr ""
+
+#: Includes/GroupedRentals.php:432
+msgid "Not available on your dates"
+msgstr ""
+
+#. translators: 1: a price, 2: the rental length ("2 days", "3 hours")
+#: Includes/GroupedRentals.php:448
+#, php-format
+msgid "%1$s for %2$s"
+msgstr ""
+
+#: Includes/GuestsCart.php:133
 msgid "The number of places follows the guests booked. To change it, remove the line and book again with the new party."
 msgstr ""
 
 #. translators: 1: number of guests, 2: number of units they need
-#: Includes/GuestsCart.php:134
-#: Model/Guests.php:465
+#: Includes/GuestsCart.php:141
+#: Model/Guests.php:462
 #, php-format
 msgid "%1$d guest needs at least %2$d units."
 msgid_plural "%1$d guests need at least %2$d units."
 msgstr[0] ""
 msgstr[1] ""
 
-#: Includes/LoadAssets.php:296
+#. translators: %s: link to the setting
+#: Includes/LegacyPricing.php:34
+#, php-format
+msgid "Rentals are priced with the legacy pricing code (deprecated). Turn off %s to use unified pricing."
+msgstr ""
+
+#: Includes/LegacyPricing.php:35
+msgid "Use legacy pricing"
+msgstr ""
+
+#: Includes/LoadAssets.php:335
 msgid "Sections"
 msgstr ""
 
-#: Includes/LoadAssets.php:297
+#: Includes/LoadAssets.php:336
 msgid "store-wide defaults · products can override"
 msgstr ""
 
-#: Includes/LoadAssets.php:299
+#: Includes/LoadAssets.php:338
 msgid "No unsaved changes"
 msgstr ""
 
 #. translators: %d: number of unsaved changes
-#: Includes/LoadAssets.php:301
+#: Includes/LoadAssets.php:340
 #, php-format
 msgid "%d unsaved change(s)"
 msgstr ""
 
 #. translators: %s: products and dates
-#: Includes/Order.php:367
+#: Includes/Order.php:421
 #, php-format
 msgid "Another order booked the same units at the same moment: %s is now booked beyond its stock. The order will be put on hold when it is paid. Contact the customer to change the dates, or free a unit."
 msgstr ""
 
 #. translators: %d: order number
-#: Includes/Order.php:371
+#: Includes/Order.php:425
 #, php-format
 msgid "Order #%d was booked at the same moment as another order and some of its rentals are over the stock. It will be on hold; see the order note."
 msgstr ""
 
 #. translators: %d: order number
-#: Includes/Order.php:377
+#: Includes/Order.php:431
 #, php-format
 msgid "Rental double booking on order #%d"
 msgstr ""
 
 #. translators: 1: order number, 2: products and dates, 3: link to the order
-#: Includes/Order.php:379
+#: Includes/Order.php:433
 #, php-format
 msgid ""
 "Order #%1$d was placed at the same moment as another order for the same units: %2$s.\n"
@@ -2084,60 +2614,60 @@ msgid ""
 msgstr ""
 
 #. translators: 1: product name, 2: the rental dates
-#: Includes/Order.php:543
+#: Includes/Order.php:635
 #, php-format
 msgid "The rental booking for %1$s (%2$s) could not be saved, so these dates are not reserved. Add the booking by hand under Rentals > Bookings, or edit the dates on this order to try again."
 msgstr ""
 
 #. translators: %d: order number
-#: Includes/Order.php:547
+#: Includes/Order.php:639
 #, php-format
 msgid "A rental booking could not be saved for order #%d, so its dates are not reserved. The order has a note with the details."
 msgstr ""
 
 #. translators: %d: minutes
-#: Includes/PendingHold.php:79
+#: Includes/PendingHold.php:81
 #, php-format
 msgid "Rental units released: the order was not paid within %d minutes of checkout. They are booked again if it is paid."
 msgstr ""
 
-#: Includes/Price.php:167
-#: Includes/Price.php:392
-#: Includes/Price.php:918
+#: Includes/Price.php:170
+#: Includes/Price.php:395
+#: Includes/Price.php:1017
 msgid "hour"
 msgstr ""
 
-#: Includes/Price.php:168
+#: Includes/Price.php:171
 msgid "night"
 msgstr ""
 
-#: Includes/Price.php:169
+#: Includes/Price.php:172
 msgid "week"
 msgstr ""
 
-#: Includes/Price.php:170
+#: Includes/Price.php:173
 msgid "month"
 msgstr ""
 
 #. translators: the price covers one event (a party, a wedding)
-#: Includes/Price.php:172
+#: Includes/Price.php:175
 msgid "event"
 msgstr ""
 
 #. translators: the price is per guest
-#: Includes/Price.php:174
+#: Includes/Price.php:177
 msgid "person"
 msgstr ""
 
-#: Includes/Price.php:176
-#: Includes/Price.php:392
-#: Includes/Price.php:918
+#: Includes/Price.php:179
+#: Includes/Price.php:395
+#: Includes/Price.php:1017
 msgid "day"
 msgstr ""
 
 #. translators: %d: number of nights
-#: Includes/Price.php:194
-#: Assets/public/js/sibookingCalendarUi.js:1131
+#: Includes/Price.php:197
+#: Assets/public/js/sibookingCalendarUi.js:1252
 #, php-format,js-format
 msgid "%d night"
 msgid_plural "%d nights"
@@ -2145,184 +2675,205 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: 1: price, 2: "day" or "hour"
-#: Includes/Price.php:396
+#: Includes/Price.php:399
 #, php-format
 msgctxt "admin product list price"
 msgid "%1$s / %2$s"
 msgstr ""
 
 #. translators: 1: price, 2: "day" or "hour"
-#: Includes/Price.php:400
+#: Includes/Price.php:403
 #, php-format
 msgctxt "admin product list price"
 msgid "From %1$s / %2$s"
 msgstr ""
 
 #. translators: %d: number of rental rate tiers
-#: Includes/Price.php:405
+#: Includes/Price.php:408
 #, php-format
 msgid "(%d rate)"
 msgid_plural "(%d rates)"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Includes/Price.php:468
+#: Includes/Price.php:471
 #: Languages/acf-strings.php:50
 msgid "Hour"
 msgid_plural "Hours"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Includes/Price.php:470
+#: Includes/Price.php:473
 #: Languages/acf-strings.php:51
 msgid "Day"
 msgid_plural "Days"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Includes/Price.php:473
+#: Includes/Price.php:476
 #: Languages/acf-strings.php:52
 msgid "Night"
 msgid_plural "Nights"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Includes/Price.php:475
+#: Includes/Price.php:478
 #: Languages/acf-strings.php:53
 msgid "Week"
 msgid_plural "Weeks"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Includes/Price.php:477
+#: Includes/Price.php:480
 #: Languages/acf-strings.php:54
 msgid "Month"
 msgid_plural "Months"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Includes/Price.php:479
+#: Includes/Price.php:482
 msgid "Year"
 msgid_plural "Years"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Includes/Price.php:768
-#: Includes/Price.php:872
+#. translators: %s: product name
+#: Includes/Price.php:713
+#, php-format
+msgid "%s was removed from your cart because its price could not be worked out for those dates. Please add it again with other dates, or contact us."
+msgstr ""
+
+#. translators: %s: product name
+#: Includes/Price.php:713
+msgid "A rental was removed from your cart because its price could not be worked out for those dates. Please add it again with other dates, or contact us."
+msgstr ""
+
+#: Includes/Price.php:867
+#: Includes/Price.php:971
 msgid "Per hour"
 msgstr ""
 
-#: Includes/Price.php:771
-#: Includes/Price.php:954
+#: Includes/Price.php:870
+#: Includes/Price.php:1053
 msgid "Per night"
 msgstr ""
 
-#: Includes/Price.php:771
-#: Includes/Price.php:873
-#: Includes/Price.php:956
+#: Includes/Price.php:870
+#: Includes/Price.php:972
+#: Includes/Price.php:1055
 msgid "Per day"
 msgstr ""
 
 #. translators: 1: price per night, 2: period label
-#: Includes/Price.php:806
+#: Includes/Price.php:905
 #, php-format
 msgid "As low as %1$s / night on %2$s"
 msgstr ""
 
 #. translators: 1: price per day, 2: period label
-#: Includes/Price.php:807
+#: Includes/Price.php:906
 #, php-format
 msgid "As low as %1$s / day on %2$s"
 msgstr ""
 
-#: Includes/Price.php:922
-#: Includes/RentBuy.php:104
+#: Includes/Price.php:1021
+#: Includes/RentBuy.php:233
 #: Languages/acf-strings.php:84
 msgid "From"
 msgstr ""
 
-#: Includes/Price.php:932
+#: Includes/Price.php:1031
 msgid "Booked out"
 msgstr ""
 
 #. translators: %d: units available
-#: Includes/Price.php:932
+#: Includes/Price.php:1031
 #, php-format
 msgid "%d unit available"
 msgid_plural "%d units available"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Includes/Price.php:945
+#: Includes/Price.php:1044
 msgid "Rates"
 msgstr ""
 
-#: Includes/Price.php:954
+#: Includes/Price.php:1053
 msgid "Per night / extra"
 msgstr ""
 
-#: Includes/Price.php:956
+#: Includes/Price.php:1055
 msgid "Per day / extra"
 msgstr ""
 
 #. translators: 1: add-on price, 2: add-on period
-#: Includes/Price.php:966
+#: Includes/Price.php:1065
 #, php-format
 msgid "then %1$s / extra %2$s"
 msgstr ""
 
 #. translators: %s: price
-#: Includes/Price.php:968
+#: Includes/Price.php:1067
 #, php-format
 msgid "%s / hour"
 msgstr ""
 
 #. translators: %s: price
-#: Includes/Price.php:971
+#: Includes/Price.php:1070
 #, php-format
 msgid "%s / night"
 msgstr ""
 
 #. translators: %s: price
-#: Includes/Price.php:972
+#: Includes/Price.php:1071
 #, php-format
 msgid "%s / day"
 msgstr ""
 
-#: Includes/Price.php:977
+#: Includes/Price.php:1076
 msgid "Period"
 msgstr ""
 
-#: Includes/Price.php:977
+#: Includes/Price.php:1076
 msgid "Price"
 msgstr ""
 
 #. translators: 1: the kind of reminder, e.g. "Pickup reminder"; 2: the name of the rule that sent it
-#: Includes/Reminders.php:307
+#: Includes/Reminders.php:309
 #, php-format
 msgid "%1$s sent (%2$s)."
 msgstr ""
 
-#: Includes/RentBuy.php:144
+#: Includes/RentBuy.php:53
+msgid "To sell this product, enter its price in Product data › General › Regular price."
+msgstr ""
+
+#. translators: %s: product name
+#: Includes/RentBuy.php:176
+#, php-format
+msgid "%s isn't for sale yet, so it was taken out of your cart."
+msgstr ""
+
+#: Includes/RentBuy.php:273
 msgid "Rent or buy"
 msgstr ""
 
-#: Includes/RentBuy.php:146
-#: Includes/RentBuy.php:160
+#: Includes/RentBuy.php:275
+#: Includes/RentBuy.php:289
 msgid "Rent"
 msgstr ""
 
-#: Includes/RentBuy.php:150
-#: Includes/RentBuy.php:190
+#: Includes/RentBuy.php:279
+#: Includes/RentBuy.php:319
 msgid "Buy"
 msgstr ""
 
-#: Includes/RentBuy.php:195
+#: Includes/RentBuy.php:324
 #: Assets/public/js/sibooking-product-form.js:82
 msgid "How many"
 msgstr ""
 
-#: Includes/RentBuy.php:204
+#: Includes/RentBuy.php:333
 msgid "Yours to keep. No dates needed."
 msgstr ""
 
@@ -2456,46 +3007,26 @@ msgstr ""
 msgid "Test products deleted."
 msgstr ""
 
-#: Includes/Validation.php:43
+#: Includes/Validation.php:40
+msgid "This product isn't for sale yet."
+msgstr ""
+
+#: Includes/Validation.php:49
 msgid "This page has been open too long to book from. Reload it and choose your dates again."
 msgstr ""
 
-#: Includes/Validation.php:47
+#: Includes/Validation.php:53
 msgid "Please enter the booking dates"
 msgstr ""
 
-#: Includes/Validation.php:88
+#: Includes/Validation.php:94
 msgid "Only one place can be booked at a time for this rental."
 msgstr ""
 
-#: Includes/Validation.php:97
-#: Includes/Validation.php:179
+#: Includes/Validation.php:103
+#: Model/Availability.php:76
 msgid "Not enough inventory for the dates selected"
 msgstr ""
-
-#: Includes/Validation.php:128
-msgid "The start date is too early"
-msgstr ""
-
-#: Includes/Validation.php:143
-msgid "The start or end date is disabled"
-msgstr ""
-
-#. translators: %d: nights
-#: Includes/Validation.php:159
-#, php-format
-msgid "The minimum stay is %d night."
-msgid_plural "The minimum stay is %d nights."
-msgstr[0] ""
-msgstr[1] ""
-
-#. translators: %d: nights
-#: Includes/Validation.php:164
-#, php-format
-msgid "The maximum stay is %d night."
-msgid_plural "The maximum stay is %d nights."
-msgstr[0] ""
-msgstr[1] ""
 
 #: Integrations/Dokan.php:72
 msgid "Booking Inventory"
@@ -2690,17 +3221,18 @@ msgid "Adults are always asked for. Tick none for a single guest count."
 msgstr ""
 
 #: Languages/acf-strings.php:73
-#: Model/Guests.php:205
+#: Model/Guests.php:202
+#: Model/Pricing/Unified.php:343
 msgid "Children"
 msgstr ""
 
 #: Languages/acf-strings.php:74
-#: Model/Guests.php:213
+#: Model/Guests.php:210
 msgid "Infants"
 msgstr ""
 
 #: Languages/acf-strings.php:75
-#: Model/Guests.php:213
+#: Model/Guests.php:210
 msgid "Pets"
 msgstr ""
 
@@ -2742,10 +3274,6 @@ msgstr ""
 
 #: Languages/acf-strings.php:86
 msgid "Repeats"
-msgstr ""
-
-#: Languages/acf-strings.php:87
-msgid "None"
 msgstr ""
 
 #: Languages/acf-strings.php:88
@@ -2817,381 +3345,397 @@ msgid "Buffer Before Booking"
 msgstr ""
 
 #: Languages/acf-strings.php:107
-msgid "Use Default Buffer After Booking"
+msgid "Minutes"
 msgstr ""
 
 #: Languages/acf-strings.php:108
-msgid "Buffer After Booking"
+msgid "Use Default Buffer After Booking"
 msgstr ""
 
 #: Languages/acf-strings.php:109
-msgid "Use Default Minimum Booking Length"
+msgid "Buffer After Booking"
 msgstr ""
 
 #: Languages/acf-strings.php:110
-msgid "Minimum Booking Length"
+msgid "Use Default Minimum Booking Length"
 msgstr ""
 
 #: Languages/acf-strings.php:111
-msgid "Use Default Maximum Booking Length"
+msgid "Minimum Booking Length"
 msgstr ""
 
 #: Languages/acf-strings.php:112
-msgid "Maximum Booking Length"
+msgid "Use Default Maximum Booking Length"
 msgstr ""
 
 #: Languages/acf-strings.php:113
-msgid "Maximum Days In The Future A Booking Is Allowed"
+msgid "Maximum Booking Length"
 msgstr ""
 
 #: Languages/acf-strings.php:114
-msgid "Use Default Maximum Days In The Future A Booking Is Allowed"
+msgid "Maximum Days In The Future A Booking Is Allowed"
 msgstr ""
 
 #: Languages/acf-strings.php:115
+msgid "Use Default Maximum Days In The Future A Booking Is Allowed"
+msgstr ""
+
+#: Languages/acf-strings.php:116
 msgid "Rentals & Bookings Settings"
 msgstr ""
 
-#: Languages/acf-strings.php:117
+#: Languages/acf-strings.php:118
 msgid "Store Open Time"
 msgstr ""
 
-#: Languages/acf-strings.php:118
+#: Languages/acf-strings.php:119
 msgid "Store Close Time"
 msgstr ""
 
-#: Languages/acf-strings.php:119
+#: Languages/acf-strings.php:120
 msgid "Stay type for date-only products"
 msgstr ""
 
-#: Languages/acf-strings.php:120
+#: Languages/acf-strings.php:121
 msgid "Nights: check-in and check-out; the check-out day can be booked by the next guest and lengths are counted in nights. Days: the item comes back on the last day. Each product can choose for itself."
 msgstr ""
 
-#: Languages/acf-strings.php:121
+#: Languages/acf-strings.php:122
 msgid "Shown to guests of stays of nights, for example \"3:00 pm\". Text only: it does not change availability."
 msgstr ""
 
-#: Languages/acf-strings.php:122
+#: Languages/acf-strings.php:123
 msgid "For example \"11:00 am\"."
 msgstr ""
 
-#: Languages/acf-strings.php:123
-msgid "Date Formatting"
-msgstr ""
-
 #: Languages/acf-strings.php:124
-msgid "Customer Side Date Field Input"
+msgid "Allow rentals to start on the same day as they are returned"
 msgstr ""
 
 #: Languages/acf-strings.php:125
-msgid "Year-Month-Day (i.e. 2022-01-10)"
+msgid "For date-only products rented by the day. On: a unit returned on a day can go out again that day, so another rental may start on the return day. Off: the return day stays with the rental that ends on it. Turnover time still applies, and rentals booked before a change keep the days they were booked with. Products rented by the night always free the check-out day; rentals with a time of day are held to the minute."
 msgstr ""
 
 #: Languages/acf-strings.php:126
-msgid "Month day, Year (i.e. January 10, 2022)"
+msgid "Date Formatting"
 msgstr ""
 
 #: Languages/acf-strings.php:127
-msgid "month/day/year (i.e. 01/10/2022)"
+msgid "Customer Side Date Field Input"
 msgstr ""
 
 #: Languages/acf-strings.php:128
-msgid "day/month/year (i.e. 10/01/2022)"
+msgid "Year-Month-Day (i.e. 2022-01-10)"
 msgstr ""
 
 #: Languages/acf-strings.php:129
-msgid "month/day/year, no leading zeros (i.e. 1/10/2022)"
+msgid "Month day, Year (i.e. January 10, 2022)"
 msgstr ""
 
 #: Languages/acf-strings.php:130
-msgid "day/month/year, no leading zeros (i.e. 10/1/2022)"
+msgid "month/day/year (i.e. 01/10/2022)"
 msgstr ""
 
 #: Languages/acf-strings.php:131
-msgid "day.month.year (i.e. 10.01.2022)"
+msgid "day/month/year (i.e. 10/01/2022)"
 msgstr ""
 
 #: Languages/acf-strings.php:132
-msgid "day-month-year (i.e. 10-01-2022)"
+msgid "month/day/year, no leading zeros (i.e. 1/10/2022)"
 msgstr ""
 
 #: Languages/acf-strings.php:133
-msgid "Year/Month/Day (i.e. 2022/01/10)"
+msgid "day/month/year, no leading zeros (i.e. 10/1/2022)"
 msgstr ""
 
 #: Languages/acf-strings.php:134
-msgid "Mon day, Year (i.e. Jan 10, 2022)"
+msgid "day.month.year (i.e. 10.01.2022)"
 msgstr ""
 
 #: Languages/acf-strings.php:135
-msgid "day Mon Year (i.e. 10 Jan 2022)"
+msgid "day-month-year (i.e. 10-01-2022)"
 msgstr ""
 
 #: Languages/acf-strings.php:136
-msgid "day Month Year (i.e. 10 January 2022)"
+msgid "Year/Month/Day (i.e. 2022/01/10)"
 msgstr ""
 
 #: Languages/acf-strings.php:137
-msgid "Weekday, Mon day, Year (i.e. Mon, Jan 10, 2022)"
+msgid "Mon day, Year (i.e. Jan 10, 2022)"
 msgstr ""
 
 #: Languages/acf-strings.php:138
-msgid "Weekday day Mon Year (i.e. Mon 10 Jan 2022)"
+msgid "day Mon Year (i.e. 10 Jan 2022)"
 msgstr ""
 
 #: Languages/acf-strings.php:139
-msgid "Weekday, Month day, Year (i.e. Monday, January 10, 2022)"
+msgid "day Month Year (i.e. 10 January 2022)"
 msgstr ""
 
 #: Languages/acf-strings.php:140
-msgid "Customer Side Time Field"
+msgid "Weekday, Mon day, Year (i.e. Mon, Jan 10, 2022)"
 msgstr ""
 
 #: Languages/acf-strings.php:141
-msgid "4:33 am (am / pm)"
+msgid "Weekday day Mon Year (i.e. Mon 10 Jan 2022)"
 msgstr ""
 
 #: Languages/acf-strings.php:142
-msgid "4:33 AM (AM / PM)"
+msgid "Weekday, Month day, Year (i.e. Monday, January 10, 2022)"
 msgstr ""
 
 #: Languages/acf-strings.php:143
-msgid "04:33 (24 hour time format)"
+msgid "Customer Side Time Field"
 msgstr ""
 
 #: Languages/acf-strings.php:144
-msgid "Daily rates are priced per"
+msgid "4:33 am (am / pm)"
 msgstr ""
 
 #: Languages/acf-strings.php:145
-msgid "How a daily rate is worded on product pages and in the booking bar. A holiday let is priced per night and a kayak per day; the arithmetic is the same (the 7th to the 10th is 3 nights or 3 days). A product can choose its own under Pricing."
+msgid "4:33 AM (AM / PM)"
 msgstr ""
 
 #: Languages/acf-strings.php:146
-msgid "Day ($50 / day, 3 days)"
+msgid "04:33 (24 hour time format)"
 msgstr ""
 
 #: Languages/acf-strings.php:147
-msgid "Night ($50 / night, 3 nights)"
+msgid "Daily rates are priced per"
 msgstr ""
 
 #: Languages/acf-strings.php:148
-msgid "Which products ask for guests"
+msgid "How a daily rate is worded on product pages and in the booking bar. A holiday let is priced per night and a kayak per day; the arithmetic is the same (the 7th to the 10th is 3 nights or 3 days). A product can choose its own under Pricing."
 msgstr ""
 
 #: Languages/acf-strings.php:149
-msgid "A product asks for guests once its Guests tab is not Off. These are the store's defaults for those products; a product can choose its own guest types."
+msgid "Day ($50 / day, 3 days)"
 msgstr ""
 
 #: Languages/acf-strings.php:150
-msgid "Age note for adults"
+msgid "Night ($50 / night, 3 nights)"
 msgstr ""
 
 #: Languages/acf-strings.php:151
-#: Model/Guests.php:301
-msgid "Ages 13 or above"
+msgid "Which products ask for guests"
 msgstr ""
 
 #: Languages/acf-strings.php:152
-msgid "Age note for children"
+msgid "A product asks for guests once its Guests tab is not Off. These are the store's defaults for those products; a product can choose its own guest types."
 msgstr ""
 
 #: Languages/acf-strings.php:153
-#: Model/Guests.php:303
-msgid "Ages 2–12"
+msgid "Age note for adults"
 msgstr ""
 
 #: Languages/acf-strings.php:154
-msgid "Age note for infants"
+#: Model/Guests.php:298
+msgid "Ages 13 or above"
 msgstr ""
 
 #: Languages/acf-strings.php:155
-#: Model/Guests.php:305
-msgid "Under 2"
+msgid "Age note for children"
 msgstr ""
 
 #: Languages/acf-strings.php:156
-msgid "Note for pets"
+#: Model/Guests.php:300
+msgid "Ages 2–12"
 msgstr ""
 
 #: Languages/acf-strings.php:157
-msgid "Bringing a service animal?"
+msgid "Age note for infants"
 msgstr ""
 
 #: Languages/acf-strings.php:158
-msgid "Infants take a seat"
+#: Model/Guests.php:302
+msgid "Under 2"
 msgstr ""
 
 #: Languages/acf-strings.php:159
-msgid "For products whose guests each take a place (seats on a tour): an infant then takes a seat of their own, free of charge. Off: infants ride on a lap and take no seat."
+msgid "Note for pets"
 msgstr ""
 
 #: Languages/acf-strings.php:160
-msgid "Advanced"
+msgid "Bringing a service animal?"
 msgstr ""
 
 #: Languages/acf-strings.php:161
-msgid "Mode"
+msgid "Infants take a seat"
 msgstr ""
 
 #: Languages/acf-strings.php:162
-msgid "Production"
+msgid "For products whose guests each take a place (seats on a tour): an infant then takes a seat of their own, free of charge. Off: infants ride on a lap and take no seat."
 msgstr ""
 
 #: Languages/acf-strings.php:163
-msgid "Developer"
+msgid "Advanced"
+msgstr ""
+
+#: Languages/acf-strings.php:164
+msgid "Mode"
 msgstr ""
 
 #: Languages/acf-strings.php:165
-msgid "Also write the routine rental events (booking saves, checkout checks, upgrade steps) to WooCommerce > Status > Logs, source \"sibooking\". Errors and warnings are always logged; turn this on while you investigate a problem, then off again."
+msgid "Production"
 msgstr ""
 
-#: Languages/acf-strings.php:167
-msgid "ICS Export Security Keys"
+#: Languages/acf-strings.php:166
+msgid "Developer"
 msgstr ""
 
 #: Languages/acf-strings.php:168
-msgid "Key"
+msgid "Also write the routine rental events (booking saves, checkout checks, upgrade steps) to WooCommerce > Status > Logs, source \"sibooking\". Errors and warnings are always logged; turn this on while you investigate a problem, then off again."
 msgstr ""
 
 #: Languages/acf-strings.php:169
-msgid "Emails"
+msgid "Use legacy pricing (deprecated)"
 msgstr ""
 
-#: Languages/acf-strings.php:171
-msgid "Remind the customer before their rental starts. How many reminders, and how far ahead, is set here; what the email says is set further down this section."
+#: Languages/acf-strings.php:170
+msgid "Off (recommended): rentals are priced by the unified pricing engine, the same rules as our Magento and Shopify apps. On: the pricing code from before unified pricing prices every rental exactly as it used to. Kept for checking a price a customer asks about. Orders already placed keep their price either way."
 msgstr ""
 
 #: Languages/acf-strings.php:172
-msgid "Active"
+msgid "ICS Export Security Keys"
 msgstr ""
 
 #: Languages/acf-strings.php:173
-msgid "Name"
+msgid "Key"
 msgstr ""
 
 #: Languages/acf-strings.php:174
-msgid "Optional. A name for this reminder, shown on the settings summary and in the order note."
-msgstr ""
-
-#: Languages/acf-strings.php:175
-msgid "Time before pickup"
+msgid "Emails"
 msgstr ""
 
 #: Languages/acf-strings.php:176
-msgid "Unit"
+msgid "Remind the customer before their rental starts. How many reminders, and how far ahead, is set here; what the email says is set further down this section."
 msgstr ""
 
 #: Languages/acf-strings.php:177
-msgid "Send at (time of day)"
+msgid "Active"
 msgstr ""
 
 #: Languages/acf-strings.php:178
-msgid "Optional, and only for days: send at this time of day instead of exactly at the offset."
+msgid "Name"
+msgstr ""
+
+#: Languages/acf-strings.php:179
+msgid "Optional. A name for this reminder, shown on the settings summary and in the order note."
 msgstr ""
 
 #: Languages/acf-strings.php:180
-msgid "Remind the customer before the rental is due back. How many reminders, and how far ahead, is set here; what the email says is set further down this section."
+msgid "Time before pickup"
 msgstr ""
 
 #: Languages/acf-strings.php:181
-msgid "Time before the rental is due back"
+msgid "Unit"
 msgstr ""
 
 #: Languages/acf-strings.php:182
-msgid "Reminder status"
+msgid "Send at (time of day)"
 msgstr ""
 
 #: Languages/acf-strings.php:183
-msgid "No rental reminders are configured yet."
+msgid "Optional, and only for days: send at this time of day instead of exactly at the offset."
 msgstr ""
 
-#: Languages/acf-strings.php:184
-msgid "Send this email"
+#: Languages/acf-strings.php:185
+msgid "Remind the customer before the rental is due back. How many reminders, and how far ahead, is set here; what the email says is set further down this section."
 msgstr ""
 
 #: Languages/acf-strings.php:186
-msgid "{site_title}, {order_date} and {order_number} work here."
+msgid "Time before the rental is due back"
+msgstr ""
+
+#: Languages/acf-strings.php:187
+msgid "Reminder status"
 msgstr ""
 
 #: Languages/acf-strings.php:188
-msgid "The line printed at the top of the email, inside the header."
+msgid "No rental reminders are configured yet."
 msgstr ""
 
-#: Languages/acf-strings.php:190
-msgid "Other languages"
+#: Languages/acf-strings.php:189
+msgid "Send this email"
 msgstr ""
 
 #: Languages/acf-strings.php:191
-msgid "A customer is emailed in the language they booked in, in the wording we ship for that language — add a row only to change it."
-msgstr ""
-
-#: Languages/acf-strings.php:192
-msgid "Add a language"
+msgid "{site_title}, {order_date} and {order_number} work here."
 msgstr ""
 
 #: Languages/acf-strings.php:193
-msgid "Language"
+msgid "The line printed at the top of the email, inside the header."
 msgstr ""
 
 #: Languages/acf-strings.php:195
-msgid "Printed under the products, above the footer. Merge tags work here too."
+msgid "Other languages"
 msgstr ""
 
 #: Languages/acf-strings.php:196
-msgid "BCC admin recipient(s)"
+msgid "A customer is emailed in the language they booked in, in the wording we ship for that language — add a row only to change it."
 msgstr ""
 
 #: Languages/acf-strings.php:197
-msgid "Comma separated. Leave empty to send only to the customer."
+msgid "Add a language"
 msgstr ""
 
-#: Languages/acf-strings.php:199
-msgid "Which format to send. Multipart sends both and lets the mail client choose."
+#: Languages/acf-strings.php:198
+msgid "Language"
 msgstr ""
 
 #: Languages/acf-strings.php:200
-msgid "Plain text"
+msgid "Printed under the products, above the footer. Merge tags work here too."
 msgstr ""
 
 #: Languages/acf-strings.php:201
-msgid "HTML"
+msgid "BCC admin recipient(s)"
 msgstr ""
 
 #: Languages/acf-strings.php:202
-msgid "Multipart"
+msgid "Comma separated. Leave empty to send only to the customer."
 msgstr ""
 
-#: Languages/acf-strings.php:203
-msgid "Calendar Report"
+#: Languages/acf-strings.php:204
+msgid "Which format to send. Multipart sends both and lets the mail client choose."
+msgstr ""
+
+#: Languages/acf-strings.php:205
+msgid "Plain text"
 msgstr ""
 
 #: Languages/acf-strings.php:206
-msgid "Category"
+msgid "HTML"
 msgstr ""
 
 #: Languages/acf-strings.php:207
-msgid "Calendar Format"
+msgid "Multipart"
 msgstr ""
 
 #: Languages/acf-strings.php:208
+msgid "Calendar Report"
+msgstr ""
+
+#: Languages/acf-strings.php:212
+msgid "Calendar Format"
+msgstr ""
+
+#: Languages/acf-strings.php:213
 msgid "Start & End Date"
 msgstr ""
 
-#: Languages/acf-strings.php:209
+#: Languages/acf-strings.php:214
 msgid "Start through End Date"
 msgstr ""
 
-#: Languages/acf-strings.php:210
+#: Languages/acf-strings.php:215
 msgid "Start & End Date With Buffer"
 msgstr ""
 
-#: Languages/acf-strings.php:211
+#: Languages/acf-strings.php:216
 msgid "Start through End Date With Buffer"
 msgstr ""
 
-#: Languages/acf-strings.php:214
+#: Languages/acf-strings.php:219
 msgid "Search product name or sku"
 msgstr ""
 
@@ -3219,18 +3763,60 @@ msgstr ""
 msgid "Sorry, you are not allowed to do that."
 msgstr ""
 
-#: Model/BookingStates.php:98
-#: Model/BookingStates.php:102
-#: Model/BookingStates.php:221
+#: Model/Availability.php:64
+msgid "The start date is too early"
+msgstr ""
+
+#: Model/Availability.php:67
+msgid "The start or end date is disabled"
+msgstr ""
+
+#: Model/Availability.php:152
+msgid "Choose at least one night: the check-out day must be after the check-in day."
+msgstr ""
+
+#. translators: %d: nights
+#: Model/Availability.php:158
+#, php-format
+msgid "The minimum stay is %d night."
+msgid_plural "The minimum stay is %d nights."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: nights
+#: Model/Availability.php:162
+#, php-format
+msgid "The maximum stay is %d night."
+msgid_plural "The maximum stay is %d nights."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: 1: number, 2: unit (hours or days)
+#: Model/Availability.php:193
+#: Model/Availability.php:222
+#, php-format
+msgid "The minimum rental length is %1$s %2$s"
+msgstr ""
+
+#. translators: 1: number, 2: unit (hours or days)
+#: Model/Availability.php:200
+#: Model/Availability.php:229
+#, php-format
+msgid "The maximum rental length is %1$s %2$s"
+msgstr ""
+
+#: Model/BookingStates.php:100
+#: Model/BookingStates.php:104
+#: Model/BookingStates.php:223
 msgid "Upcoming"
 msgstr ""
 
-#: Model/BookingStates.php:113
+#: Model/BookingStates.php:115
 msgid "In progress"
 msgstr ""
 
-#: Model/BookingStates.php:120
-#: Model/BookingStates.php:124
+#: Model/BookingStates.php:122
+#: Model/BookingStates.php:126
 msgid "Past"
 msgstr ""
 
@@ -3242,62 +3828,66 @@ msgstr ""
 msgid "The same guided flow, opened from a \"Select your dates\" field. A floating card on desktop, a bottom sheet on phones."
 msgstr ""
 
-#: Model/CalendarStyle.php:94
+#: Model/CalendarStyle.php:96
 msgid "Modern Pricing"
 msgstr ""
 
-#: Model/CalendarStyle.php:95
+#: Model/CalendarStyle.php:97
 msgid "Only the price display changes: a \"From\" pricing card with a rate table under the title. The add-to-cart button, quantity and the rest of the page stay as they are."
 msgstr ""
 
-#: Model/CalendarStyle.php:181
+#: Model/CalendarStyle.php:187
 msgid "Units left: text"
 msgstr ""
 
-#: Model/CalendarStyle.php:182
+#: Model/CalendarStyle.php:188
 msgid "Units left: background"
 msgstr ""
 
-#: Model/CalendarStyle.php:183
+#: Model/CalendarStyle.php:189
 msgid "Low stock: text"
 msgstr ""
 
-#: Model/CalendarStyle.php:184
+#: Model/CalendarStyle.php:190
 msgid "Low stock: background"
 msgstr ""
 
-#: Model/CalendarStyle.php:191
+#: Model/CalendarStyle.php:197
 msgid "Airy"
 msgstr ""
 
-#: Model/CalendarStyle.php:192
+#: Model/CalendarStyle.php:198
 msgid "Card"
 msgstr ""
 
-#: Model/CalendarStyle.php:193
+#: Model/CalendarStyle.php:199
 msgid "Bold"
 msgstr ""
 
-#: Model/CalendarStyle.php:207
-#: Assets/public/js/sibookingCalendarUi.js:99
+#: Model/CalendarStyle.php:213
+#: Assets/public/js/sibookingCalendarUi.js:100
 msgid "Start Time"
 msgstr ""
 
-#: Model/CalendarStyle.php:209
-#: Assets/public/js/sibookingCalendarUi.js:101
+#: Model/CalendarStyle.php:215
+#: Assets/public/js/sibookingCalendarUi.js:102
 msgid "End Time"
 msgstr ""
 
-#: Model/CalendarStyle.php:483
+#: Model/CalendarStyle.php:503
 msgid "to"
 msgstr ""
 
-#: Model/CalendarStyle.php:486
+#: Model/CalendarStyle.php:506
 msgid "Scroll to increment"
 msgstr ""
 
-#: Model/CalendarStyle.php:487
+#: Model/CalendarStyle.php:507
 msgid "Click to toggle"
+msgstr ""
+
+#: Model/Capabilities.php:91
+msgid "You are not allowed to do this."
 msgstr ""
 
 #. translators: %s: the confirmation phrase
@@ -3312,7 +3902,7 @@ msgstr ""
 msgid "Deleting this plugin will also delete all rental data: bookings, reminders, rental settings and product rental fields. Switched on by %1$s on %2$s under Rentals > Settings > Advanced."
 msgstr ""
 
-#: Model/DataStores/BookingDataStore.php:99
+#: Model/DataStores/BookingDataStore.php:114
 msgid "Invalid booking"
 msgstr ""
 
@@ -3362,107 +3952,108 @@ msgstr ""
 msgid "Sent before the rental is due back."
 msgstr ""
 
-#: Model/Emails/MergeTags.php:91
+#: Model/Emails/MergeTags.php:93
 msgid "The earliest start on this reminder — date, and the time too if one is set"
 msgstr ""
 
-#: Model/Emails/MergeTags.php:92
+#: Model/Emails/MergeTags.php:94
 msgid "The latest end on this reminder — date, and the time too if one is set"
 msgstr ""
 
-#: Model/Emails/MergeTags.php:93
+#: Model/Emails/MergeTags.php:95
 msgid "The customer's first name"
 msgstr ""
 
-#: Model/Emails/MergeTags.php:94
+#: Model/Emails/MergeTags.php:96
 msgid "Your store name"
 msgstr ""
 
-#: Model/Emails/MergeTags.php:95
+#: Model/Emails/MergeTags.php:97
 msgid "Your store phone number"
 msgstr ""
 
-#: Model/Emails/MergeTags.php:96
+#: Model/Emails/MergeTags.php:98
 msgid "The order number"
 msgstr ""
 
-#: Model/Emails/MergeTags.php:97
+#: Model/Emails/MergeTags.php:99
 msgid "The earliest start date on this reminder"
 msgstr ""
 
-#: Model/Emails/MergeTags.php:98
+#: Model/Emails/MergeTags.php:100
 msgid "The pickup time"
 msgstr ""
 
-#: Model/Emails/MergeTags.php:99
+#: Model/Emails/MergeTags.php:101
 msgid "The latest end date on this reminder"
 msgstr ""
 
-#: Model/Emails/MergeTags.php:100
+#: Model/Emails/MergeTags.php:102
 msgid "The return time"
 msgstr ""
 
-#: Model/Emails/MergeTags.php:101
+#: Model/Emails/MergeTags.php:103
 msgid "Everything they booked, one product per line with its own pickup and return date"
 msgstr ""
 
-#: Model/Emails/MergeTags.php:102
+#: Model/Emails/MergeTags.php:104
 msgid "Your store address, from WooCommerce"
 msgstr ""
 
-#: Model/Emails/MergeTags.php:103
+#: Model/Emails/MergeTags.php:105
 msgid "A Google Maps address for your store — use it as the target of a link"
 msgstr ""
 
-#: Model/Emails/MergeTags.php:104
+#: Model/Emails/MergeTags.php:106
 msgid "A link to their order"
 msgstr ""
 
-#: Model/Emails/MergeTags.php:105
+#: Model/Emails/MergeTags.php:107
 msgid "The party booked, for products that count guests (\"2 adults, 1 child\"); empty otherwise"
 msgstr ""
 
-#: Model/Emails/MergeTags.php:163
+#: Model/Emails/MergeTags.php:169
 msgid "Jane"
 msgstr ""
 
-#: Model/Emails/MergeTags.php:173
+#: Model/Emails/MergeTags.php:179
 msgid "Sea Kayak"
 msgstr ""
 
-#: Model/Emails/MergeTags.php:183
+#: Model/Emails/MergeTags.php:189
 msgid "2 adults, 1 child"
 msgstr ""
 
 #. translators: %s: the date, and the time if the rental has one, that it is picked up
-#: Model/Emails/MergeTags.php:389
+#: Model/Emails/MergeTags.php:402
 #, php-format
 msgid "Pickup: %s"
 msgstr ""
 
 #. translators: %s: the date, and the time if the rental has one, that it is due back
-#: Model/Emails/MergeTags.php:391
+#: Model/Emails/MergeTags.php:404
 #, php-format
 msgid "Return: %s"
 msgstr ""
 
 #. translators: %s: the party, e.g. "2 adults, 1 child"
-#: Model/Emails/MergeTags.php:412
+#: Model/Emails/MergeTags.php:427
 #, php-format
 msgid "Guests: %s"
 msgstr ""
 
 #. translators: stands in for a customer whose first name we do not have.
-#: Model/Emails/MergeTags.php:548
+#: Model/Emails/MergeTags.php:565
 msgid "there"
 msgstr ""
 
-#: Model/Guests.php:194
+#: Model/Guests.php:191
 msgid "Adults"
 msgstr ""
 
 #. translators: %d: number of infants
-#: Model/Guests.php:333
+#: Model/Guests.php:330
+#: Model/Pricing/Unified.php:335
 #, php-format
 msgid "%d infant, free"
 msgid_plural "%d infants, free"
@@ -3470,7 +4061,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: the fewest guests a booking may have
-#: Model/Guests.php:454
+#: Model/Guests.php:451
 #, php-format
 msgid "Please add at least %d guest."
 msgid_plural "Please add at least %d guests."
@@ -3478,7 +4069,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: the most guests the rental can take
-#: Model/Guests.php:461
+#: Model/Guests.php:458
 #: Assets/public/js/sibooking-guests.js:255
 #, php-format,js-format
 msgid "This rental takes up to %d guest."
@@ -3487,7 +4078,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: the most guests one booking can bring
-#: Model/Guests.php:476
+#: Model/Guests.php:473
 #: Assets/public/js/sibooking-guests.js:254
 #: Assets/public/js/sibooking-guests.js:263
 #, php-format,js-format
@@ -3496,32 +4087,32 @@ msgid_plural "Up to %d guests can book at once."
 msgstr[0] ""
 msgstr[1] ""
 
-#: Model/Guests.php:480
+#: Model/Guests.php:477
 msgid "There are no places left on these dates."
 msgstr ""
 
 #. translators: %d: places still free on the chosen dates
-#: Model/Guests.php:482
+#: Model/Guests.php:479
 #, php-format
 msgid "Only %d place is left on these dates."
 msgid_plural "Only %d places are left on these dates."
 msgstr[0] ""
 msgstr[1] ""
 
-#: Model/Guests.php:492
+#: Model/Guests.php:489
 msgid "Please add at least one adult."
 msgstr ""
 
-#: Model/Guests.php:497
+#: Model/Guests.php:494
 msgid "This rental does not take a separate count of children."
 msgstr ""
 
-#: Model/Guests.php:502
+#: Model/Guests.php:499
 msgid "Pets aren't allowed here."
 msgstr ""
 
 #. translators: %d: the most pets allowed
-#: Model/Guests.php:505
+#: Model/Guests.php:502
 #: Assets/public/js/sibooking-guests.js:260
 #, php-format,js-format
 msgid "Up to %d pet is allowed."
@@ -3529,12 +4120,12 @@ msgid_plural "Up to %d pets are allowed."
 msgstr[0] ""
 msgstr[1] ""
 
-#: Model/Guests.php:511
+#: Model/Guests.php:508
 msgid "This rental does not take infants."
 msgstr ""
 
 #. translators: %d: the most infants allowed
-#: Model/Guests.php:514
+#: Model/Guests.php:511
 #: Assets/public/js/sibooking-guests.js:261
 #, php-format,js-format
 msgid "Up to %d infant is allowed."
@@ -3543,7 +4134,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of adults
-#: Model/Guests.php:541
+#: Model/Guests.php:540
 #: Assets/public/js/sibooking-guests.js:317
 #, php-format,js-format
 msgid "%d adult"
@@ -3552,7 +4143,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of children
-#: Model/Guests.php:545
+#: Model/Guests.php:544
 #: Assets/public/js/sibooking-guests.js:318
 #, php-format,js-format
 msgid "%d child"
@@ -3561,7 +4152,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of guests
-#: Model/Guests.php:552
+#: Model/Guests.php:551
 #: Assets/public/js/sibooking-guests.js:323
 #, php-format,js-format
 msgid "%d guest"
@@ -3570,7 +4161,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of infants
-#: Model/Guests.php:556
+#: Model/Guests.php:555
 #: Assets/public/js/sibooking-guests.js:325
 #, php-format,js-format
 msgid "%d infant"
@@ -3579,7 +4170,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of pets
-#: Model/Guests.php:560
+#: Model/Guests.php:559
 #: Assets/public/js/sibooking-guests.js:326
 #, php-format,js-format
 msgid "%d pet"
@@ -3593,8 +4184,614 @@ msgstr[1] ""
 msgid "Part of the rentals plugin (%1$s) failed to start and is switched off: %2$s"
 msgstr ""
 
+#: Model/Kits/AstraStyle.php:119
+msgid "Astra is not the active theme."
+msgstr ""
+
+#: Model/Kits/AstraStyle.php:124
+#: Model/Kits/Importer.php:80
+msgid "This rental theme has no Astra settings."
+msgstr ""
+
+#: Model/Kits/BlockStyle.php:392
+msgid "The active theme is not a block theme."
+msgstr ""
+
+#: Model/Kits/BlockStyle.php:396
+#: Model/Kits/Importer.php:85
+msgid "This rental theme has no block theme style."
+msgstr ""
+
+#: Model/Kits/BlockStyle.php:400
+msgid "The theme's global styles could not be opened."
+msgstr ""
+
+#. translators: %s: font family name
+#: Model/Kits/BlockStyle.php:550
+#, php-format
+msgid "%s, from this site's theme or Font Library"
+msgstr ""
+
+#: Model/Kits/BlockStyle.php:551
+msgid "See the font's own licence (most web fonts are SIL OFL 1.1)."
+msgstr ""
+
+#: Model/Kits/Exporter.php:105
+msgid "Give the theme an id of 2–40 lowercase letters, digits or hyphens."
+msgstr ""
+
+#. translators: %s: kit name
+#: Model/Kits/Exporter.php:323
+#, php-format
+msgid "%s: homepage"
+msgstr ""
+
+#: Model/Kits/Exporter.php:339
+msgid "This server cannot write zip files (the PHP zip extension is missing)."
+msgstr ""
+
+#: Model/Kits/Exporter.php:345
+msgid "The theme zip could not be written."
+msgstr ""
+
+#. translators: %s: a font file
+#. translators: %s: a file name
+#: Model/Kits/Fonts.php:60
+#: Model/Kits/Schema.php:226
+#, php-format
+msgid "%s is missing from the theme."
+msgstr ""
+
+#: Model/Kits/Fonts.php:64
+msgid "No licence entry for this font file."
+msgstr ""
+
+#. translators: %d: number of font files
+#: Model/Kits/Fonts.php:83
+#, php-format
+msgid "%d file, served from this site"
+msgid_plural "%d files, served from this site"
+msgstr[0] ""
+msgstr[1] ""
+
+#: Model/Kits/Importer.php:80
+msgid "Only when Astra is the active theme."
+msgstr ""
+
+#: Model/Kits/Importer.php:85
+#: Model/Kits/Importer.php:90
+msgid "Only with a block theme such as Twenty Twenty-Five."
+msgstr ""
+
+#: Model/Kits/Importer.php:178
+msgid "Calendar presets"
+msgstr ""
+
+#: Model/Kits/Importer.php:179
+msgid "Categories and sample products"
+msgstr ""
+
+#. translators: %d: number of patterns
+#: Model/Kits/Importer.php:180
+#: Model/Kits/Importer.php:536
+#: Model/Kits/Remover.php:97
+msgid "Block patterns"
+msgstr ""
+
+#: Model/Kits/Importer.php:181
+#: Model/Kits/Importer.php:547
+msgid "Homepage"
+msgstr ""
+
+#: Model/Kits/Importer.php:182
+msgid "Astra colours and fonts"
+msgstr ""
+
+#: Model/Kits/Importer.php:183
+msgid "Style in Site Editor → Styles"
+msgstr ""
+
+#: Model/Kits/Importer.php:184
+msgid "Apply the style now"
+msgstr ""
+
+#. translators: %d: number of settings
+#: Model/Kits/Importer.php:198
+#, php-format
+msgid "%d setting changed"
+msgid_plural "%d settings changed"
+msgstr[0] ""
+msgstr[1] ""
+
+#: Model/Kits/Importer.php:200
+msgid "Already set this way"
+msgstr ""
+
+#: Model/Kits/Importer.php:217
+#: Model/Kits/Importer.php:296
+#: Model/Kits/Importer.php:555
+#: Model/Kits/Remover.php:132
+#: Model/Kits/Remover.php:148
+#: Model/Kits/Remover.php:166
+#: Model/Kits/Remover.php:207
+msgid "Edited since the import"
+msgstr ""
+
+#: Model/Kits/Importer.php:231
+msgid "Your existing category is used"
+msgstr ""
+
+#: Model/Kits/Importer.php:276
+msgid "Products"
+msgstr ""
+
+#: Model/Kits/Importer.php:276
+msgid "WooCommerce is not active."
+msgstr ""
+
+#: Model/Kits/Importer.php:292
+msgid "In the trash; restore it or empty the trash to import it again"
+msgstr ""
+
+#: Model/Kits/Importer.php:317
+msgid "A product with the same slug is already in your shop; it was left alone"
+msgstr ""
+
+#: Model/Kits/Importer.php:324
+msgid "The product could not be saved."
+msgstr ""
+
+#: Model/Kits/Importer.php:399
+msgid "Missing from the theme"
+msgstr ""
+
+#: Model/Kits/Importer.php:404
+msgid "No licence entry for this image in the theme, so it was not imported"
+msgstr ""
+
+#. translators: %d: number of patterns
+#: Model/Kits/Importer.php:536
+#, php-format
+msgid "%d pattern in the inserter under \"Rental theme sections\""
+msgid_plural "%d patterns in the inserter under \"Rental theme sections\""
+msgstr[0] ""
+msgstr[1] ""
+
+#: Model/Kits/Importer.php:547
+msgid "The homepage pattern is missing."
+msgstr ""
+
+#: Model/Kits/Importer.php:590
+#: Model/Kits/Remover.php:120
+msgid "Front page"
+msgstr ""
+
+#: Model/Kits/Importer.php:590
+msgid "Your homepage now shows this page"
+msgstr ""
+
+#: Model/Kits/Importer.php:634
+msgid "Colours, fonts (served from this site) and button radius"
+msgstr ""
+
+#. translators: %s: theme slug
+#: Model/Kits/Importer.php:640
+#: Model/Kits/Importer.php:642
+#: Model/Kits/Importer.php:649
+#: Model/Kits/Importer.php:657
+#: Model/Kits/Remover.php:70
+#: Model/Kits/Remover.php:73
+msgid "Block theme style"
+msgstr ""
+
+#: Model/Kits/Importer.php:640
+msgid "Offered in Appearance → Editor → Styles"
+msgstr ""
+
+#: Model/Kits/Importer.php:642
+msgid "The theme's style.json could not be read."
+msgstr ""
+
+#: Model/Kits/Importer.php:657
+msgid "Now the site's global styles (Styles → Revisions can undo it)"
+msgstr ""
+
+#: Model/Kits/Kit.php:39
+#: Model/Kits/Library.php:182
+msgid "No kit.json was found in the theme."
+msgstr ""
+
+#: Model/Kits/Kit.php:43
+msgid "kit.json is not valid JSON."
+msgstr ""
+
+#: Model/Kits/Library.php:116
+msgid "The theme file could not be read."
+msgstr ""
+
+#: Model/Kits/Library.php:119
+msgid "The theme file is larger than 50 MB."
+msgstr ""
+
+#: Model/Kits/Library.php:122
+msgid "This server cannot open zip files (the PHP zip extension is missing)."
+msgstr ""
+
+#: Model/Kits/Library.php:126
+msgid "The theme file is not a valid zip."
+msgstr ""
+
+#: Model/Kits/Library.php:142
+msgid "No kit.json was found in the zip."
+msgstr ""
+
+#. translators: %d: number of settings
+#: Model/Kits/Remover.php:48
+#, php-format
+msgid "%d setting put back"
+msgid_plural "%d settings put back"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of settings
+#: Model/Kits/Remover.php:52
+#, php-format
+msgid "%d setting you changed since was kept"
+msgid_plural "%d settings you changed since were kept"
+msgstr[0] ""
+msgstr[1] ""
+
+#: Model/Kits/Remover.php:58
+msgid "Colours and fonts put back"
+msgstr ""
+
+#: Model/Kits/Remover.php:60
+msgid "Changed since the import, so left as it is"
+msgstr ""
+
+#. translators: %s: theme slug
+#: Model/Kits/Remover.php:73
+#, php-format
+msgid "%s: changed since the import, so left as it is"
+msgstr ""
+
+#: Model/Kits/Remover.php:120
+msgid "Your previous homepage setting is back"
+msgstr ""
+
+#: Model/Kits/Remover.php:128
+msgid "It is your front page"
+msgstr ""
+
+#: Model/Kits/Remover.php:144
+msgid "It has orders or bookings"
+msgstr ""
+
+#: Model/Kits/Remover.php:175
+msgid "Still used on your site"
+msgstr ""
+
+#: Model/Kits/Remover.php:218
+msgid "It still has products"
+msgstr ""
+
+#: Model/Kits/Remover.php:223
+msgid "Categories you keep are filed under it"
+msgstr ""
+
+#: Model/Kits/Report.php:73
+msgid "Added"
+msgstr ""
+
+#: Model/Kits/Report.php:74
+msgid "Updated"
+msgstr ""
+
+#: Model/Kits/Report.php:75
+msgid "Unchanged"
+msgstr ""
+
+#: Model/Kits/Report.php:76
+msgid "Kept your edits"
+msgstr ""
+
+#: Model/Kits/Report.php:77
+msgid "Skipped"
+msgstr ""
+
+#: Model/Kits/Report.php:78
+msgid "Refused"
+msgstr ""
+
+#: Model/Kits/Report.php:79
+msgid "Removed"
+msgstr ""
+
+#: Model/Kits/Report.php:80
+msgid "Restored"
+msgstr ""
+
+#: Model/Kits/Report.php:81
+msgid "Applied"
+msgstr ""
+
+#: Model/Kits/Report.php:82
+msgid "Error"
+msgstr ""
+
+#: Model/Kits/Runtime.php:66
+msgid "Rental theme sections"
+msgstr ""
+
+#: Model/Kits/Runtime.php:67
+msgid "Sections from the rental themes you imported."
+msgstr ""
+
+#: Model/Kits/Runtime.php:108
+msgid "Rental theme page (no title)"
+msgstr ""
+
+#: Model/Kits/Runtime.php:109
+msgid "Header, the page content at full width, footer. Used by the homepage an imported rental theme creates."
+msgstr ""
+
+#: Model/Kits/Schema.php:63
+msgid "kit.json is not a JSON object."
+msgstr ""
+
+#: Model/Kits/Schema.php:80
+msgid "This is not a rental theme (kit.json \"format\" must be \"sibooking-kit\")."
+msgstr ""
+
+#: Model/Kits/Schema.php:84
+msgid "kit.json has no valid \"schema\" number."
+msgstr ""
+
+#. translators: 1: the kit's schema version, 2: the newest this plugin reads
+#: Model/Kits/Schema.php:87
+#, php-format
+msgid "This theme uses format version %1$d; this version of the plugin reads up to %2$d. Update the plugin first."
+msgstr ""
+
+#: Model/Kits/Schema.php:90
+msgid "The theme \"id\" must be 2–40 lowercase letters, digits or hyphens."
+msgstr ""
+
+#: Model/Kits/Schema.php:93
+msgid "The theme \"version\" must look like 1.0.0."
+msgstr ""
+
+#: Model/Kits/Schema.php:96
+msgid "The theme has no \"name\"."
+msgstr ""
+
+#: Model/Kits/Schema.php:99
+msgid "\"requires\" must be an object of versions."
+msgstr ""
+
+#. translators: %s: a requirement such as "wordpress"
+#: Model/Kits/Schema.php:104
+#, php-format
+msgid "The required version for \"%s\" is not a version number."
+msgstr ""
+
+#. translators: %s: a palette role such as "primary"
+#: Model/Kits/Schema.php:110
+#, php-format
+msgid "Palette colour \"%s\" must be a #rrggbb value."
+msgstr ""
+
+#. translators: %d: position in the list
+#: Model/Kits/Schema.php:124
+#, php-format
+msgid "Category #%d needs a \"slug\" and a \"name\"."
+msgstr ""
+
+#. translators: %s: product name or position
+#: Model/Kits/Schema.php:140
+#, php-format
+msgid "Product %s needs a \"key\" (lowercase letters, digits, - or _)."
+msgstr ""
+
+#. translators: %s: product key
+#: Model/Kits/Schema.php:145
+#, php-format
+msgid "Two products share the key \"%s\"."
+msgstr ""
+
+#. translators: %s: product key
+#: Model/Kits/Schema.php:158
+#, php-format
+msgid "Product \"%s\" has no name."
+msgstr ""
+
+#. translators: %s: product key
+#: Model/Kits/Schema.php:162
+#, php-format
+msgid "Product \"%s\": \"rental\" must be an object of rental settings."
+msgstr ""
+
+#. translators: %s: product key
+#: Model/Kits/Schema.php:167
+#, php-format
+msgid "Product \"%s\" lists a category that is not a slug."
+msgstr ""
+
+#. translators: 1: product key, 2: a file path
+#: Model/Kits/Schema.php:176
+#, php-format
+msgid "Product \"%1$s\": image \"%2$s\" must be a jpg, png, webp or gif under images/."
+msgstr ""
+
+#. translators: 1: product key, 2: a file path
+#: Model/Kits/Schema.php:179
+#, php-format
+msgid "Product \"%1$s\": image \"%2$s\" is missing from the theme."
+msgstr ""
+
+#. translators: %d: position in the list
+#: Model/Kits/Schema.php:194
+#, php-format
+msgid "Pattern #%d needs a \"key\" and a \"file\"."
+msgstr ""
+
+#. translators: %s: pattern key
+#: Model/Kits/Schema.php:200
+#, php-format
+msgid "Pattern \"%s\" must be an .html file under patterns/."
+msgstr ""
+
+#. translators: %s: pattern key
+#: Model/Kits/Schema.php:204
+#, php-format
+msgid "Pattern \"%s\" is missing its file."
+msgstr ""
+
+#: Model/Kits/Schema.php:208
+msgid "\"homepage\" names a pattern the theme does not have."
+msgstr ""
+
+#. translators: %s: astra or block_style
+#: Model/Kits/Schema.php:223
+#, php-format
+msgid "theme.%s must name a .json file in the theme package."
+msgstr ""
+
+#. translators: %s: heading or body
+#: Model/Kits/Schema.php:240
+#, php-format
+msgid "A %s font file must be a .woff2 or .woff under fonts/."
+msgstr ""
+
+#: Model/Kits/Schema.php:263
+msgid "\"presets\" must be an object."
+msgstr ""
+
+#. translators: %s: the name of a set of presets, such as calendar
+#: Model/Kits/Schema.php:268
+#, php-format
+msgid "presets.%s must be an object."
+msgstr ""
+
+#: Model/Kits/Schema.php:272
+msgid "\"licenses\" must be an object keyed by file."
+msgstr ""
+
+#. translators: 1: product name, 2: the version the kit needs, 3: the version installed
+#: Model/Kits/Schema.php:306
+#, php-format
+msgid "This theme needs %1$s %2$s or later (this site has %3$s)."
+msgstr ""
+
 #: Model/PriceTypes.php:32
 msgid "Simple - Day Hour Only"
+msgstr ""
+
+#. translators: 1: "2 days", 2: a price
+#: Model/Pricing/Unified.php:261
+#, php-format
+msgid "%1$s extra × %2$s"
+msgstr ""
+
+#: Model/Pricing/Unified.php:266
+msgid "Departure"
+msgstr ""
+
+#. translators: %s: a signed percentage such as +20
+#: Model/Pricing/Unified.php:269
+#, php-format
+msgid "Seasonal price (%s%%)"
+msgstr ""
+
+#: Model/Pricing/Unified.php:271
+msgid "Seasonal price"
+msgstr ""
+
+#. translators: %s: a signed percentage such as -10
+#: Model/Pricing/Unified.php:274
+#, php-format
+msgid "Rental length (%s%%)"
+msgstr ""
+
+#: Model/Pricing/Unified.php:276
+msgid "Rental length"
+msgstr ""
+
+#. translators: %s: a signed percentage such as +15
+#: Model/Pricing/Unified.php:279
+#, php-format
+msgid "Location price (%s%%)"
+msgstr ""
+
+#: Model/Pricing/Unified.php:281
+msgid "Location charge"
+msgstr ""
+
+#: Model/Pricing/Unified.php:283
+msgid "Minimum charge"
+msgstr ""
+
+#: Model/Pricing/Unified.php:285
+msgid "Booking fee"
+msgstr ""
+
+#: Model/Pricing/Unified.php:287
+#: Model/Pricing/Unified.php:349
+msgid "Adjustment"
+msgstr ""
+
+#. translators: %d: number of weeks
+#: Model/Pricing/Unified.php:311
+#, php-format
+msgid "%d week"
+msgid_plural "%d weeks"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of months
+#: Model/Pricing/Unified.php:314
+#, php-format
+msgid "%d month"
+msgid_plural "%d months"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of years
+#: Model/Pricing/Unified.php:317
+#, php-format
+msgid "%d year"
+msgid_plural "%d years"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of extra guests
+#: Model/Pricing/Unified.php:339
+#, php-format
+msgid "%d extra guest"
+msgid_plural "%d extra guests"
+msgstr[0] ""
+msgstr[1] ""
+
+#: Model/Pricing/Unified.php:341
+msgid "Pet fee"
+msgstr ""
+
+#: Model/Pricing/Unified.php:345
+msgid "One-way fee"
+msgstr ""
+
+#: Model/Pricing/Unified.php:347
+msgid "Rounding"
+msgstr ""
+
+#: Model/PricingGuard.php:96
+msgid "Sorry, we could not work out a price for that rental. Please try other dates, or contact us."
+msgstr ""
+
+#. translators: %s: product name
+#: Model/PricingGuard.php:99
+#, php-format
+msgid "Sorry, we could not work out a price for %s on those dates. Please try other dates, or contact us."
 msgstr ""
 
 #: Model/Reminders/Rule.php:149
@@ -3616,10 +4813,6 @@ msgid "Rentals could not finish upgrading its database tables (missing: %s). Boo
 msgstr ""
 
 #: templates/single-product/add-to-cart/calendar.php:33
-msgid "Loading the booking calendar…"
-msgstr ""
-
-#: templates/single-product/add-to-cart/calendar.php:33
 msgid "If this message stays, reload the page."
 msgstr ""
 
@@ -3629,7 +4822,7 @@ msgstr ""
 
 #: templates/single-product/add-to-cart/calendar.php:66
 #: templates/single-product/add-to-cart/calendar.php:70
-#: Assets/public/js/sibookingCalendarUi.js:1224
+#: Assets/public/js/sibookingCalendarUi.js:1345
 msgid "Select your dates"
 msgstr ""
 
@@ -3717,6 +4910,16 @@ msgstr ""
 msgid "Remove filter"
 msgstr ""
 
+#: Assets/public/js/sibooking-grouped.js:227
+#: Assets/public/js/sibookingCalendarUi.js:1183
+msgid "The price for these dates could not be loaded."
+msgstr ""
+
+#: Assets/public/js/sibooking-grouped.js:228
+#: Assets/public/js/sibookingCalendarUi.js:1184
+msgid "Try again"
+msgstr ""
+
 #: Assets/public/js/sibooking-guests.js:350
 #, js-format
 msgid "%1$d guest needs %2$d of these, so How many is now %2$d."
@@ -3738,6 +4941,39 @@ msgstr ""
 #: Assets/public/js/sibooking-product-form.js:39
 msgid "One more"
 msgstr ""
+
+#: Assets/public/js/sibooking-selection.js:172
+#: Assets/public/js/variation.js:142
+msgid "This option is not available on your dates. Please pick your dates again."
+msgstr ""
+
+#: Assets/public/js/sibooking-selection.js:185
+#, js-format
+msgid "%s is out of stock, so this choice cannot be booked. Please choose another option."
+msgstr ""
+
+#: Assets/public/js/sibooking-selection.js:186
+msgid "These choices are out of stock, so they cannot be booked. Please choose other options."
+msgstr ""
+
+#: Assets/public/js/sibooking-selection.js:193
+#: Assets/public/js/variation.js:152
+msgid "The availability for this option could not be loaded. Please try again."
+msgstr ""
+
+#: Assets/public/js/sibooking-selection.js:244
+#, js-format
+msgid "Only %d can be rented with these choices on your dates."
+msgid_plural "Only %d can be rented with these choices on your dates."
+msgstr[0] ""
+msgstr[1] ""
+
+#: Assets/public/js/sibooking-selection.js:246
+#, js-format
+msgid "Only %d can be rented with these choices."
+msgid_plural "Only %d can be rented with these choices."
+msgstr[0] ""
+msgstr[1] ""
 
 #: Assets/public/js/sibooking-stay-ui.js:26
 msgid "check-in only: a stay ends that morning"
@@ -3781,118 +5017,110 @@ msgid_plural "%1$d nights selected, check-out %2$s"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Assets/public/js/sibookingCalendarUi.js:185
+#: Assets/public/js/sibookingCalendarUi.js:192
 msgid "Morning"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:186
+#: Assets/public/js/sibookingCalendarUi.js:193
 msgid "Afternoon"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:187
+#: Assets/public/js/sibookingCalendarUi.js:194
 msgid "Evening"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:211
+#: Assets/public/js/sibookingCalendarUi.js:218
 msgid "Pick a date first"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:225
+#: Assets/public/js/sibookingCalendarUi.js:232
 #, js-format
 msgid "Open %1$s – %2$s"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:250
+#: Assets/public/js/sibookingCalendarUi.js:257
 msgid "before pick-up"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:251
+#: Assets/public/js/sibookingCalendarUi.js:258
 msgid "same as pick-up"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:258
+#: Assets/public/js/sibookingCalendarUi.js:265
 msgid "No times left on this day"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:260
+#: Assets/public/js/sibookingCalendarUi.js:267
 msgid "Greyed times are booked or inside the turnover buffer."
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:472
-#: Assets/public/js/sibookingCalendarUi.js:753
+#: Assets/public/js/sibookingCalendarUi.js:484
+#: Assets/public/js/sibookingCalendarUi.js:778
 msgid "Please first select your booking dates"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:475
+#: Assets/public/js/sibookingCalendarUi.js:487
 msgid "Please select your pick-up and return times"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:496
+#: Assets/public/js/sibookingCalendarUi.js:508
 #, js-format
 msgid "There is not %d free on those dates. Please pick your dates again."
 msgid_plural "There are not %d free on those dates. Please pick your dates again."
 msgstr[0] ""
 msgstr[1] ""
 
-#: Assets/public/js/sibookingCalendarUi.js:612
+#: Assets/public/js/sibookingCalendarUi.js:637
 msgid "Disabled"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:629
+#: Assets/public/js/sibookingCalendarUi.js:654
 #, js-format
 msgid "%d left"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:765
+#: Assets/public/js/sibookingCalendarUi.js:791
 msgid "Booking dates updated"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:769
+#: Assets/public/js/sibookingCalendarUi.js:795
 msgid "Your dates could not be saved. Check your connection and try again."
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:877
+#: Assets/public/js/sibookingCalendarUi.js:936
 msgid "Your booking"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:882
+#: Assets/public/js/sibookingCalendarUi.js:941
 #, js-format
 msgid "Pick-up %s"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:904
+#: Assets/public/js/sibookingCalendarUi.js:963
 msgid "Tap a day to continue. Greyed days are booked, closed, or too close to the next booking."
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:905
+#: Assets/public/js/sibookingCalendarUi.js:964
 msgid "Days before pick-up and past the next booking cannot be picked."
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:906
+#: Assets/public/js/sibookingCalendarUi.js:965
 msgid "Choosing a time moves straight to the return date."
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:961
+#: Assets/public/js/sibookingCalendarUi.js:1037
 msgid "Choose"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:965
+#: Assets/public/js/sibookingCalendarUi.js:1041
 msgid "Change"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1003
+#: Assets/public/js/sibookingCalendarUi.js:1079
 msgid "Total for your dates"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1063
-msgid "The price for these dates could not be loaded."
-msgstr ""
-
-#: Assets/public/js/sibookingCalendarUi.js:1064
-msgid "Try again"
-msgstr ""
-
-#: Assets/public/js/sibookingCalendarUi.js:1107
+#: Assets/public/js/sibookingCalendarUi.js:1228
 #, js-format
 msgid "for %d hour"
 msgid_plural "for %d hours"
@@ -3900,51 +5128,47 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: 1: "1 day", 2: "3 hours"
-#: Assets/public/js/sibookingCalendarUi.js:1112
+#: Assets/public/js/sibookingCalendarUi.js:1233
 #, js-format
 msgid "for %1$s %2$s"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1117
+#: Assets/public/js/sibookingCalendarUi.js:1238
 #, js-format
 msgid "for %d night"
 msgid_plural "for %d nights"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1119
+#: Assets/public/js/sibookingCalendarUi.js:1240
 #, js-format
 msgid "for %d day"
 msgid_plural "for %d days"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1133
+#: Assets/public/js/sibookingCalendarUi.js:1254
 msgid "1 day"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1133
+#: Assets/public/js/sibookingCalendarUi.js:1254
 #, js-format
 msgid "%d days"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1164
+#: Assets/public/js/sibookingCalendarUi.js:1285
 msgid "1 hour"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1164
+#: Assets/public/js/sibookingCalendarUi.js:1285
 #, js-format
 msgid "%s hours"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1181
+#: Assets/public/js/sibookingCalendarUi.js:1302
 msgid "Start over"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1194
+#: Assets/public/js/sibookingCalendarUi.js:1315
 msgid "Select your dates to see the booking summary"
-msgstr ""
-
-#: Assets/public/js/variation.js:46
-msgid "The availability for this option could not be loaded. Please try again."
 msgstr ""

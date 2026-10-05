@@ -29,6 +29,70 @@ class FieldGroups {
         // field groups, so acf_get_field_group() below can actually find ours
         add_action('acf/init', [$this, 'apply_default_settings_once'], 20);
         add_action('acf/init', [$this, 'sync_json_groups_once'], 21);
+
+        add_filter('acf/prepare_field', [$this, 'inert_template_row'], 20);
+    }
+
+    /**
+     * Field types whose input carries the browser's `required` attribute when the field
+     * is required (Secure Custom Fields' text-like inputs; a select, a checkbox or a
+     * picker never gets it).
+     */
+    const REQUIRED_ATTRIBUTE_TYPES = [ 'text', 'textarea', 'number', 'email', 'url', 'range', 'password' ];
+
+    /**
+     * acf/prepare_field: a repeater's hidden template row, in this plugin's field groups,
+     * is rendered with its required inputs disabled.
+     *
+     * A repeater prints one extra, hidden row (`acf[<repeater>][acfcloneindex][...]`) that
+     * "Add Row" copies. Its inputs are empty, and a required one carries the `required`
+     * attribute. Nothing disables them on the server: Secure Custom Fields' script does it
+     * when it starts, on DOM ready, and on the product screen the Update button is on
+     * screen well before that (the page's footer scripts still loading). A click in that
+     * window runs the browser's own form check, which finds the empty, hidden, required
+     * template input, cannot focus it, logs "An invalid form control with
+     * name='acf[...][acfcloneindex][...]' is not focusable" and refuses to submit.
+     * Rendering it disabled is the state the script puts it in anyway (a disabled input is
+     * never checked or posted), so that click submits like any other; "Add Row" still gives
+     * an enabled row, because the script enables the copy. Real rows keep `required`, and a
+     * blank one is still refused by the field framework's validation.
+     *
+     * Only this plugin's groups (AcfTooltips::GROUPS), which include the fields add-ons
+     * register into them; another plugin's repeaters are left as they are.
+     *
+     * @param array|false $field
+     * @return array|false
+     */
+    public function inert_template_row( $field ) {
+        if ( ! is_array( $field ) || empty( $field['required'] ) || false === strpos( (string) ( $field['prefix'] ?? '' ), '[acfcloneindex]' ) ) {
+            return $field;
+        }
+        if ( ! in_array( (string) ( $field['type'] ?? '' ), self::REQUIRED_ATTRIBUTE_TYPES, true ) || ! $this->in_own_group( (string) $field['prefix'] ) ) {
+            return $field;
+        }
+        $field['disabled'] = 1;
+        return $field;
+    }
+
+    /**
+     * Is the top-level field of an input-name prefix (`acf[field_x][acfcloneindex]`) in one
+     * of this plugin's field groups?
+     *
+     * @param string $prefix
+     * @return bool
+     */
+    private function in_own_group( $prefix ) {
+        if ( ! preg_match( '/\[(field_[A-Za-z0-9_]+)\]/', $prefix, $m ) || ! function_exists( 'acf_get_field' ) ) {
+            return false;
+        }
+        $top    = acf_get_field( $m[1] );
+        $parent = is_array( $top ) ? ( $top['parent'] ?? '' ) : '';
+        if ( is_numeric( $parent ) && function_exists( 'acf_get_field_group' ) ) {
+            // a database copy of the group: its parent is the group's post id
+            $group  = acf_get_field_group( (int) $parent );
+            $parent = is_array( $group ) ? ( $group['key'] ?? '' ) : '';
+        }
+        return in_array( (string) $parent, AcfTooltips::GROUPS, true );
     }
 
     /** Option holding the plugin version the JSON groups were last synced into DB copies for. */
@@ -273,6 +337,8 @@ class FieldGroups {
         /**
          * The query arguments of the Bookings Calendar's product filter (an ACF post
          * object field): rentable products only.
+         *
+         * @since 1.0.9
          *
          * @param array $args    WP_Query arguments
          * @param array $field   the ACF field

@@ -27,6 +27,9 @@ class Price {
         add_filter('woocommerce_get_price_html', [$this, 'get_rental_html_price'], 10, 2 );
         add_filter('woocommerce_add_cart_item', [$this,  'set_rental_price_cart'], 10, 3);
         add_filter( 'woocommerce_get_cart_item_from_session', array( $this, 'woocommerce_get_cart_item_from_session' ), 99, 3 );
+        // a line whose price could not be worked out while the cart was restored is taken out
+        // once the whole cart is loaded, with a notice, instead of a fatal on every page (PRC-02)
+        add_action( 'woocommerce_cart_loaded_from_session', array( $this, 'remove_unpriceable_lines' ), 1 );
         // a line with a party is priced for its quantity (fees per stay spread over the
         // units), so a quantity change re-prices it in the same request -- the block
         // cart's update-item would otherwise total the old average x the new quantity
@@ -511,18 +514,22 @@ class Price {
      * @return int|mixed|null
      */
     public function set_rental_price_product($price = null, $product = null) {
-        $isbooking = sibooking_is_booking($product);
-        $isbookingpurchase = !empty($product->get_meta['_sibooking-isbookingpurchase']) ? true : false;
-        if(!$isbooking || $isbookingpurchase == true){
+        // runs on every woocommerce_product_get_price call for every product: the cheap test
+        // first -- only a product object carrying rental dates is priced here (PRC-20; the
+        // `$product->get_meta['...']` purchase check that stood before it read an array offset of
+        // a method and was always empty, so it is gone with no change in behaviour)
+        if (!$product instanceof \WC_Product) {
             return $price;
         }
-
         $startDate = $product->get_meta('sibooking-from');
-        $endDate = $product->get_meta('sibooking-to');
-
         if($startDate == '') {
             return $price;
         }
+        if(!sibooking_is_booking($product)){
+            return $price;
+        }
+
+        $endDate = $product->get_meta('sibooking-to');
 
         $dates = apply_filters('sibooking_adjustdates_beforeproductprice', ['start' => $startDate, 'end' => $endDate], $product);
         $startDate = $dates['start'];
@@ -542,8 +549,11 @@ class Price {
         $product = wc_get_product($cart_item['product_id']);
         $isbooking = sibooking_is_booking($product);
         $isbookingpurchase = !empty($cart_item['_sibooking-isbookingpurchase']) ? true : false;
-        if(!$isbooking || $isbookingpurchase == true){
+        if(!$isbooking){
             return $cart_item;
+        }
+        if($isbookingpurchase){
+            return RentBuy::priceLine($cart_item); // a sale price alone is its price
         }
 
         $startDate = $cart_item['sibooking-from'];
@@ -555,17 +565,57 @@ class Price {
         $endDate = $dates['end'];
 
         // the line's price for its quantity and party, spread over the units: WooCommerce
-        // prices a cart line as unit x quantity
-        $line  = $this->priceCalculation->linePrice($product->get_id(), $startDate, $endDate, $cart_item['quantity'] ?? 1, \Sibooking\Model\Guests::fromCartItem($cart_item), ['cart_item' => $cart_item]);
+        // prices a cart line as unit x quantity. A price that cannot be worked out refuses the
+        // add with a notice a shopper can read (WooCommerce printed the exception's own text,
+        // and did not catch a \TypeError at all: PRC-02).
+        $line = $this->guardedLinePrice($product, $startDate, $endDate, $cart_item['quantity'] ?? 1, \Sibooking\Model\Guests::fromCartItem($cart_item), ['cart_item' => $cart_item], 'cart_add');
+        if (null === $line) {
+            // escaped like WooCommerce's own add-to-cart refusals (Plugin Check: ExceptionNotEscaped)
+            throw self::refusal(esc_html(\Sibooking\Model\PricingGuard::shopperMessage($product->get_name())));
+        }
         $price = PriceCalculation::averageUnit($line);
+        // unified pricing: the engine's answer travels with the line to the order (Model\Pricing\Unified::SNAPSHOT_META)
+        $cart_item = \Sibooking\Model\Pricing\Unified::withSnapshot($cart_item, $line);
 
-        $product->set_price($price);
-
-
-
-        $cart_item['data'] = $product;
+        // the price goes on the line's own product: for a variation that is the variation, which
+        // WooCommerce put in the line. Replacing it with the parent (as this did until 1.0.13) left
+        // the parent in the line for the rest of the request -- the Store API's add-item response,
+        // the mini-cart fragments and fee hooks saw the wrong product (PRC-19).
+        if (isset($cart_item['data']) && $cart_item['data'] instanceof \WC_Product) {
+            $cart_item['data']->set_price($price);
+        } else {
+            $product->set_price($price);
+            $cart_item['data'] = $product;
+        }
 
         return $cart_item;
+    }
+
+    /**
+     * linePrice() for a cart path, behind the pricing guard: null when it cannot be worked out
+     * (logged, counted for Diagnostics).
+     *
+     * @return array|null
+     */
+    private function guardedLinePrice($product, $start, $end, $qty, array $guests, array $context, $path) {
+        $id = $product instanceof \WC_Product ? $product->get_id() : (int) $product;
+        return \Sibooking\Model\PricingGuard::run(function () use ($id, $start, $end, $qty, $guests, $context) {
+            return $this->priceCalculation->linePrice($id, $start, $end, $qty, $guests, $context);
+        }, ['product_id' => $id, 'start' => $start, 'end' => $end, 'path' => $path]);
+    }
+
+    /**
+     * The exception that refuses an add to cart: WooCommerce's cart catches an \Exception and
+     * shows its message; the Store API answers a RouteException with that message and a 400
+     * instead of a 500.
+     *
+     * @return \Exception
+     */
+    private static function refusal($message) {
+        if (class_exists('\Automattic\WooCommerce\StoreApi\Exceptions\RouteException')) {
+            return new \Automattic\WooCommerce\StoreApi\Exceptions\RouteException('sibooking_rental_unpriceable', $message, 400);
+        }
+        return new \Exception($message);
     }
 
     /**
@@ -578,12 +628,23 @@ class Price {
             return;
         }
         $item = $cart->cart_contents[$cartItemKey];
-        if (empty($item['sibooking-from']) || !empty($item['_sibooking-isbookingpurchase']) || empty($item['data']) || !\Sibooking\Model\Guests::fromCartItem($item)) {
+        if (empty($item['sibooking-from']) || !empty($item['_sibooking-isbookingpurchase']) || empty($item['data'])) {
+            return;
+        }
+        // under unified pricing every line is re-priced, so the snapshot it carries to the order is for its quantity
+        if (!\Sibooking\Model\Guests::fromCartItem($item) && !\Sibooking\Model\Pricing\Unified::enabled((int) $item['product_id'])) {
             return;
         }
         $dates = apply_filters('sibooking_adjustdates_beforecartprice', ['start' => $item['sibooking-from'], 'end' => $item['sibooking-to']], $item);
-        $line  = $this->priceCalculation->linePrice((int) $item['product_id'], $dates['start'], $dates['end'], (int) $quantity, \Sibooking\Model\Guests::fromCartItem($item));
+        // with the cart line as the price context, as the add and the restore pass it: a price that
+        // depends on the line (Multi Location's location for it) was worked out without it here, so the
+        // quantity change totalled the line at the wrong location's price until the next request (PRC-14)
+        $line  = $this->guardedLinePrice((int) $item['product_id'], $dates['start'], $dates['end'], (int) $quantity, \Sibooking\Model\Guests::fromCartItem($item), ['cart_item' => $item], 'quantity');
+        if (null === $line) {
+            return; // logged; the line keeps the price it had, and the next restore takes it out if it still cannot be priced
+        }
         $item['data']->set_price(PriceCalculation::averageUnit($line));
+        $cart->cart_contents[$cartItemKey] = \Sibooking\Model\Pricing\Unified::withSnapshot($cart->cart_contents[$cartItemKey], $line);
     }
 
     /**
@@ -600,8 +661,11 @@ class Price {
         $product = wc_get_product($cart_item['product_id']);
         $isbooking = sibooking_is_booking($product);
         $isbookingpurchase = !empty($cart_item['_sibooking-isbookingpurchase']) ? true : false;
-        if(!$isbooking || $isbookingpurchase == true){
+        if(!$isbooking){
             return $session_data;
+        }
+        if($isbookingpurchase){
+            return RentBuy::priceLine($session_data); // a sale price alone is its price
         }
 
         $startDate = $cart_item['sibooking-from'];
@@ -612,14 +676,44 @@ class Price {
         $startDate = $dates['start'];
         $endDate = $dates['end'];
 
-        $line  = $this->priceCalculation->linePrice($product->get_id(), $startDate, $endDate, $session_data['quantity'] ?? ($cart_item['quantity'] ?? 1), \Sibooking\Model\Guests::fromCartItem($cart_item), ['cart_item' => $cart_item]);
+        // WooCommerce catches nothing while it restores a cart: a price that cannot be worked out
+        // used to be a fatal error on every page for a shopper who had the product in the cart
+        // (PRC-02). The line is marked and taken out once the cart is loaded.
+        $line = $this->guardedLinePrice($product, $startDate, $endDate, $session_data['quantity'] ?? ($cart_item['quantity'] ?? 1), \Sibooking\Model\Guests::fromCartItem($cart_item), ['cart_item' => $cart_item], 'cart_restore');
+        if (null === $line) {
+            $session_data['_sibooking_unpriceable'] = true;
+            return $session_data;
+        }
         $price = PriceCalculation::averageUnit($line);
+        $session_data = \Sibooking\Model\Pricing\Unified::withSnapshot($session_data, $line);
 
         $session_data['data']->set_price($price);
 
-//        $session_data['data'] = $product;
-
         return $session_data;
+    }
+
+    /**
+     * woocommerce_cart_loaded_from_session: take out the lines whose price could not be worked
+     * out while the cart was restored, and say so once per line.
+     *
+     * @param \WC_Cart $cart
+     */
+    public function remove_unpriceable_lines($cart) {
+        if (!$cart instanceof \WC_Cart) {
+            return;
+        }
+        foreach ($cart->get_cart() as $key => $item) {
+            if (empty($item['_sibooking_unpriceable'])) {
+                continue;
+            }
+            $name = isset($item['data']) && $item['data'] instanceof \WC_Product ? $item['data']->get_name() : '';
+            $cart->remove_cart_item($key);
+            if (function_exists('wc_add_notice') && !wp_doing_cron()) {
+                /* translators: %s: product name */
+                $message = '' !== $name ? sprintf(__('%s was removed from your cart because its price could not be worked out for those dates. Please add it again with other dates, or contact us.', 'sales-igniter-rentals-bookings-lite'), $name) : __('A rental was removed from your cart because its price could not be worked out for those dates. Please add it again with other dates, or contact us.', 'sales-igniter-rentals-bookings-lite');
+                wc_add_notice(esc_html($message), 'notice');
+            }
+        }
     }
 
     /**
@@ -663,12 +757,17 @@ class Price {
         // the whole line: its quantity and party (this set one unit's price as the line
         // total before, which under-charged a line of more than one)
         // a variation is priced by its product's rates, as the cart prices it
-        $priceId = $product->is_type('variation') && $product->get_parent_id() ? $product->get_parent_id() : $product->get_id();
-        $line  = $this->priceCalculation->linePrice($priceId, $startDate, $endDate, $item->get_quantity(), \Sibooking\Model\Guests::fromOrderItem($item), ['order_item' => $item]);
-        $price = $line['total'];
+        $priceId = \Sibooking\Model\PricingSubject::of($product->get_id());
+        $line = \Sibooking\Model\PricingGuard::run(function () use ($priceId, $startDate, $endDate, $item) {
+            return $this->priceCalculation->linePrice($priceId, $startDate, $endDate, $item->get_quantity(), \Sibooking\Model\Guests::fromOrderItem($item), ['order_item' => $item]);
+        }, ['product_id' => $priceId, 'start' => $startDate, 'end' => $endDate, 'path' => 'admin_add_item']);
+        if (null === $line) {
+            return $item; // logged: the line keeps WooCommerce's own price, to be set by hand
+        }
 
-        $item->set_subtotal($price);
-        $item->set_total($price);
+        // stored excluding tax, as WooCommerce stores every line: on a store that enters prices
+        // with tax the price as entered charged the tax a second time (PRC-09)
+        \Sibooking\Model\OrderLinePrice::write($item, $line['total']);
         $item->save();
         return $item;
     }

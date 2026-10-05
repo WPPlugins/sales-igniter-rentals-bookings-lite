@@ -62,6 +62,8 @@ final class Stay {
          * least one, and turnover buffers count in whole days. The value passed in is the
          * shop's own setting (configured()).
          *
+         * @since 1.0.9
+         *
          * @param bool  $nightly
          * @param int   $productId the product (a variation's parent)
          * @param array $context
@@ -101,6 +103,8 @@ final class Stay {
     public static function allowed( $productId ) {
         /**
          * Whether a product may be a stay of nights.
+         *
+         * @since 1.0.9
          *
          * @param bool $allowed   true
          * @param int  $productId

@@ -33,6 +33,8 @@ class LoadAssets {
         /**
          * Screen-id / page-slug prefixes that get the admin design system.
          *
+         * @since 1.0.9
+         *
          * @param string[] $needles this plugin's 'sibooking' first
          */
         $needles = (array) apply_filters( 'sibooking_admin_screen_needles', [ 'sibooking' ] );
@@ -48,6 +50,8 @@ class LoadAssets {
     public static function settings_pages() {
         /**
          * Options page slugs that get the settings shell.
+         *
+         * @since 1.0.9
          *
          * @param string[] $pages this plugin's 'sibooking-settings' first
          */
@@ -75,7 +79,11 @@ class LoadAssets {
                 return true;
             }
         }
-        /** Lets a site opt other screens into the design system. */
+        /**
+         * Lets a site opt other screens into the design system.
+         *
+         * @since 1.0.2
+         */
         return (bool) apply_filters( 'sibooking_is_admin_screen', false, $screen );
     }
 
@@ -106,7 +114,11 @@ class LoadAssets {
         foreach ( \Sibooking\Admin\AdminMenu::hidden_submenus() as $slug ) {
             $screenids[] = 'admin_page_' . $slug;
         }
-        /** Add-ons register their own pages (send, return, serial edit) as WooCommerce screens here. */
+        /**
+         * Add-ons register their own pages (send, return, serial edit) as WooCommerce screens here.
+         *
+         * @since 1.0.2
+         */
         return apply_filters( 'sibooking_woocommerce_screen_ids', $screenids );
     }
 
@@ -153,11 +165,11 @@ class LoadAssets {
         if ( ! is_rtl() ) {
             return;
         }
-        $rel  = '/Assets/public/css/sibooking-flatpickr-rtl.css';
-        $file = dirname( __FILE__, 2 ) . $rel;
+        $rel  = self::served( 'Assets/public/css/sibooking-flatpickr-rtl.css' );
+        $file = dirname( __FILE__, 2 ) . '/' . $rel;
         wp_register_style(
             'sibooking-flatpickr-rtl',
-            SIBOOKING_URL . 'Assets/public/css/sibooking-flatpickr-rtl.css',
+            SIBOOKING_URL . $rel,
             [ $after ],
             SIBOOKING_VERSION . ( file_exists( $file ) ? '.' . filemtime( $file ) : '' ),
             'all'
@@ -167,6 +179,33 @@ class LoadAssets {
         } else {
             self::$frontHandles['style']['sibooking-flatpickr-rtl'] = 'sibooking-flatpickr-rtl'; // enqueued with the rest when a calendar renders
         }
+    }
+
+    /**
+     * The file to serve for one of this plugin's storefront scripts or stylesheets (FE-01):
+     * the minified copy the release build writes next to it (tools/minify-assets.sh:
+     * `x.min.js`, `x.min.css`), or the readable source when SCRIPT_DEBUG is on or there is
+     * no copy (a git checkout has none; only the sources are committed, and both ship).
+     *
+     * @param string      $rel   path from the plugin folder, e.g. 'Assets/public/js/variation.js'
+     * @param bool|null   $debug SCRIPT_DEBUG when null
+     * @param string|null $root  the plugin folder when null
+     * @return string the path from the plugin folder to serve
+     */
+    public static function served( $rel, $debug = null, $root = null ) {
+        $rel   = ltrim( (string) $rel, '/' );
+        $debug = null === $debug ? ( defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG ) : (bool) $debug;
+        $min   = preg_replace( '/(?<!\.min)\.(js|css)$/', '.min.$1', $rel );
+        if ( $debug || $min === $rel ) {
+            return $rel;
+        }
+        $root = null === $root ? dirname( __FILE__, 2 ) : rtrim( $root, '/' );
+        return is_readable( $root . '/' . $min ) ? $min : $rel;
+    }
+
+    /** The URL of served( $rel ). */
+    public static function url( $rel ) {
+        return SIBOOKING_URL . self::served( $rel );
     }
 
     public function fileVersion($filepath){
@@ -372,6 +411,8 @@ class LoadAssets {
                  * Turn it off on a store with no page cache to save one small request per
                  * product view: add_filter( 'sibooking_refresh_calendar_data', '__return_false' );
                  *
+                 * @since 1.0.2
+                 *
                  * @param bool $enabled
                  */
                 'enabled' => (bool) apply_filters( 'sibooking_refresh_calendar_data', true ),
@@ -388,9 +429,13 @@ class LoadAssets {
      * every store -- flatpickr, the ~1,600-line picker, rules, guests, the fresh-data
      * refresh, loadingoverlay, ACF's input bundle and the render-blocking CSS.
      *
-     * Yes on a rental product's page (and on a composite, bundle or variable product's,
-     * whose parts may be rentals), and on a post or page whose content carries the
-     * calendar shortcode. Everywhere else the assets are only REGISTERED, so an add-on
+     * Yes on a rental product's page (a variable, composite or bundle rental included),
+     * on a grouped product's page whose children are rentals (Includes\GroupedRentals),
+     * and on a post or page whose content carries the calendar shortcode. Not on a
+     * composite, bundle or variable product that is not a rental: no calendar renders
+     * there, so the scripts would only run without their sibooking.data (up to 1.0.12
+     * they did, and bundle.js stopped the bundle's own script with "sibooking is not
+     * defined"). Everywhere else the assets are only REGISTERED, so an add-on
      * that depends on a handle still gets it, and the calendar template enqueues them
      * itself when it renders somewhere this could not foresee (a widget, a page
      * builder, a theme template): see ensure_frontend_assets(). A page builder that
@@ -402,7 +447,7 @@ class LoadAssets {
         $needed = false;
         if ( function_exists( 'is_product' ) && is_product() ) {
             $product = wc_get_product( get_queried_object_id() );
-            $needed  = $product && ( sibooking_is_booking( $product ) || $product->is_type( [ 'composite', 'bundle', 'variable' ] ) );
+            $needed  = $product && ( sibooking_is_booking( $product ) || GroupedRentals::isRentalGroup( $product ) );
         }
         if ( ! $needed && is_singular() ) {
             $post   = get_post();
@@ -411,6 +456,8 @@ class LoadAssets {
         /**
          * Whether the booking calendar's scripts and styles load on this storefront page.
          * The calendar template loads them anyway when it renders, in the footer.
+         *
+         * @since 1.0.9
          *
          * @param bool $needed a rental product page, or content with the calendar shortcode
          */
@@ -432,6 +479,8 @@ class LoadAssets {
          * The calendar is rendering on this page: a plugin that adds to the calendar
          * enqueues its own scripts and styles here (they are then printed in the footer
          * when the page did not ask for them up front).
+         *
+         * @since 1.0.9
          */
         do_action( 'sibooking_frontend_assets_ensure' );
     }
@@ -442,8 +491,15 @@ class LoadAssets {
     /** @var array{style: string[], script: string[]} the storefront handles registered this request */
     private static $frontHandles = [ 'style' => [], 'script' => [] ];
 
-    private function frontStyle( $handle, $src, $deps = [], $ver = false, $media = 'all' ) {
-        wp_register_style( $handle, $src, $deps, $ver, $media );
+    /**
+     * Registers a storefront stylesheet (served(): the minified copy in a release build).
+     *
+     * @param string      $rel path from the plugin folder
+     * @param string|null $ver fileVersion() of the served file when null
+     */
+    private function frontStyle( $handle, $rel, $deps = [], $ver = null, $media = 'all' ) {
+        $served = self::served( $rel );
+        wp_register_style( $handle, SIBOOKING_URL . $served, $deps, null === $ver ? $this->fileVersion( '/' . $served ) : $ver, $media );
         self::$frontHandles['style'][ $handle ] = $handle;
         if ( $this->enqueueFront ) {
             wp_enqueue_style( $handle );
@@ -452,19 +508,35 @@ class LoadAssets {
 
     /**
      * Removes the calendar template's "Loading the booking calendar" line once a picker
-     * has built itself (review JS-02). Added after the picker script, so its load handler
-     * runs after the picker's own; both pickers set window.SibookingCalendar last. When a
-     * theme error stops the picker first, the line stays, and after a few seconds says to
-     * reload -- instead of empty date fields nobody can fill.
+     * has built itself (review JS-02). The picker builds itself on window load; this checks
+     * one tick after every load handler has run, so it works printed before the picker
+     * script (the storefront: an 'after' script would stop WordPress deferring it) or after
+     * it, and needs no jQuery. When a theme error stops the picker first, the line stays,
+     * and after a few seconds says to reload -- instead of empty date fields nobody can fill.
      *
      * @return string
      */
     public static function pickerStartedScript() {
-        return "jQuery(window).on('load',function(){if(window.SibookingCalendar){jQuery('.sib-js-loading').remove();}});";
+        return "window.addEventListener('load',function(){setTimeout(function(){if(window.SibookingCalendar){document.querySelectorAll('.sib-js-loading').forEach(function(l){l.remove();});}},0);});";
     }
 
-    private function frontScript( $handle, $src, $deps = [], $ver = false, $in_footer = false ) {
-        wp_register_script( $handle, $src, $deps, $ver, $in_footer ); // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.NotInFooter -- the header scripts keep their place
+    /**
+     * How the storefront scripts load (FE-01): in the footer, deferred, so they never hold
+     * up the first render. WordPress loads one blocking again when a script that depends on
+     * it is blocking or it carries an 'after' inline script, so an add-on's own script
+     * still runs in order; the handles and globals stay as they were (the JS contract).
+     */
+    const FRONT_SCRIPT_ARGS = [ 'in_footer' => true, 'strategy' => 'defer' ];
+
+    /**
+     * Registers a storefront script (served(): the minified copy in a release build).
+     *
+     * @param string      $rel path from the plugin folder
+     * @param string|null $ver fileVersion() of the served file when null
+     */
+    private function frontScript( $handle, $rel, $deps = [], $ver = null ) {
+        $served = self::served( $rel );
+        wp_register_script( $handle, SIBOOKING_URL . $served, $deps, null === $ver ? $this->fileVersion( '/' . $served ) : $ver, self::FRONT_SCRIPT_ARGS );
         self::$frontHandles['script'][ $handle ] = $handle;
         if ( $this->enqueueFront ) {
             wp_enqueue_script( $handle );
@@ -475,13 +547,13 @@ class LoadAssets {
         $this->enqueueFront = self::frontend_assets_needed();
 
 
-            $this->frontStyle('sibooking-css-public', SIBOOKING_URL . 'Assets/public/css/sirent-public.css', array(), $this->fileVersion('/Assets/public/css/sirent-public.css'), 'all');
+            $this->frontStyle('sibooking-css-public', 'Assets/public/css/sirent-public.css');
 
             $calendarStyle = new \Sibooking\Model\CalendarStyle();
             // flatpickr 4.6.13's stock stylesheet + the styler skin on top of it
-            $this->frontStyle('flatpickr-css', SIBOOKING_URL . 'Assets/public/css/flatpickr-4.6.13.css', array(), '4.6.13', 'all');
+            $this->frontStyle('flatpickr-css', 'Assets/public/css/flatpickr-4.6.13.css', array(), '4.6.13');
 
-            $this->frontStyle('sibooking-calendar-ui', SIBOOKING_URL . 'Assets/public/css/sibooking-calendar-ui.css', array('flatpickr-css'), $this->fileVersion('/Assets/public/css/sibooking-calendar-ui.css'), 'all');
+            $this->frontStyle('sibooking-calendar-ui', 'Assets/public/css/sibooking-calendar-ui.css', array('flatpickr-css'));
 
             wp_add_inline_style('sibooking-calendar-ui', wp_strip_all_tags($calendarStyle->getCssVariables()));
 
@@ -517,6 +589,8 @@ class LoadAssets {
          * Whether the pricing card's stylesheet and Rates toggle load on this page (a
          * page builder's product grid, say).
          *
+         * @since 1.0.9
+         *
          * @param bool $needed
          */
         return (bool) apply_filters( 'sibooking_enqueue_pricing_card_assets', $needed );
@@ -537,54 +611,67 @@ class LoadAssets {
         // ACF form (the Dokan vendor dashboard's acf_form_head() queues ACF itself), and it
         // loaded ACF's whole input bundle, plus SCF's bindings script, on every page.
         $this->enqueueFront = self::frontend_assets_needed();
-        $this->frontScript('loadingoverlay', SIBOOKING_URL . 'Assets/admin/js/loadingoverlay.js', array('jquery'), $this->fileVersion('/Assets/admin/js/loadingoverlay.js'), false);
+        $this->frontScript('loadingoverlay', 'Assets/admin/js/loadingoverlay.js', array('jquery'));
 
         // the date picker: flatpickr 4.6.13 + the rules engine + the UI, which provides
         // window.SibookingCalendar / window.SibookingTimepicker. variation.js, composite.js
         // and bundle.js depend on the 'sibookingFlatpickr' handle.
-        $this->frontScript('sibookingFlatpickrbase', SIBOOKING_URL . 'Assets/public/js/flatpickr-4.6.13.js', [], '4.6.13', false);
+        $this->frontScript('sibookingFlatpickrbase', 'Assets/public/js/flatpickr-4.6.13.js', [], '4.6.13');
 
-        $this->frontScript('sibookingCalendarRules', SIBOOKING_URL . 'Assets/public/js/sibookingCalendarRules.js', array('moment'), $this->fileVersion('/Assets/public/js/sibookingCalendarRules.js'), false);
+        $this->frontScript('sibookingCalendarRules', 'Assets/public/js/sibookingCalendarRules.js', array('moment'));
 
         // the pricing card's Rates toggle: with the calendar, and alone on product grids
-        $this->frontScript('sibooking-pricing-card', SIBOOKING_URL . 'Assets/public/js/sibooking-pricing-card.js', array('jquery'), $this->fileVersion('/Assets/public/js/sibooking-pricing-card.js'), true);
+        $this->frontScript('sibooking-pricing-card', 'Assets/public/js/sibooking-pricing-card.js', array('jquery'));
         if ( ! $this->enqueueFront && self::pricing_card_assets_needed() ) {
             wp_enqueue_script( 'sibooking-pricing-card' );
         }
 
-        $this->frontScript('sibookingFlatpickr', SIBOOKING_URL . 'Assets/public/js/sibookingCalendarUi.js', array('jquery', 'moment', 'loadingoverlay', 'wp-i18n', 'sibookingFlatpickrbase', 'sibookingCalendarRules', 'sibooking-pricing-card'), $this->fileVersion('/Assets/public/js/sibookingCalendarUi.js'), false);
+        $this->frontScript('sibookingFlatpickr', 'Assets/public/js/sibookingCalendarUi.js', array('jquery', 'moment', 'loadingoverlay', 'wp-i18n', 'sibookingFlatpickrbase', 'sibookingCalendarRules', 'sibooking-pricing-card'));
         $this->translate('sibookingFlatpickr');
-        wp_add_inline_script('sibookingFlatpickr', self::pickerStartedScript(), 'after');
+        wp_add_inline_script('sibookingFlatpickr', self::pickerStartedScript(), 'before');
 
         // the party-size steppers (a product's Guests tab); a few KB, and inert on a page
         // without a .sib-guests block
-        $this->frontScript('sibooking-guests', SIBOOKING_URL . 'Assets/public/js/sibooking-guests.js', array('jquery', 'wp-i18n'), $this->fileVersion('/Assets/public/js/sibooking-guests.js'), true);
+        $this->frontScript('sibooking-guests', 'Assets/public/js/sibooking-guests.js', array('jquery', 'wp-i18n'));
         $this->translate('sibooking-guests');
 
         // "How many" and the Rent / Buy switch on a rental product's form (Includes\RentBuy)
-        $this->frontScript('sibooking-product-form', SIBOOKING_URL . 'Assets/public/js/sibooking-product-form.js', array('jquery', 'wp-i18n'), $this->fileVersion('/Assets/public/js/sibooking-product-form.js'), true);
+        $this->frontScript('sibooking-product-form', 'Assets/public/js/sibooking-product-form.js', array('jquery', 'wp-i18n'));
         $this->translate('sibooking-product-form');
 
-        $this->frontScript('sibookingVariation', SIBOOKING_URL . 'Assets/public/js/variation.js', array('jquery', 'wc-add-to-cart-variation','sibookingFlatpickr', 'moment', 'wp-i18n'), $this->fileVersion('/Assets/public/js/variation.js'), true);
+        $this->frontScript('sibookingVariation', 'Assets/public/js/variation.js', array('jquery', 'wc-add-to-cart-variation','sibookingFlatpickr', 'moment', 'wp-i18n'));
         $this->translate('sibookingVariation');
 
-        $this->frontScript('sibooking-ajaxq', SIBOOKING_URL . 'Assets/public/js/ajaxq.js', array('jquery', 'sibookingFlatpickr', 'moment', 'loadingoverlay', 'wp-i18n'), $this->fileVersion('/Assets/public/js/ajaxq.js'), false);
+        // one date picker for a grouped product's rental children (Includes\GroupedRentals):
+        // registered only, the calendar template enqueues it on such a page
+        $served = self::served( 'Assets/public/js/sibooking-grouped.js' );
+        wp_register_script( 'sibooking-grouped', SIBOOKING_URL . $served, array( 'jquery', 'wp-i18n', 'moment', 'sibookingFlatpickr' ), $this->fileVersion( '/' . $served ), self::FRONT_SCRIPT_ARGS );
+        $this->translate('sibooking-grouped');
+
+        $this->frontScript('sibooking-ajaxq', 'Assets/public/js/ajaxq.js', array('jquery', 'sibookingFlatpickr', 'moment', 'loadingoverlay', 'wp-i18n'));
         $this->translate('sibooking-ajaxq');
 
         // A full-page cache stores sibooking.data with the page, so the availability, the
         // date limits, the session dates and the nonce in it are as old as the cache entry.
         // This refetches that half on load; see Assets/public/js/sibooking-fresh.js.
-        $this->frontScript('sibooking-fresh', SIBOOKING_URL . 'Assets/public/js/sibooking-fresh.js', array('jquery', 'moment', 'sibookingFlatpickr'), $this->fileVersion('/Assets/public/js/sibooking-fresh.js'), true);
+        $this->frontScript('sibooking-fresh', 'Assets/public/js/sibooking-fresh.js', array('jquery', 'moment', 'sibookingFlatpickr'));
         wp_localize_script('sibooking-fresh', 'sibookingFresh', [
             /**
              * Whether the calendar refetches its volatile data after the page loads.
              * Turn it off on a store with no page cache to save one small request per
              * product view: add_filter( 'sibooking_refresh_calendar_data', '__return_false' );
              *
+             * @since 1.0.2
+             *
              * @param bool $enabled
              */
             'enabled' => (bool) apply_filters( 'sibooking_refresh_calendar_data', true ),
         ]);
+
+        // a composite or bundle rental's calendar: the chosen parts' availability, the options
+        // box and the quantity limit (composite.js and bundle.js hand it their choices)
+        $this->frontScript('sibooking-selection', 'Assets/public/js/sibooking-selection.js', array('jquery', 'wp-i18n', 'moment', 'sibookingFlatpickr', 'sibookingCalendarRules'));
+        $this->translate('sibooking-selection');
 
         if ( ! function_exists( 'is_plugin_active' ) ) {
 
@@ -593,7 +680,7 @@ class LoadAssets {
         }
         if(is_plugin_active('woocommerce-product-bundles/woocommerce-product-bundles.php')) {
 
-            $this->frontScript('sibookingBundle', SIBOOKING_URL . 'Assets/public/js/bundle.js', array( 'sibooking-ajaxq','wc-add-to-cart-bundle' ), $this->fileVersion('/Assets/public/js/bundle.js'), true);
+            $this->frontScript('sibookingBundle', 'Assets/public/js/bundle.js', array( 'sibooking-ajaxq','wc-add-to-cart-bundle','sibooking-selection' ));
 
         }
 
@@ -601,6 +688,8 @@ class LoadAssets {
          * The calendar's scripts and styles are registered: a plugin that adds to the
          * calendar registers its own here, and enqueues them when $enqueue is true (a
          * page that renders a calendar; see frontend_assets_needed()).
+         *
+         * @since 1.0.9
          *
          * @param bool $enqueue
          */
@@ -617,7 +706,13 @@ class LoadAssets {
     public function addComposite( $dependencies ) {
         // WooCommerce Composite Products' own filter: it only runs while that plugin is active
         $dependencies = is_array( $dependencies ) ? $dependencies : [];
-        wp_register_script('sibookingComposite', SIBOOKING_URL . 'Assets/public/js/composite.js', array(), $this->fileVersion('/Assets/public/js/composite.js'), false); // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.NotInFooter -- must load with the composite script it extends
+        // only where a calendar renders (a composite rental's page): composite.js reads its
+        // sibooking.data, and loaded on every composite page it only had nothing to read
+        if ( ! self::frontend_assets_needed() ) {
+            return $dependencies;
+        }
+        $composite = self::served( 'Assets/public/js/composite.js' );
+        wp_register_script('sibookingComposite', SIBOOKING_URL . $composite, array( 'jquery' ), $this->fileVersion('/' . $composite), false); // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.NotInFooter -- must load with the composite script it extends
         $dependencies[] = 'sibookingComposite';
         return $dependencies;
     }

@@ -183,6 +183,8 @@ class Translations {
 		/**
 		 * The earlier-domain .mo files merged into this plugin's domain for a locale.
 		 *
+		 * @since 1.0.2
+		 *
 		 * @param string[] $files  absolute paths, loaded in this order (earlier wins)
 		 * @param string   $locale
 		 */
@@ -208,6 +210,8 @@ class Translations {
 		 * More folders a file for an earlier domain can live in: a plugin that still ships
 		 * files under the pre-split `sibooking` domain names its own Languages folder here
 		 * (nothing is guessed). Appended after WordPress's own locations.
+		 *
+		 * @since 1.0.9
 		 *
 		 * @param string[] $dirs
 		 * @param string   $domain the earlier domain ('sibooking' or 'sibookinglite')
@@ -480,13 +484,19 @@ class Translations {
 		}
 		$scripts = wp_scripts();
 		$src     = isset( $scripts->registered[ $handle ] ) ? $scripts->registered[ $handle ]->src : '';
-		$own     = self::own_relative_path( $src );
-		$core    = self::core_relative_path( $src );
+		// WordPress names the file after the unminified path (x.min.js -> x.js): so do both here
+		$own     = self::unminified( self::own_relative_path( $src ) );
+		$core    = self::unminified( self::core_relative_path( $src ) );
 		if ( null === $own || null === $core || $own === $core ) {
 			return $file;
 		}
 		$alt = str_replace( md5( $own ), md5( $core ), $file );
 		return $alt !== $file && is_readable( $alt ) ? $alt : $file;
+	}
+
+	/** The path of a minified script's source (LoadAssets::served()), as load_script_textdomain() hashes it. */
+	private static function unminified( $relative ) {
+		return is_string( $relative ) && str_ends_with( $relative, '.min.js' ) ? substr( $relative, 0, -7 ) . '.js' : $relative;
 	}
 
 	/** A script URL's path relative to this plugin's folder, or null for foreign scripts. */

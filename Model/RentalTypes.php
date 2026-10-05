@@ -41,6 +41,8 @@ class RentalTypes {
          * `$types['mytype'] = [ 'label' => 'My type', 'time' => false, 'help' => 'My type - ...' ]`;
          * the plugin that adds it renders and prices it.
          *
+         * @since 1.0.9
+         *
          * @param array $types type => [ 'label' => string, 'time' => bool, 'help' => string ]
          */
         $filtered = apply_filters( 'sibooking_rental_types', $types );

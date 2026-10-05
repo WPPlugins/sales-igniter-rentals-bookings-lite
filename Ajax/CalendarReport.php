@@ -5,15 +5,13 @@ namespace Sibooking\Ajax;
 use Sibooking\Vendor\Carbon\Carbon;
 use Sibooking\Model\BookingStates;
 use Sibooking\Model\Bookings;
-use Sibooking\Model\DataObjects\BookingDataObject;
-use Sibooking\Model\InventoryArray;
+use Sibooking\Model\Capabilities;
 
 class CalendarReport {
 
     public function init( ) {
         add_action( 'wp_ajax_sibooking_full_calendar', [$this, 'sibooking_full_calendar'] );
         add_action( 'wp_ajax_sibooking_full_calendar_order', [$this, 'sibooking_full_calendar_order'] );
-        add_action( 'wp_ajax_sibooking_update_array', [$this,'sibooking_update_array'] );
         add_action( 'wp_ajax_sibooking_calendar_counts', [$this, 'sibooking_calendar_counts'] );
         add_action( 'wp_ajax_sibooking_calendar_day', [$this, 'sibooking_calendar_day'] );
 
@@ -22,7 +20,7 @@ class CalendarReport {
 
     public function sibooking_full_calendar() {
         check_ajax_referer( 'sibooking_full_calendar','nonce' );
-        if ( ! current_user_can( 'manage_options' ) && ! current_user_can( 'dokan_view_order' ) ) {
+        if ( ! current_user_can( Capabilities::cap( Capabilities::VIEW ) ) && ! current_user_can( 'dokan_view_order' ) ) {
             wp_send_json_error( [ 'message' => 'forbidden' ], 403 );
         }
         // the filter form, read here after the nonce and capability checks and each value
@@ -49,6 +47,22 @@ class CalendarReport {
 
 
     /**
+     * A FullCalendar range bound ("2026-09-28", "2026-09-28T00:00:00", "2026-09-28T00:00:00+08:00")
+     * as the floating wall-clock "Y-m-d H:i:s" the bookings are stored in: the offset is the
+     * browser's and is dropped, as the dates on screen are the store's.
+     *
+     * @param string $value
+     * @param string $time  the time of day when the value has none
+     * @return string
+     */
+    public static function wallClock( $value, $time = '00:00:00' ) {
+        if ( preg_match( '/^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2})(:\d{2})?)?/', (string) $value, $m ) ) {
+            return $m[1] . ' ' . ( isset( $m[2] ) ? $m[2] . ( isset( $m[3] ) && '' !== $m[3] ? $m[3] : ':00' ) : $time );
+        }
+        return \Sibooking\Model\Clock::nowString();
+    }
+
+    /**
      * @param array $filters vendorid, product_ids, product_categories, start, end
      *                       (sibooking_full_calendar() reads them from the request)
      * @return array
@@ -71,10 +85,13 @@ class CalendarReport {
         }
 
 
-        $bookings = new Bookings();
-        $bookings = $bookings->getBookingsMultiFilter(null,$product_ids,$product_cats);
+        // only the bookings the month (or week) on screen shows: this read every booking ever
+        // made, and then loaded each one's order (DBQ-01)
+        $bookings = ( new Bookings() )->getBookingsOverlapping( self::wallClock( $startDate ), self::wallClock( $endDate, '23:59:59' ), $product_ids, $product_cats );
 
         $skippedOrders = [];
+        // DBQ-02: the month's orders in one go, not one per booking
+        $orders = \Sibooking\Model\Prime::orders( wp_list_pluck( (array) $bookings, 'order_id' ) );
 
         // group by same dates and same order id
         foreach($bookings as $booking){
@@ -87,7 +104,7 @@ class CalendarReport {
 
             // covers cases where there is no order id (manually added booking)
             if(!empty($booking->order_id)){
-                $order = wc_get_order( $booking->order_id );
+                $order = $orders[ (int) $booking->order_id ] ?? wc_get_order( $booking->order_id );
 
                 // wc_get_order() returns FALSE when the order has been deleted, or
                 // when a row points at an id that never existed. Every line below
@@ -162,6 +179,8 @@ class CalendarReport {
             /**
              * Leave an order's bookings off the Bookings Calendar's "By order" view.
              *
+             * @since 1.0.9
+             *
              * @param bool      $skip  false
              * @param \WC_Order $order
              */
@@ -177,7 +196,7 @@ class CalendarReport {
      */
     public function sibooking_calendar_counts() {
         check_ajax_referer( 'sibooking_full_calendar', 'nonce' );
-        if ( ! current_user_can( 'manage_options' ) && ! current_user_can( 'dokan_view_order' ) ) {
+        if ( ! current_user_can( Capabilities::cap( Capabilities::VIEW ) ) && ! current_user_can( 'dokan_view_order' ) ) {
             wp_send_json_error( __( 'You are not allowed to view this calendar', 'sales-igniter-rentals-bookings-lite' ) );
         }
         $start = ! empty( $_POST['start'] ) ? sanitize_text_field( wp_unslash( $_POST['start'] ) ) : null;
@@ -196,7 +215,7 @@ class CalendarReport {
      */
     public function sibooking_calendar_day() {
         check_ajax_referer( 'sibooking_full_calendar', 'nonce' );
-        if ( ! current_user_can( 'manage_options' ) && ! current_user_can( 'dokan_view_order' ) ) {
+        if ( ! current_user_can( Capabilities::cap( Capabilities::VIEW ) ) && ! current_user_can( 'dokan_view_order' ) ) {
             wp_send_json_error( __( 'You are not allowed to view this calendar', 'sales-igniter-rentals-bookings-lite' ) );
         }
         $date = ! empty( $_POST['date'] ) ? sanitize_text_field( wp_unslash( $_POST['date'] ) ) : null;
@@ -218,7 +237,7 @@ class CalendarReport {
      *               a calendar mark (Model\BookingStates::calendar()), state => int
      */
     // phpcs:disable WordPress.DB.DirectDatabaseQuery -- reads of the plugin's own bookings table; every statement below is a literal prepared with %i / %d / %s
-    public function getDayCounts( Carbon $start, Carbon $end, array $product_ids = null, array $product_cats = null ) {
+    public function getDayCounts( Carbon $start, Carbon $end, ?array $product_ids = null, ?array $product_cats = null ) {
         global $wpdb;
         $t    = $wpdb->prefix . 'sibooking_bookings';
         $ids  = $product_ids ? array_map( 'intval', $product_ids ) : [ 0 ];
@@ -274,7 +293,7 @@ class CalendarReport {
     }
 
     /** Bookings starting or ending on one day, each tagged out / in or with a booking state's mark. */
-    private function dayRows( Carbon $day, array $product_ids = null, array $product_cats = null ) {
+    private function dayRows( Carbon $day, ?array $product_ids = null, ?array $product_cats = null ) {
         global $wpdb;
         $ids  = $product_ids ? array_map( 'intval', $product_ids ) : [ 0 ];
         $cats = $product_cats ? array_map( 'intval', $product_cats ) : [ 0 ];
@@ -302,6 +321,8 @@ class CalendarReport {
         $marked = array_filter( BookingStates::calendar(), static function ( $def ) {
             return null !== $def['calendar']['row'];
         } );
+        // DBQ-02: the window's orders in one go, not one per booking
+        $orders = \Sibooking\Model\Prime::orders( wp_list_pluck( (array) $rows, 'order_id' ) );
         foreach ( $rows as $b ) {
             $dir = $b->is_out ? 'out' : 'in';
             foreach ( $marked as $state => $def ) {
@@ -313,7 +334,7 @@ class CalendarReport {
             $customer = __( 'Manual booking', 'sales-igniter-rentals-bookings-lite' );
             $url = '';
             if ( ! empty( $b->order_id ) ) {
-                $order = wc_get_order( $b->order_id );
+                $order = $orders[ (int) $b->order_id ] ?? wc_get_order( $b->order_id );
                 if ( $order ) {
                     $customer = trim( $order->get_billing_first_name() . ' ' . $order->get_billing_last_name() ) ?: __( 'Guest', 'sales-igniter-rentals-bookings-lite' );
                     $url = $order->get_edit_order_url();
@@ -407,7 +428,7 @@ class CalendarReport {
     /** The order popup behind a calendar event: order header, the rental lines with their periods, totals and the actions. */
     public function sibooking_full_calendar_order(){
         check_ajax_referer( 'sibooking_full_calendar', 'nonce' );
-        if ( ! current_user_can( 'manage_woocommerce' ) && ! current_user_can( 'manage_options' ) ) { wp_send_json_error(); }
+        if ( ! current_user_can( Capabilities::cap( Capabilities::OPERATE ) ) ) { wp_send_json_error(); }
         $orderid = isset( $_POST['orderid'] ) ? absint( wp_unslash( $_POST['orderid'] ) ) : 0;
         $order   = $orderid ? wc_get_order( $orderid ) : null;
         if ( ! $order ) {
@@ -433,6 +454,8 @@ class CalendarReport {
          * Extra buttons for the order window of the Bookings Calendar, before "Open order":
          * label => admin URL. Another plugin adds the screens it has for an order.
          *
+         * @since 1.0.9
+         *
          * @param array     $actions label => URL
          * @param \WC_Order $order
          */
@@ -446,20 +469,6 @@ class CalendarReport {
         $html  .= '<div class="sib-om-actions">' . $moves . '<a class="sib-btn sib-primary" href="' . esc_url( $order->get_edit_order_url() ) . '">' . esc_html__( 'Open order', 'sales-igniter-rentals-bookings-lite' ) . '</a></div></footer>';
         $html  .= '</div>';
         wp_send_json_success( $html );
-    }
-
-    public function sibooking_update_array(){
-        check_ajax_referer( 'sibooking_update_array','nonce' );
-        if ( ! current_user_can( 'manage_options' ) && ! current_user_can( 'dokan_view_order' ) ) {
-            wp_send_json_error( [ 'message' => 'forbidden' ], 403 );
-        }
-        $productid = isset( $_POST['productid'] ) ? absint( wp_unslash( $_POST['productid'] ) ) : 0;
-        $inventory = new InventoryArray();
-
-        $array = $inventory->getInventoryArrayForProductId($productid,null,null,[],true);
-        $inventory->updateCachedInventoryArray($productid,$array);
-
-        return wp_send_json_success();
     }
 
 }

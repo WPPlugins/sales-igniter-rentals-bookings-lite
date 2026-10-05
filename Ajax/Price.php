@@ -16,6 +16,9 @@ use Sibooking\Includes\Price as PriceHtml;
  *
  * Composite and bundle parents are skipped (their price is the sum of the
  * configured components, which the cart works out per line).
+ *
+ * The answer also carries `notes` (notes()): short plain-text notes a plugin adds with
+ * `sibooking_price_quote_notes`, which the picker prints under the price.
  */
 class Price {
 
@@ -50,17 +53,97 @@ class Price {
         }
         $guests = \Sibooking\Model\Guests::normalize( $party );
         // SEC-05: the date span is capped, or one request could ask for a price over decades
-        if ( self::spanDays( $from, $to ) > (int) apply_filters( 'sibooking_quote_max_days', self::MAX_DAYS ) ) {
+        if ( self::spanDays( $from, $to ) > self::maxDays() ) {
             wp_send_json_error( [ 'message' => 'too long', 'code' => 'span' ], 400 );
         }
         $guestArg = \Sibooking\Model\Guests::isEmpty( $guests ) ? [] : $guests;
-        $result   = \Sibooking\Model\ResponseCache::remember( 'quote', [ $productid, $from, $to, $fromtime, $totime, $quantity, $guestArg ], static function () use ( $productid, $from, $to, $fromtime, $totime, $quantity, $guestArg ) {
+        // the store's date is part of the key: a length rule is measured from today (until the
+        // shared pricing engine), so a quote cached before midnight must not answer after it
+        $result   = \Sibooking\Model\ResponseCache::remember( 'quote', [ $productid, $from, $to, $fromtime, $totime, $quantity, $guestArg, \Sibooking\Model\Clock::todayString( \Sibooking\Model\Clock::PRICING ) ], static function () use ( $productid, $from, $to, $fromtime, $totime, $quantity, $guestArg ) {
             return self::quote( $productid, $from, $to, $fromtime, $totime, $quantity, $guestArg );
         }, [ 'pricing' ] );
         if ( $result === null ) {
             wp_send_json_error( [ 'message' => 'no price' ] );
         }
+        // the notes are worked out on every request, outside the cache: they may depend on
+        // the day, the store's settings or the rest of the request
+        $result['notes'] = self::notes( [ self::noteLine( $productid, $result, $from, $to, $fromtime, $totime ) ], [ 'source' => 'product', 'product_id' => $productid ] );
         wp_send_json_success( $result );
+    }
+
+    /**
+     * One priced line as the notes filter receives it: the product (the variation for a
+     * variation), the quote's quantity and total, and the start and end the cart will store
+     * for the picked dates (Includes\DatesCart::rentalWindow()).
+     *
+     * @param int    $productid
+     * @param array  $quote a quote() answer
+     * @return array{product_id: int, quantity: int, total: float, start: string, end: string, guests: array}
+     */
+    public static function noteLine( $productid, array $quote, $from, $to, $fromtime = '', $totime = '' ) {
+        try {
+            [ $start, $end ] = \Sibooking\Includes\DatesCart::rentalWindow( $from, $to, $fromtime, $totime );
+        } catch ( \Throwable $e ) {
+            [ $start, $end ] = [ (string) ( $quote['start'] ?? '' ), (string) ( $quote['end'] ?? '' ) ];
+        }
+        return [
+            'product_id' => (int) $productid,
+            'quantity'   => max( 1, (int) ( $quote['quantity'] ?? 1 ) ),
+            'total'      => (float) ( $quote['total'] ?? 0 ),
+            'start'      => (string) $start,
+            'end'        => (string) $end,
+            'guests'     => is_array( $quote['guests'] ?? null ) ? $quote['guests'] : [],
+        ];
+    }
+
+    /**
+     * The notes shown under the price once the picked dates are priced (the product page's
+     * quote, the grouped page's total), from `sibooking_price_quote_notes`. Each one comes
+     * back as {key, text}, plain text, at most five.
+     *
+     * @param array[] $lines   the priced lines (noteLine())
+     * @param array   $context source (product | grouped), product_id (the page's product)
+     * @return array[]
+     */
+    public static function notes( array $lines, array $context = [] ) {
+        /**
+         * Short notes shown under the price once the picked dates are priced, on the product
+         * page and on a grouped product's page: what a plugin wants the customer to know about
+         * this price, such as when it is paid. A note is plain text, or {key, text} (the key
+         * names it, letters, digits and dashes); the page prints them under the price, in
+         * order, and announces them politely. A note is not a price line: the total and its
+         * breakdown stay as they are. Nothing in this plugin adds one.
+         *
+         * Each priced line is what the cart will hold: product_id (the variation for a
+         * variation), quantity, total (the line's price for its quantity and party), start and
+         * end (as the cart stores them) and guests.
+         *
+         * @since 1.0.13
+         *
+         * @param array   $notes   the notes so far (none)
+         * @param array[] $lines   the priced lines (one on a product page, the chosen products on a grouped page)
+         * @param array   $context source ('product' or 'grouped'), product_id (the page's product)
+         */
+        $notes = apply_filters( 'sibooking_price_quote_notes', [], $lines, $context );
+        $out   = [];
+        foreach ( is_array( $notes ) ? $notes : [] as $note ) {
+            $text = is_array( $note ) ? ( $note['text'] ?? '' ) : $note;
+            $text = is_scalar( $text ) ? trim( wp_strip_all_tags( (string) $text ) ) : '';
+            if ( '' === $text ) {
+                continue;
+            }
+            $key   = is_array( $note ) && isset( $note['key'] ) && is_scalar( $note['key'] ) ? sanitize_html_class( (string) $note['key'] ) : '';
+            $out[] = [ 'key' => $key, 'text' => $text ];
+            if ( count( $out ) >= 5 ) {
+                break;
+            }
+        }
+        return $out;
+    }
+
+    /** The longest rental a public quote prices, in days (MAX_DAYS, filter `sibooking_quote_max_days`). */
+    public static function maxDays() {
+        return (int) apply_filters( 'sibooking_quote_max_days', self::MAX_DAYS );
     }
 
     /** Days between two Y-m-d dates, or PHP_INT_MAX for something that is not a pair of dates. */
@@ -137,7 +220,7 @@ class Price {
         }
         $unit  = (float) $line['unit'];
         $total = (float) $line['total'];
-        $breakdown = self::breakdown( $product, $dates['start'], $dates['end'], $unit );
+        $breakdown = self::breakdown( $product, $dates['start'], $dates['end'], $unit, $line['engine'] ?? null );
         $extra = [];
         foreach ( $line['lines'] as $l ) {
             $amount  = round( (float) ( $l['amount'] ?? 0 ), 2 );
@@ -170,7 +253,7 @@ class Price {
     /**
      * @return array{days:int, hours:float, lines:array}
      */
-    public static function breakdown( $product, $start, $end, $unit ) {
+    public static function breakdown( $product, $start, $end, $unit, $engine = null ) {
         $id      = $product->get_id();
         $from    = Carbon::parse( $start );
         $to      = Carbon::parse( $end );
@@ -186,23 +269,32 @@ class Price {
         $nDays  = function ( $n ) use ( $lengthUnit ) { return PriceHtml::lengthText( $n, $lengthUnit ); };
         $nHours = function ( $h ) { return sprintf( /* translators: %s: hours */ _n( '%s hour', '%s hours', (int) ceil( $h ), 'sales-igniter-rentals-bookings-lite' ), rtrim( rtrim( number_format( $h, 2, '.', '' ), '0' ), '.' ) ); };
 
-        /**
-         * Lets an add-on supply the breakdown lines for its own pricing (price
-         * points, say). Each line is {label, amount,
-         * amount_html, kind}; null leaves the daily / hourly lines below.
-         *
-         * @param array|null  $lines
-         * @param \WC_Product $product
-         * @param int         $minutes length of the rental
-         * @param callable    $line    builds a line: ( $label, $amount, $kind = 'rate' )
-         * @param string      $start   the rental's start, Y-m-d H:i:s
-         * @param string      $end     its end
-         * @param float       $unit    the unit price the lines add up to
-         */
-        $addon = apply_filters( 'sibooking_price_breakdown_lines', null, $product, $minutes, $line, $start, $end, (float) $unit );
+        if ( $engine instanceof \Sibooking\Vendor\SalesIgniter\RentalPricing\PriceResult ) {
+            // unified pricing: the engine's own lines (Model\Pricing\Unified::breakdownLines())
+            $addon = \Sibooking\Model\Pricing\Unified::breakdownLines( $engine, $id, $line );
+        } else {
+            /**
+             * Lets an add-on supply the breakdown lines for its own pricing (price
+             * points, say). Each line is {label, amount,
+             * amount_html, kind}; null leaves the daily / hourly lines below. Not run
+             * under unified pricing: the engine's lines are the breakdown.
+             *
+             * @param array|null  $lines
+             * @param \WC_Product $product
+             * @param int         $minutes length of the rental
+             * @param callable    $line    builds a line: ( $label, $amount, $kind = 'rate' )
+             * @param string      $start   the rental's start, Y-m-d H:i:s
+             * @param string      $end     its end
+             * @param float       $unit    the unit price the lines add up to
+             * @deprecated legacy pricing: use the unified engine; kept for debugging client price complaints. Runs only while "Use legacy pricing (deprecated)" is on (Model\Pricing\Unified::legacy()).
+             */
+            $addon = apply_filters( 'sibooking_price_breakdown_lines', null, $product, $minutes, $line, $start, $end, (float) $unit );
+        }
         if ( is_array( $addon ) ) {
             $lines = $addon;
         } else {
+            // the legacy pricing code's daily / hourly lines (deprecated: use the unified engine; kept
+            // for debugging client price complaints; reached only while legacy pricing is on)
             $rates  = \Sibooking\Model\PriceTypes::rates( $id );
             $daily  = $rates['daily'];
             $hourly = $rates['hourly'];

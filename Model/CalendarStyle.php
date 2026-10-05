@@ -77,6 +77,8 @@ class CalendarStyle {
          * The date pickers the Calendar Styler offers. A plugin that adds one renders it
          * (its template and script) and gives its wrapper classes.
          *
+         * @since 1.0.9
+         *
          * @param array $pickers key => [ 'label', 'help', 'classes', 'thumb' ]
          */
         return self::registry( apply_filters( 'sibooking_date_pickers', $pickers ), $pickers, [ 'label' => '', 'help' => '', 'classes' => '', 'thumb' => '' ] );
@@ -99,6 +101,8 @@ class CalendarStyle {
         /**
          * The product page layouts the Calendar Styler offers.
          *
+         * @since 1.0.9
+         *
          * @param array $layouts key => [ 'label', 'help', 'card' => bool ]
          */
         $out = self::registry( apply_filters( 'sibooking_product_layouts', $layouts ), $layouts, [ 'label' => '', 'help' => '', 'card' => true ] );
@@ -117,6 +121,8 @@ class CalendarStyle {
         /**
          * The picker and layout a site uses before its Calendar Styler is saved (each a
          * registered key).
+         *
+         * @since 1.0.9
          *
          * @param array $defaults [ 'picker' => string, 'layout' => string ]
          */
@@ -230,6 +236,14 @@ class CalendarStyle {
         if ( function_exists( 'pll__' ) ) {
             $value = pll__( $value );
         }
+        /**
+         * A date picker label as shown, after WPML or Polylang translated it.
+         *
+         * @since 1.0.2
+         *
+         * @param string $value
+         * @param string $key   the label's key
+         */
         return apply_filters( 'sibooking_calendar_label', $value, $key );
     }
 
@@ -270,6 +284,8 @@ class CalendarStyle {
          * Lets a theme or plugin choose the picker (per product or per page, say). Only a
          * registered picker is taken.
          *
+         * @since 1.0.2
+         *
          * @param string $value the picker
          * @param mixed  $raw   the saved value, as stored
          */
@@ -285,6 +301,8 @@ class CalendarStyle {
         /**
          * Lets a theme or plugin choose the product page layout. Only a registered layout
          * is taken.
+         *
+         * @since 1.0.2
          *
          * @param string $value the layout
          * @param mixed  $raw   the saved value, as stored
@@ -359,6 +377,8 @@ class CalendarStyle {
         /**
          * The accent a shop that never saved a Calendar Styler colour gets (the theme's,
          * or null for #0274be).
+         *
+         * @since 1.0.9
          *
          * @param string|null $found #rrggbb from the theme's palette, or null
          */

@@ -120,15 +120,15 @@ class Stays {
     /**
      * The stay scripts load only where a calendar of a stay renders: this runs when its
      * data is built (the template, a widget, the fresh-data call), after the picker's own
-     * handles are registered, and prints in the footer.
+     * handles are registered, and prints in the footer, deferred like them (LoadAssets).
      */
     public static function enqueue() {
         if ( ! defined( 'SIBOOKING_URL' ) || wp_doing_ajax() ) {
             return;
         }
         if ( ! wp_script_is( 'sibooking-stay-ui', 'registered' ) ) {
-            wp_register_style( 'sibooking-stay-ui', SIBOOKING_URL . 'Assets/public/css/sibooking-stay-ui.css', [], SIBOOKING_VERSION );
-            wp_register_script( 'sibooking-stay-ui', SIBOOKING_URL . 'Assets/public/js/sibooking-stay-ui.js', [ 'jquery', 'wp-i18n' ], SIBOOKING_VERSION, true );
+            wp_register_style( 'sibooking-stay-ui', LoadAssets::url( 'Assets/public/css/sibooking-stay-ui.css' ), [], SIBOOKING_VERSION );
+            wp_register_script( 'sibooking-stay-ui', LoadAssets::url( 'Assets/public/js/sibooking-stay-ui.js' ), [ 'jquery', 'wp-i18n' ], SIBOOKING_VERSION, LoadAssets::FRONT_SCRIPT_ARGS );
             wp_set_script_translations( 'sibooking-stay-ui', self::DOMAIN, SIBOOKING_PLUGIN_ROOT . 'Languages' );
         }
         wp_enqueue_style( 'sibooking-stay-ui' );

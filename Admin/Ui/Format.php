@@ -47,12 +47,27 @@ class Format {
         return $out;
     }
 
+    /** @var \WC_Abstract_Order[] orders the current list loaded together (prime()) */
+    private static $orders = [];
+
+    /**
+     * Loads the orders and products of the rows a list is about to show, in one go
+     * (DBQ-02): order() then answers from them instead of one order per row.
+     *
+     * @param int[] $order_ids
+     * @param int[] $product_ids
+     */
+    public static function prime( array $order_ids, array $product_ids = [] ) {
+        self::$orders = \Sibooking\Model\Prime::orders( $order_ids );
+        \Sibooking\Model\Prime::products( $product_ids );
+    }
+
     /** Order number as a link to the order, with the customer's name underneath. */
     public static function order( $order_id, $with_customer = true ) {
         if ( empty( $order_id ) ) {
             return '<span class="sib-muted">—</span>';
         }
-        $order = wc_get_order( $order_id );
+        $order = self::$orders[ (int) $order_id ] ?? wc_get_order( $order_id );
         if ( ! $order ) {
             // deleted / never-existed order: plain text, no dead link
             return '<span class="sib-order sib-muted">#' . esc_html( $order_id ) . '</span>'
@@ -62,6 +77,8 @@ class Format {
          * Where the admin lists link an order (WooCommerce's edit screen). An add-on may
          * send people who cannot edit orders somewhere they can read it. Nothing in this
          * plugin listens.
+         *
+         * @since 1.0.9
          *
          * @param string $url
          * @param int    $order_id

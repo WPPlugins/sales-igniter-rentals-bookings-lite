@@ -213,6 +213,8 @@ class Reminders {
 			/**
 			 * A reminder was not sent, and why.
 			 *
+			 * @since 1.0.5
+			 *
 			 * @param array  $row    the queue row
 			 * @param string $reason a short machine-readable note
 			 */
@@ -313,6 +315,8 @@ class Reminders {
 		/**
 		 * A reminder went out.
 		 *
+		 * @since 1.0.5
+		 *
 		 * @param array     $row   the queue row
 		 * @param \WC_Order $order
 		 * @param Rule      $rule
@@ -343,6 +347,8 @@ class Reminders {
 		/**
 		 * Order statuses a reminder is never sent for. "pending" is deliberately not
 		 * in the list: shops that take payment on collection leave orders there.
+		 *
+		 * @since 1.0.5
 		 *
 		 * @param string[] $statuses
 		 */
@@ -379,6 +385,8 @@ class Reminders {
 		 * without one every row counts. An empty array skips the reminder with the
 		 * kind's `done` note (already-collected / already-returned).
 		 *
+		 * @since 1.0.9
+		 *
 		 * @param array[]   $items the booking rows, as arrays
 		 * @param Rule      $rule
 		 * @param \WC_Order $order
@@ -412,6 +420,8 @@ class Reminders {
 		 * The last word before a reminder is sent. Return a non-empty string to skip
 		 * it (the string is recorded as the reason); an SMS add-on's quiet hours hook
 		 * here.
+		 *
+		 * @since 1.0.5
 		 *
 		 * @param bool|string $skip
 		 * @param array       $row   the queue row
@@ -461,6 +471,8 @@ class Reminders {
 		 * makes switching on a new rule safe: it can only ever affect reminders that
 		 * came due within this window.
 		 *
+		 * @since 1.0.5
+		 *
 		 * @param float $hours
 		 */
 		return (float) apply_filters( 'sibooking_reminder_grace_hours', self::GRACE_HOURS );
@@ -471,6 +483,8 @@ class Reminders {
 		 * How far ahead the sweep queues, in minutes. Keeping this short is what
 		 * bounds the number of pending Action Scheduler rows and what keeps almost
 		 * everything from ever needing invalidation.
+		 *
+		 * @since 1.0.5
 		 *
 		 * @param int $minutes
 		 */

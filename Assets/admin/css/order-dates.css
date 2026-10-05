@@ -94,3 +94,17 @@
 .sib-od-guests { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 10px 0 0; }
 .sib-od-guest { display: inline-flex; align-items: center; gap: 6px; }
 .sib-od-guest input { width: 64px; }
+
+/* a composite or bundle: one editor on its own line; its parts follow it */
+.sib-od-follows{font-size:11px;color:var(--sib-ink-2);background:var(--sib-closed);border:1px solid var(--sib-line);border-radius:999px;padding:1px 8px;font-weight:600}
+.sib-od--follows .sib-od-summary{background:var(--sib-surface)}
+.sib-od-kit{margin:10px 0 0;font-size:12.5px;color:var(--sib-ink-2)}
+.sib-od-kit-drift{margin:8px 0 0;padding:6px 10px;border-radius:7px;background:var(--sib-warn-bg);border:1px solid #EAD9A9;color:var(--sib-warn);font-size:12.5px}
+.sib-od-kit-prices{margin-top:4px;font-size:12px}
+
+/* a phone: WooCommerce's items table is wider than the screen and scrolls sideways
+   (.woocommerce_order_items_wrapper); the editor keeps to the screen's width and stays in view */
+@media screen and (max-width:782px){
+.sib-od-panel-wrap{position:sticky;inset-inline-start:12px;max-width:calc(100vw - 64px)}
+.sib-od-panel-inner{padding:12px 10px 14px}
+}

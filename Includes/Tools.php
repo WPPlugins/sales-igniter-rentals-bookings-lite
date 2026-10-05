@@ -31,7 +31,7 @@ class Tools {
     {
         if ( isset( $_SERVER['REQUEST_METHOD'] ) && $_SERVER['REQUEST_METHOD'] === 'POST' ) {
             check_admin_referer( 'sibooking_tools' );
-            if ( ! current_user_can( 'manage_options' ) ) {
+            if ( ! current_user_can( \Sibooking\Model\Capabilities::cap( \Sibooking\Model\Capabilities::ADMIN ) ) ) {
                 wp_die( esc_html__( 'You do not have permission to do that.', 'sales-igniter-rentals-bookings-lite' ) );
             }
             if ( ! self::devToolsEnabled() ) {

@@ -31,7 +31,7 @@ class BookingEditAssets {
     }
 
     public function enqueue() {
-        if ( ! self::is_screen() || ! current_user_can( 'manage_options' ) ) {
+        if ( ! self::is_screen() || ! current_user_can( \Sibooking\Model\Capabilities::cap( \Sibooking\Model\Capabilities::OPERATE ) ) ) {
             return;
         }
         $ver = function ( $path ) {

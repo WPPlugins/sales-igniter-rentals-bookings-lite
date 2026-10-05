@@ -33,6 +33,7 @@ final class Services {
             'Sibooking\\Admin\\AddOrderColumns'          => self::ADMIN,
             'Sibooking\\Admin\\AdminMenu'                => self::ADMIN,
             'Sibooking\\Admin\\DataRemovalSettings'      => self::ADMIN,
+            'Sibooking\\Admin\\Kits\\KitsPage'           => self::ADMIN, // Rentals > Theme Import / Export (rental themes, kit format)
             'Sibooking\\Admin\\RemindersSummary'         => self::ADMIN,
             'Sibooking\\Admin\\Upgrade'                  => self::ADMIN,
             'Sibooking\\Ajax\\CalendarReport'            => self::ADMIN,
@@ -40,6 +41,7 @@ final class Services {
             'Sibooking\\Ajax\\OrderDates'                => self::ADMIN,
             'Sibooking\\Includes\\BookingEditAssets'     => self::ADMIN,
             'Sibooking\\Includes\\Diagnostics'           => self::ADMIN,
+            'Sibooking\\Includes\\LegacyPricing'         => self::ADMIN, // the notice while legacy pricing is on
             'Sibooking\\Includes\\StaysSwitch'           => self::ADMIN, // the Days / Nights switch-over on the product screen
             'Sibooking\\Includes\\Tools'                 => self::ADMIN,
 
@@ -63,6 +65,7 @@ final class Services {
             'Sibooking\\Includes\\DatesCart'             => self::ALL,
             'Sibooking\\Includes\\EmailEvents'           => self::ALL,
             'Sibooking\\Includes\\FieldGroups'           => self::ALL,
+            'Sibooking\\Includes\\GroupedRentals'        => self::ALL, // one date picker for a grouped product's rental children
             'Sibooking\\Includes\\GuestsCart'            => self::ALL,
             'Sibooking\\Includes\\LoadAssets'            => self::ALL,
             'Sibooking\\Includes\\Order'                 => self::ALL,
@@ -82,6 +85,9 @@ final class Services {
             'Sibooking\\Integrations\\MakeOffer'         => self::ALL,
             'Sibooking\\Model\\AdminAlerts'              => self::ALL,
             'Sibooking\\Model\\CalendarStyle'            => self::ALL,
+            'Sibooking\\Model\\Pricing\\DiffCommand'     => self::ALL, // wp sibooking-pricing diff
+            'Sibooking\\Model\\Kits\\Cli'                => self::ALL, // wp sibooking-kit
+            'Sibooking\\Model\\Kits\\Runtime'            => self::ALL, // imported kits' patterns, fonts, style variation, page template
             'Sibooking\\Model\\Migrations'               => self::ALL,
             'Sibooking\\Model\\RentalTypes'              => self::ALL, // the Rental Type choices another plugin adds
             'Sibooking\\Model\\ResponseCache'            => self::ALL,

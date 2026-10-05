@@ -62,6 +62,8 @@ final class Log {
             /**
              * Whether info and debug lines reach the log. Errors and warnings always do.
              *
+             * @since 1.0.9
+             *
              * @param bool $on the Advanced > Debug logging setting, or the SIBOOKING_DEBUG constant
              */
             self::$debug = (bool) apply_filters( 'sibooking_debug_logging', $on );
@@ -102,6 +104,8 @@ final class Log {
             }
             /**
              * A line was written to the log (whatever the logger did with it).
+             *
+             * @since 1.0.9
              *
              * @param string $level   error | warning | info | debug
              * @param string $message

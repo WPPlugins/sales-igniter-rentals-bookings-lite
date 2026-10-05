@@ -74,12 +74,7 @@ class Guests {
 	 * @return int
 	 */
 	public static function fieldsId( $productId ) {
-		$productId = (int) $productId;
-		if ( $productId <= 0 ) {
-			return 0;
-		}
-		$parent = (int) wp_get_post_parent_id( $productId );
-		return $parent > 0 && 'product_variation' === get_post_type( $productId ) ? $parent : $productId;
+		return PricingSubject::of( $productId );
 	}
 
 	/** off | unit | person. A missing value (a never-saved product) is off. */
@@ -167,6 +162,8 @@ class Guests {
 		 *
 		 * Each row: key (guests|adults|children|infants|pets), label, note (an age note),
 		 * min, max (null = no limit), default, counts (toward the maximum and a seat).
+		 *
+		 * @since 1.0.9
 		 *
 		 * @param array $config
 		 * @param int   $id     the product (a variation's parent)
@@ -518,6 +515,8 @@ class Guests {
 		/**
 		 * More reasons a party cannot be booked.
 		 *
+		 * @since 1.0.9
+		 *
 		 * @param string[] $errors
 		 * @param array    $config
 		 * @param array    $guests
@@ -654,6 +653,8 @@ class Guests {
 		}
 		/**
 		 * Whether the admin lists show a Guests column.
+		 *
+		 * @since 1.0.9
 		 *
 		 * @param bool $uses
 		 */

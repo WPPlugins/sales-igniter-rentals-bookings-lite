@@ -84,6 +84,10 @@
 .sib-pane { background: var(--sib-card); border: 1px solid var(--sib-line); border-radius: calc(var(--sib-radius) + 4px); padding: 16px; box-shadow: 0 12px 32px rgba(16, 36, 61, .08); }
 .sib-pane-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; margin: 0 0 10px; min-height: 16px; }
 .sib-pane-head:empty { display: none; }
+/* with the step bar on (sibookingCalendarUi.js sets .sib-cal--steps) a date pane's heading row repeats it: no row, no
+   margin, its words kept for screen readers. The time pane keeps its opening hours and loses only the repeated name. */
+.sib-cal.sib-cal--steps .sib-pane:not(.sib-pane--time) > .sib-pane-head,
+.sib-cal.sib-cal--steps .sib-pane--time > .sib-pane-head .sib-h { position: absolute; inline-size: 1px; block-size: 1px; min-height: 0; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 .sib-hours { font-size: 12px; color: var(--sib-muted); }
 .sib-cal-mount { display: flex; justify-content: center; }
 .sib-placeholder { padding: 28px 12px; text-align: center; color: var(--sib-soft); font-size: 14px; border: 1px dashed var(--sib-line); border-radius: var(--sib-radius); }
@@ -96,10 +100,12 @@
 .sib-cal--inline .sib-stage[data-active="date"] .sib-pane--date,
 .sib-cal--inline .sib-stage[data-active="done"] .sib-pane--date,
 .sib-cal--inline .sib-stage[data-active="time"] .sib-pane--time { display: block; }
+/* a wide in-page calendar shows the date and the time side by side; the popup never does (its panel
+   is at most 480px wide while the container is the whole wrapper), so it picks the date first, then the time */
 @container sibcal (min-width: 640px) {
-    .sib-cal--inline.has-time .sib-stage { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: start; max-width: 760px; }
-    .sib-cal--inline.has-time .sib-steps, .sib-cal--inline.has-time .sib-summary { max-width: 760px; }
-    .sib-cal--inline.has-time .sib-pane--date, .sib-cal--inline.has-time .sib-pane--time { display: block; }
+    .sib-cal--inline.has-time:not(.sib-cal--popup) .sib-stage { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: start; max-width: 760px; }
+    .sib-cal--inline.has-time:not(.sib-cal--popup) .sib-steps, .sib-cal--inline.has-time:not(.sib-cal--popup) .sib-summary { max-width: 760px; }
+    .sib-cal--inline.has-time:not(.sib-cal--popup) .sib-pane--date, .sib-cal--inline.has-time:not(.sib-cal--popup) .sib-pane--time { display: block; }
 }
 
 /* ---------------------------------------------------------- flatpickr */
@@ -111,6 +117,14 @@
 .sib-fp .flatpickr-current-month .cur-month, .sib-fp .flatpickr-current-month .cur-year { font-weight: 700; color: var(--sib-navy); }
 .sib-fp .flatpickr-current-month .numInputWrapper span { display: none; }
 .sib-fp .flatpickr-current-month input.cur-year { pointer-events: none; }
+/* the year is flatpickr's number input; a theme's input styles (padding, height, border, a lighter weight,
+   Twenty Twenty-Five's and Astra's input[type=number]) set it lower than the month: one baseline, the month's
+   size and weight. It is shown, not typed (the arrows change the month), so no spinner. */
+.sib-fp .flatpickr-current-month { align-items: baseline; line-height: 1.25; }
+.sib-fp.sib-fp .flatpickr-current-month span.cur-month { margin: 0; padding: 0; font: inherit; font-weight: 700; line-height: inherit; color: var(--sib-navy); }
+.sib-fp.sib-fp .flatpickr-current-month .numInputWrapper { display: inline-block; inline-size: auto; block-size: auto; margin: 0; padding: 0; line-height: inherit; }
+.sib-fp.sib-fp .flatpickr-current-month input.cur-year { display: inline-block; box-sizing: content-box; inline-size: 4ch; min-inline-size: 0; block-size: auto; min-block-size: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; outline: none; font: inherit; font-size: inherit; font-weight: 700; line-height: inherit; letter-spacing: inherit; color: var(--sib-navy); vertical-align: baseline; text-align: start; -moz-appearance: textfield; appearance: textfield; }
+.sib-fp.sib-fp .flatpickr-current-month input.cur-year::-webkit-outer-spin-button, .sib-fp.sib-fp .flatpickr-current-month input.cur-year::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .sib-fp .flatpickr-months .flatpickr-prev-month, .sib-fp .flatpickr-months .flatpickr-next-month { top: 0; height: 34px; width: 34px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 1px solid var(--sib-line); background: var(--sib-card); color: var(--sib-navy); fill: var(--sib-navy); }
 .sib-fp .flatpickr-months .flatpickr-prev-month:hover svg, .sib-fp .flatpickr-months .flatpickr-next-month:hover svg { fill: var(--sib-accent); }
 .sib-fp .flatpickr-months .flatpickr-prev-month svg, .sib-fp .flatpickr-months .flatpickr-next-month svg { width: 13px; height: 13px; }
@@ -257,6 +271,11 @@
 .sib-rental-total-qty { font-weight: 400; }
 .sib-rental-total-amount { font-size: 20px; font-weight: 700; color: var(--sib-accent, #0274be); margin-inline-start: auto; }
 .sib-rental-total-amount .woocommerce-Price-amount { color: inherit; }
+/* notes about that price (Ajax\Price::notes(), sibooking_price_quote_notes): an empty box takes no room */
+.sib-quote-notes { margin: 0; padding: 0; }
+.sib-quote-note { margin: 0 0 14px; font-size: 13.5px; line-height: 1.45; color: var(--sib-muted, #5b6b7f); }
+.sib-rental-total.is-in + .sib-quote-notes .sib-quote-note:first-child { margin-block-start: -6px; }
+.sib-quote-note + .sib-quote-note { margin-block-start: -10px; }
 
 /* =============================================================================
    The pricing card ("Modern Pricing", Calendar Styler > Product page layout),
@@ -453,3 +472,34 @@ form.cart div.sib-rb-view > .single_add_to_cart_button.button.alt { display: blo
 .sib-rb-qty { margin: 16px 0 0; }
 .sib-rb-note { margin: 8px 0 0; font-size: 13px; color: var(--sib-muted, inherit); }
 
+
+/* ---- A variable, composite or bundle rental (Includes\Calendar::open_options_gate(), variation.js,
+   sibooking-selection.js): the calendar is the chosen variation's or parts', so until they are chosen and
+   their availability is in, the box shows a line instead of it.
+   data-sib-gate: choose | loading | ready | error | unavailable (a chosen part has no stock). */
+.sib-options-gate > .sib-options-needed,
+.sib-options-gate > .sib-options-loading,
+.sib-options-gate > .sib-options-unavailable,
+.sib-options-gate > .sib-options-error { display: none; margin-block: 0 0.75em; padding-block: 10px; padding-inline: 14px; border-radius: var(--sib-radius, 10px); background: var(--sib-ground, #f6f8fb); color: var(--sib-ink, #1f2a37); font-size: 14px; line-height: 1.4; }
+.sib-options-gate > .sib-options-error,
+.sib-options-gate > .sib-options-unavailable { background: var(--sib-warn-bg, #fef3e7); color: var(--sib-warn, #b8560d); }
+.sib-options-gate[data-sib-gate="choose"] > .sib-options-needed,
+.sib-options-gate[data-sib-gate="loading"] > .sib-options-loading,
+.sib-options-gate[data-sib-gate="error"] > .sib-options-error,
+.sib-options-gate[data-sib-gate="unavailable"] > .sib-options-unavailable { display: block; }
+.sib-options-gate:not([data-sib-gate="ready"]) > :not(.sib-options-needed):not(.sib-options-loading):not(.sib-options-error):not(.sib-options-unavailable):not(noscript) { display: none !important; }
+
+/* ---- A grouped product's rental children (Includes\GroupedRentals, sibooking-grouped.js): under each
+   child's price, whether it is free on the picked dates and what it costs for them */
+.sib-grouped-status { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-block: 6px 0; padding-block: 4px; padding-inline: 8px; border-radius: 6px; font-size: 13px; line-height: 1.35; transition: opacity .15s; }
+.sib-grouped-status[hidden] { display: none; }
+.sib-grouped-status.is-ok { background: var(--sib-ok-bg, #e7f6ec); color: var(--sib-ok, #166534); }
+.sib-grouped-status.is-short { background: var(--sib-warn-bg, #fef3e7); color: var(--sib-warn, #b8560d); }
+.sib-grouped-status.is-none { background: #fdecec; color: #9f1c1c; }
+.sib-grouped-status.is-checking { opacity: .55; }
+.sib-grouped-head { font-weight: 700; }
+.sib-grouped-price { color: var(--sib-ink, #1f2a37); }
+.sib-grouped-why { flex-basis: 100%; }
+tr.sib-grouped-unavailable .woocommerce-grouped-product-list-item__label { opacity: .65; }
+.woocommerce-grouped-product-list .quantity.is-off input { opacity: .5; cursor: not-allowed; }
+.sib-grouped-own { white-space: nowrap; }

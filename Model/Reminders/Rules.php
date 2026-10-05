@@ -81,6 +81,8 @@ class Rules {
 		 * with its own repeater, anchor, email and wording (see Rules::kinds() for the
 		 * keys); the two here are always there.
 		 *
+		 * @since 1.0.9
+		 *
 		 * @param array $kinds kind => definition
 		 */
 		$filtered = apply_filters( 'sibooking_reminder_kinds', $kinds );
@@ -129,6 +131,8 @@ class Rules {
 		 *
 		 * A channel add-on (SMS, WhatsApp) adds or filters rules here rather than
 		 * reading the repeaters itself.
+		 *
+		 * @since 1.0.5
 		 *
 		 * @param Rule[] $rules
 		 */

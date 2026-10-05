@@ -59,6 +59,8 @@ class CartAvailability {
         /**
          * Whether the cart's rental lines are re-checked before checkout.
          *
+         * @since 1.0.9
+         *
          * @param bool $enabled
          */
         if ( ! apply_filters( 'sibooking_validate_cart_availability', true ) ) {
@@ -70,17 +72,21 @@ class CartAvailability {
         /**
          * Log the refusals the whole-cart check would make and refuse nothing.
          *
+         * @since 1.0.9
+         *
          * @param bool $logOnly
          */
         $logOnly = (bool) apply_filters( 'sibooking_cart_availability_log_only', false );
         foreach ( self::problems( WC()->cart ) as $problem ) {
             Log::warning( 'Cart refused at checkout: ' . $problem['reason'], [
+                'line'    => $problem['key'],
                 'product' => $problem['product'],
                 'start'   => $problem['start'],
                 'end'     => $problem['end'],
                 'qty'     => $problem['qty'],
                 'free'    => $problem['free'] ?? '',
                 'logOnly' => $logOnly,
+                'error'   => $problem['error'] ?? '',
             ] );
             if ( ! $logOnly ) {
                 wc_add_notice( $problem['message'], 'error' );
@@ -93,7 +99,7 @@ class CartAvailability {
      * rental is removed from the cart here (and reported).
      *
      * @param \WC_Cart $cart
-     * @return array[] each: key, product, reason (stock|start|closed|not-rental), message, start, end, qty, free
+     * @return array[] each: key, product, reason (stock|start|closed|not-rental|dates|a length rule), message, start, end, qty, free
      */
     public static function problems( $cart ) {
         $problems  = [];
@@ -170,6 +176,8 @@ class CartAvailability {
              * Whether the base plugin checks this cart line. An add-on that checks some
              * lines itself answers false for them, so the customer is refused once.
              *
+             * @since 1.0.9
+             *
              * @param bool  $check
              * @param array $line      key, pid, variation, stock (the pool id), name, from, to, qty
              * @param array $cart_item
@@ -180,11 +188,22 @@ class CartAvailability {
             try {
                 $window = Validation::bufferedWindow( $pid, $line['from'], $line['to'] );
             } catch ( \Throwable $e ) {
-                continue; // unparseable dates: add-to-cart validation never let such a line in
+                // ERR-02: a line whose dates cannot be read is refused, not skipped -- skipping
+                // let it through the whole-cart check unchecked (add-to-cart validation should
+                // never have let it in, so something else wrote it)
+                $problems[] = self::problem( $line, 'dates', sprintf(
+                    /* translators: 1: product name, 2: the rule, e.g. "The minimum rental length is 2 days" */
+                    __( 'The dates chosen for %1$s can no longer be booked: %2$s. Remove it from your cart and choose new dates.', 'sales-igniter-rentals-bookings-lite' ),
+                    $name,
+                    __( 'Those dates could not be read', 'sales-igniter-rentals-bookings-lite' )
+                ) ) + [ 'error' => $e->getMessage() ];
+                continue;
             }
             /**
              * The window a cart line will hold once booked, as [ start, end ] (Y-m-d H:i:s),
              * buffered the way Includes\Order writes the booking row.
+             *
+             * @since 1.0.9
              *
              * @param string[] $window
              * @param array    $line
@@ -201,19 +220,19 @@ class CartAvailability {
         return $lines;
     }
 
-    /** The earliest start and the closed days, as add-to-cart enforces them. @return array|null */
+    /**
+     * The earliest start, the closed days and the length, as add-to-cart enforces them
+     * (Model\Availability; the stock is counted for all the product's lines at once below).
+     *
+     * @return array|null
+     */
     private static function dateProblem( array $line ) {
-        $config = new CalendarConfig();
-        try {
-            $start   = new Carbon( $line['from'] );
-            $minDate = new Carbon( $config->getStartDatePadding( $line['pid'] ) );
-        } catch ( \Throwable $e ) {
-            return null;
-        }
-        if ( strpos( $line['from'], ' ' ) === false ) {
-            $minDate = $minDate->startOfDay();
-        }
-        if ( $start->lessThan( $minDate ) ) {
+        $reasons = \Sibooking\Model\Availability::check( $line['pid'], $line['from'], $line['to'], $line['qty'], [
+            'source'   => 'cart_check',
+            'skip'     => [ \Sibooking\Model\Availability::STOCK ],
+            'stock_id' => $line['variation'] ? $line['variation'] : $line['pid'],
+        ] );
+        if ( isset( $reasons[ \Sibooking\Model\Availability::TOO_EARLY ] ) ) {
             return self::problem( $line, 'start', sprintf(
                 /* translators: 1: product name, 2: the rental's start */
                 __( 'The dates chosen for %1$s start on %2$s, which can no longer be booked. Remove it from your cart and choose new dates.', 'sales-igniter-rentals-bookings-lite' ),
@@ -221,16 +240,20 @@ class CartAvailability {
                 \Sibooking\Model\UtilityDate::localizeDate( $line['from'] )
             ) );
         }
-        $disabled  = new DisabledDates();
-        $validator = new Validation();
-        $closed    = $validator->validate_disabled_dates( [ $line['from'], $line['to'] ], $line['pid'], $disabled->get_disabled_dates_by_product( $line['pid'], true, 'both' ) )
-            || $validator->validate_disabled_dates( [ $line['from'], $line['from'] ], $line['pid'], $disabled->get_disabled_dates_by_product( $line['pid'], true, 'start' ) )
-            || $validator->validate_disabled_dates( [ $line['to'], $line['to'] ], $line['pid'], $disabled->get_disabled_dates_by_product( $line['pid'], true, 'end' ) );
-        if ( $closed ) {
+        if ( isset( $reasons[ \Sibooking\Model\Availability::CLOSED ] ) ) {
             return self::problem( $line, 'closed', sprintf(
                 /* translators: %s: product name */
                 __( 'The store is now closed on the start or end date chosen for %s. Remove it from your cart and choose new dates.', 'sales-igniter-rentals-bookings-lite' ),
                 $line['name']
+            ) );
+        }
+        foreach ( $reasons as $reason => $message ) {
+            // the length (AVAIL-03) or a reason an add-on added: the rule's own words
+            return self::problem( $line, $reason, sprintf(
+                /* translators: 1: product name, 2: the rule, e.g. "The minimum rental length is 2 days" */
+                __( 'The dates chosen for %1$s can no longer be booked: %2$s. Remove it from your cart and choose new dates.', 'sales-igniter-rentals-bookings-lite' ),
+                $line['name'],
+                rtrim( $message, '.' )
             ) );
         }
         return null;

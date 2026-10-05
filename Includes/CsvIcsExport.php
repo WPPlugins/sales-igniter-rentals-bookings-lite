@@ -9,6 +9,12 @@ class CsvIcsExport {
 
     public $bookings;
 
+    /** @var int booking rows read per query (DEAD-03: the feed used to load the whole table at once) */
+    public $pageSize = 500;
+
+    /** @var string[] product id => name, for one feed */
+    private $names = [];
+
     public function __construct(){
         $this->bookings = new Bookings();
     }
@@ -37,7 +43,6 @@ class CsvIcsExport {
             wp_die( esc_html__( 'This calendar feed link is not valid. Copy the ICS feed link again from Rentals > Calendar.', 'sales-igniter-rentals-bookings-lite' ), '', [ 'response' => 403 ] );
         }
 
-        $bookings = $this->bookings->getAllBookings();
         $calendar = \Sibooking\Vendor\Spatie\IcalendarGenerator\Components\Calendar::create();
 
         // timezone follows wordpress timezone in settings > general
@@ -45,8 +50,8 @@ class CsvIcsExport {
         $calendar->timezone($timezone);
         //$calendar->withoutTimezone();
 
-        // combine bookings with same order id and convert objects to arrays
-        $bookings = $this->combine_bookings($bookings);
+        // one entry per order, the table read a page at a time
+        $bookings = $this->feed_bookings();
 
         $events = [];
         foreach ($bookings as $booking){
@@ -68,6 +73,13 @@ class CsvIcsExport {
 
         $export_type = 'ical';
         $filename = 'icalexport.ics';
+        /**
+         * The HTTP headers of the bookings calendar export download.
+         *
+         * @since 1.0.2
+         *
+         * @param array $headers name => value
+         */
         $headers = apply_filters( 'sibooking_export_bookings_headers', array(
             'Content-type'        => $export_type === 'ical' ? 'text/calendar' : 'text/csv',
             'charset'             => 'utf-8',
@@ -107,19 +119,56 @@ class CsvIcsExport {
         return false;
     }
 
-    public function combine_bookings($bookings){
-        $combined_bookings = [];
-        foreach ($bookings as $key=>$booking){
-            $product = wc_get_product($booking->product_id);
-            if(!isset($combined_bookings[$booking->order_id])){
-                $combined_bookings[$booking->order_id] = (array)$booking;
-                $combined_bookings[$booking->order_id]['description'] = $booking->quantity.' x '.$product->get_name();
-            } else {
-                $combined_bookings[$booking->order_id]['description'] .= "\n" . $booking->quantity.' x '.$product->get_name();
+    /**
+     * The feed's entries: one per order (its first booking row as an array, its lines
+     * joined in 'description'), read from the bookings table a page at a time.
+     *
+     * @param int $afterId start after this booking id (0: the whole table)
+     * @return array[] order id => entry
+     */
+    public function feed_bookings( $afterId = 0 ) {
+        $combined = [];
+        $after    = (int) $afterId;
+        do {
+            $page = $this->bookings->bookingsAfter( $after, $this->pageSize );
+            if ( $page ) {
+                $after    = (int) end( $page )->booking_id;
+                $combined = $this->combine_bookings( $page, $combined );
             }
+        } while ( count( $page ) >= $this->pageSize );
+        return $combined;
+    }
 
+    /**
+     * Booking rows combined per order id, the order's lines joined in 'description'.
+     *
+     * @param object[] $bookings
+     * @param array[]  $combined_bookings entries so far (a page continues the last one)
+     * @return array[] order id => entry
+     */
+    public function combine_bookings( $bookings, array $combined_bookings = [] ){
+        foreach ( $bookings as $booking ) {
+            $line = $booking->quantity . ' x ' . $this->product_name( (int) $booking->product_id );
+            if ( ! isset( $combined_bookings[ $booking->order_id ] ) ) {
+                $combined_bookings[ $booking->order_id ]                = (array) $booking;
+                $combined_bookings[ $booking->order_id ]['description'] = $line;
+            } else {
+                $combined_bookings[ $booking->order_id ]['description'] .= "\n" . $line;
+            }
         }
         return $combined_bookings;
+    }
+
+    /**
+     * A product's name, once per feed. A booking of a deleted product used to stop the
+     * whole feed with a fatal error; it shows as "#<id>" now.
+     */
+    private function product_name( $productId ) {
+        if ( ! isset( $this->names[ $productId ] ) ) {
+            $product                   = wc_get_product( $productId );
+            $this->names[ $productId ] = $product ? $product->get_name() : '#' . $productId;
+        }
+        return $this->names[ $productId ];
     }
 
 

@@ -55,6 +55,14 @@ class InventoryArray {
      * future. Without the window the product page loaded every booking ever made.
      */
     public function getUpcomingInventoryArrayForProductId(int $product_id, array $exclude_order_id = []){
+        /**
+         * How many days back the product page's calendar loads bookings (the future is open-ended); at least 1.
+         *
+         * @since 1.0.8
+         *
+         * @param int $days       default InventoryArray::CALENDAR_HISTORY_DAYS
+         * @param int $product_id
+         */
         $days  = max(1, (int) apply_filters('sibooking_calendar_history_days', self::CALENDAR_HISTORY_DAYS, $product_id));
         $start = wp_date('Y-m-d 00:00:00', time() - $days * DAY_IN_SECONDS);
 
@@ -165,9 +173,14 @@ class InventoryArray {
      * and distribution, so they can be fed straight back through the sweep-line builder
      * together with the new reservation. A negative $quantity cancels.
      *
+     * No production caller (DEAD-02); kept for one release because the build-strategy tests
+     * use it as a second answer.
+     *
+     * @deprecated 1.0.13 Build the array from the table with getInventoryArrayForProductId().
+     *
      * @return array the updated, normalized, compacted inventory array
      */
-    public function addToInventoryArray($startDateWithTurnover, $endDateWithTurnover, $quantity, array $currentInventory = null, $type = 'o'): array
+    public function addToInventoryArray($startDateWithTurnover, $endDateWithTurnover, $quantity, ?array $currentInventory = null, $type = 'o'): array
     {
         $rows = [];
         foreach ((array) $currentInventory as $interval) {
@@ -200,17 +213,16 @@ class InventoryArray {
         $bufferBefore = $bufferObj->getBufferBefore($product_id);
         $bufferAfter = $bufferObj->getBufferAfter($product_id);
 
+        // exact minutes, each buffer in its own unit (Model\Turnover, as Model\Buffer writes them)
+        $beforeMinutes = Turnover::ofBuffer($bufferBefore);
+        $afterMinutes = Turnover::ofBuffer($bufferAfter);
+
         foreach($inventoryArray as $key=>$inventoryItem){
             $start = new Carbon($inventoryItem['s']);
             $end = new Carbon($inventoryItem['e']);
-            if(!empty($bufferBefore['quantity']) && !empty($bufferBefore['type'])){
-                // the before-buffer's own unit, not the after-buffer's
-                Utility::subCarbonInterval($start,$bufferBefore['quantity'],$bufferBefore['type']);
-            }
+            Turnover::walk($start, $beforeMinutes, -1);
             $inventoryArray[$key]['s'] = $start->format('Y-m-d H:i');
-            if(!empty($bufferAfter['quantity']) && !empty($bufferAfter['type'])){
-                Utility::addCarbonInterval($end,$bufferAfter['quantity'],$bufferAfter['type']);
-            }
+            Turnover::walk($end, $afterMinutes, 1);
             $inventoryArray[$key]['e'] = $end->format('Y-m-d H:i');
         }
 
@@ -231,7 +243,7 @@ class InventoryArray {
      * @return array
      */
 
-    public function createOrUpdateInventoryArray($startDateWithTurnover, $endDateWithTurnover, $quantity, array $currentInventory=null, $type="o")
+    public function createOrUpdateInventoryArray($startDateWithTurnover, $endDateWithTurnover, $quantity, ?array $currentInventory=null, $type="o")
     {
         $quantity = (int) $quantity;
         /** @var array $updatedInventory */
@@ -420,31 +432,25 @@ class InventoryArray {
     }
 
     /**
-     * Cancels reservation quantity, but this is actually used for editing a reservation
+     * Legacy, a no-op since 1.0.13 (DEAD-02). Removed in a later release.
      *
-     * @param $productid
-     * @param $qtyToCancel
-     * @param $startDateWithTurnover
-     * @param $endDateWithTurnover
-     * @param $updateBookingsTable
+     * @deprecated 2026-09-08 The bookings table is the source of truth; deleting or
+     * updating the booking row is all a cancellation needs.
+     *
+     * @param int    $productid
+     * @param int    $qtyToCancel
+     * @param string $startDateWithTurnover
+     * @param string $endDateWithTurnover
+     * @param bool   $updateBookingsTable
      * @return void
      */
-    /**
-     * @deprecated 2026-09-08 The bookings table is the source of truth; deleting or
-     * updating the booking row is all a cancellation needs. Kept so add-ons calling it
-     * keep working: it refreshes the legacy cached copy from the table.
-     */
     public function cancelReservationQty($productid, $qtyToCancel, $startDateWithTurnover, $endDateWithTurnover, $updateBookingsTable = false){
-        $this->refreshCachedInventoryArray((int) $productid);
+        _deprecated_function( __METHOD__, '1.0.13' );
     }
 
     /** @deprecated 2026-09-08 see cancelReservationQty() */
     public function cancelReservationQtyByBookingId($bookingId){
-        $booking = $this->bookings->getBookingById($bookingId);
-        if(empty($booking)){
-            return;
-        }
-        $this->refreshCachedInventoryArray((int) $booking->product_id);
+        _deprecated_function( __METHOD__, '1.0.13' );
     }
 
     /**
@@ -457,50 +463,36 @@ class InventoryArray {
     }
 
     /**
-     * Legacy writer. Nothing reads the cached copy any more; it is still written, as
-     * plain post meta under the name the old hidden field used, so the value stays
-     * inspectable (get_post_meta() and get_field() by name both return it). There is
-     * no field behind it now, so the ACF reference row pointing at the old one goes.
+     * Legacy writer, a no-op since 1.0.13 (DEAD-02): nothing reads the cached copy, the
+     * bookings table is the truth. Removed in a later release.
+     *
+     * @deprecated 1.0.13 Write the booking row (\Sibooking\Model\Bookings); there is no cache to update.
      */
     public function updateCachedInventoryArray($productId,$inventoryArray){
-        update_post_meta((int) $productId, 'sibooking_inventory_array', $inventoryArray);
-        delete_post_meta((int) $productId, '_sibooking_inventory_array');
-    }
-
-    /** Rebuild the legacy cached copy from the bookings table. */
-    public function refreshCachedInventoryArray(int $productId){
-        $this->updateCachedInventoryArray($productId, $this->getInventoryArrayForProductId($productId));
+        _deprecated_function( __METHOD__, '1.0.13' );
     }
 
     /**
-     * Is needed because we want unique intervals.
+     * Legacy, a no-op since 1.0.13 (DEAD-02).
      *
-     * Also this method deleted 0 quantity or less intervals (in case of qty cancellations)
+     * @deprecated 1.0.13 There is no cache to rebuild.
+     */
+    public function refreshCachedInventoryArray(int $productId){
+        _deprecated_function( __METHOD__, '1.0.13' );
+    }
+
+    /**
+     * Turns a list of intervals that may overlap into one whose intervals do not, and drops
+     * intervals with a quantity of 0 or less (cancellations).
      *
-     * If there are 2 overlapping dates, the quantity for the overlapping period
-     * should be the higher of the 2 quantities, the duplicate overlapping period should be removed
+     * One overlap is resolved per pass, in the order the sorted list meets it: the two intervals
+     * are replaced by their intersection at the HIGHER of the two quantities (not their sum) and
+     * the leftover piece(s) of each at its own quantity, appended at the end -- so the result is
+     * not sorted. Every piece keeps the first interval's 'd'.
      *
-     * $updatedInventory =
-     * [
-     *  's' => '2022-01-01 00:00',
-     *  'e' => '2022-01-03 00:00',
-     *  'q' => 1
-     * ]
-     * [
-     *  's' => '2022-01-02 00:00',
-     *  'e' => '2022-01-04 00:00',
-     *  'q' => 2
-     * ]
+     * Jan 1-3 q1 and Jan 2-4 q2 become Jan 2-3 q2, Jan 1-2 q1, Jan 3-4 q2.
      *
-     * example:
-     *
-     * Jan 1 - 3 quantity 1
-     * Jan 2 - 4 quantity 2
-     *
-     * should return:
-     *
-     * Jan 1 - 2 quantity 1
-     * Jan 2 - 4 quantity 3
+     * Rows are [ 's' => 'Y-m-d H:i', 'e' => 'Y-m-d H:i', 'q' => int, 'd' => distribution ].
      *
      * @param array $updatedInventory
      *
@@ -508,139 +500,107 @@ class InventoryArray {
      */
     public function normalizeInventory($updatedInventory)
     {
-        /**
-         * first we sort the dates by start and end
-         */
-        usort($updatedInventory, function ($aVal, $bVal) {
-            $diff = strtotime($aVal['s'] . ':00') - strtotime($bVal['s'] . ':00');
-            if ($diff !== 0) {
-                return $diff;
-            } else {
-                return strtotime($aVal['e'] . ':00') - strtotime($bVal['e'] . ':00');
+        $intervals = $this->sortedByStartThenEnd($updatedInventory);
+        // one pass resolves at most one overlapping pair, so the ceiling grows with the list
+        $passLimit = max(20, count($intervals) * 20);
+
+        for ($pass = 1; ; $pass++) {
+            $changed = $this->resolveFirstConflict($intervals);
+            // the next pass walks the list by position: close the holes the unsets left
+            $intervals = array_values($intervals);
+            // a lone cancelled interval is never reached by the pairwise walk
+            if (count($intervals) === 1 && $intervals[0]['q'] <= 0) {
+                unset($intervals[0]);
             }
-        });
-        $overlaps = false;
-        /**
-         * we search for 2 intersecting dates we create the intervals and we exclude them.
-         * The idea is to have unique intervals
-         * For example we have start-> 9 end-> 13 and start->9 and end->11.
-         * the intersection will give start->9 end->11 and start->11 end->13 2 unique intervals
-         */
-        $keyDel = -1;
-        // one pass resolves at most one overlapping pair, so the ceiling has to grow
-        // with the number of intervals or large inventories stop half normalized
-        $iterationLimit = max(20, count($updatedInventory) * 20); // Limit to prevent infinite recursion
-        $iterations = 0;
-
-        do {
-            // both are answers about this pass only; leaving the previous pass's
-            // values in place re-deletes intervals that are still in use
-            $overlaps = false;
-            $keyDel   = -1;
-
-            for ($date1key = 0, $jValMax = count($updatedInventory); $date1key < $jValMax - 1; $date1key++) {
-                for ($date2key = $date1key + 1, $iValMax = count($updatedInventory); $date2key < $iValMax; $date2key++) {
-                    if ($updatedInventory[$date1key]['q'] <= 0) {
-                        $keyDel = $date1key;
-                        break;
-                    }
-                    if ($updatedInventory[$date2key]['q'] <= 0) {
-                        $keyDel = $date2key;
-                        break;
-                    }
-                    /** @var Period $reservationPeriod */
-                    $date1Period = new Period(
-                        $updatedInventory[$date1key]['s'] . ':00',
-                        $updatedInventory[$date1key]['e'] . ':00'
-                    );
-                    /** @var Period $reservationPeriod */
-                    $date2Period = new Period(
-                        $updatedInventory[$date2key]['s'] . ':00',
-                        $updatedInventory[$date2key]['e'] . ':00'
-                    );
-
-                    $qtyDate1 = $updatedInventory[$date1key]['q'];
-                    $qtyDate2 = $updatedInventory[$date2key]['q'];
-                    if ($date1Period->overlaps($date2Period)) {
-
-                        /** @var Period $intersectionPeriod */
-                        $intersectionPeriod = $date1Period->intersect($date2Period);
-
-
-                        $updatedInventory[] = [
-                            'q' => max($qtyDate1, $qtyDate2),
-                            'd' => $updatedInventory[$date1key]['d'],
-                            's' => $intersectionPeriod->getStartDate()->format('Y-m-d H:i'),
-                            'e' => $intersectionPeriod->getEndDate()->format('Y-m-d H:i'),
-                        ];
-
-                        /**
-                         * We make the difference of the periods for the non overlapping ones
-                         * The reserved qtys will be the same
-                         */
-                        $diffPeriodArray = $date1Period->diff($date2Period);
-                        /** @var Period|null $diffPeriod */
-                        foreach ($diffPeriodArray as $diffPeriod) {
-                            /**
-                             * Period::diff() pads its result with nulls: [null, null] when the two
-                             * periods are identical and [Period, null] when they share a boundary.
-                             * Those slots have no leftover range to record, the intersection
-                             * segment appended above already covers the whole span.
-                             */
-                            if (!$diffPeriod instanceof Period) {
-                                continue;
-                            }
-                            $qtyDate1 = $updatedInventory[$date2key]['q'];
-                            if ($date1Period->overlaps($diffPeriod)) {
-                                $qtyDate1 = $updatedInventory[$date1key]['q'];
-                            }
-                            $updatedInventory[] = [
-                                'q' => $qtyDate1,
-                                'd' => $updatedInventory[$date1key]['d'],
-                                's' => $diffPeriod->getStartDate()->format('Y-m-d H:i'),
-                                'e' => $diffPeriod->getEndDate()->format('Y-m-d H:i'),
-                            ];
-                        }
-                        $overlaps = true;
-                        break;
-                    }
-                }
-                if ($overlaps || $keyDel !== -1) {
-                    break;
-                }
-            }
-
-            // If there is overlap we remove the original periods since we already added new intersecting and diff periods
-            if ($overlaps) {
-                unset($updatedInventory[$date1key]);
-                unset($updatedInventory[$date2key]);
-            }
-            if ($keyDel !== -1) {
-                unset($updatedInventory[$keyDel]);
-            }
-
-            /**
-             * The loops above walk the array by position, so the holes the unsets
-             * leave behind have to be closed before the next pass reads it.
-             */
-            $updatedInventory = array_values($updatedInventory);
-
-            // a lone cancelled interval is never reached by the pairwise loops above
-            if (count($updatedInventory) === 1 && $updatedInventory[0]['q'] <= 0) {
-                unset($updatedInventory[0]);
-            }
-
-            $iterations++;
-            if ($iterations >= $iterationLimit) {
+            if ($pass >= $passLimit) {
                 // a safety valve that should never fire; worth a line in WooCommerce > Status > Logs when it does
                 if ( function_exists( 'wc_get_logger' ) ) {
                     wc_get_logger()->warning( 'Infinite loop detected in normalizeInventory', [ 'source' => 'sibooking' ] );
                 }
                 break;
             }
-        }  while ($overlaps || $keyDel !== -1);
+            if (!$changed) {
+                break;
+            }
+        }
 
-        return $updatedInventory;
+        return $intervals;
+    }
+
+    /** The intervals by start, then by end. */
+    private function sortedByStartThenEnd($intervals)
+    {
+        usort($intervals, function ($aVal, $bVal) {
+            $diff = strtotime($aVal['s'] . ':00') - strtotime($bVal['s'] . ':00');
+            if ($diff !== 0) {
+                return $diff;
+            }
+            return strtotime($aVal['e'] . ':00') - strtotime($bVal['e'] . ':00');
+        });
+        return $intervals;
+    }
+
+    /**
+     * Walks the pairs in order and fixes the first problem found: an interval with a quantity
+     * of 0 or less is removed, two overlapping intervals are replaced by their pieces
+     * (appendOverlapPieces()). Leaves holes in the keys. False when there was nothing to fix.
+     */
+    private function resolveFirstConflict(array &$intervals): bool
+    {
+        $count = count($intervals);
+        for ($first = 0; $first < $count - 1; $first++) {
+            for ($second = $first + 1; $second < $count; $second++) {
+                if ($intervals[$first]['q'] <= 0) {
+                    unset($intervals[$first]);
+                    return true;
+                }
+                if ($intervals[$second]['q'] <= 0) {
+                    unset($intervals[$second]);
+                    return true;
+                }
+                $firstPeriod = new Period($intervals[$first]['s'] . ':00', $intervals[$first]['e'] . ':00');
+                $secondPeriod = new Period($intervals[$second]['s'] . ':00', $intervals[$second]['e'] . ':00');
+                if ($firstPeriod->overlaps($secondPeriod)) {
+                    $this->appendOverlapPieces($intervals, $first, $second, $firstPeriod, $secondPeriod);
+                    unset($intervals[$first], $intervals[$second]);
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Appends what two overlapping intervals become: the intersection at the higher quantity,
+     * then each leftover piece at the quantity of the interval it belongs to. Period::diff()
+     * pads its answer with nulls ([null, null] for identical periods, [Period, null] when they
+     * share a boundary): those slots have no leftover, the intersection covers the span.
+     */
+    private function appendOverlapPieces(array &$intervals, int $first, int $second, Period $firstPeriod, Period $secondPeriod): void
+    {
+        $intervals[] = $this->piece(
+            max($intervals[$first]['q'], $intervals[$second]['q']),
+            $intervals[$first]['d'],
+            $firstPeriod->intersect($secondPeriod)
+        );
+        foreach ($firstPeriod->diff($secondPeriod) as $leftover) {
+            if (!$leftover instanceof Period) {
+                continue;
+            }
+            $quantity = $firstPeriod->overlaps($leftover) ? $intervals[$first]['q'] : $intervals[$second]['q'];
+            $intervals[] = $this->piece($quantity, $intervals[$first]['d'], $leftover);
+        }
+    }
+
+    /** One inventory row for a period. */
+    private function piece($quantity, $distribution, Period $period): array
+    {
+        return [
+            'q' => $quantity,
+            'd' => $distribution,
+            's' => $period->getStartDate()->format('Y-m-d H:i'),
+            'e' => $period->getEndDate()->format('Y-m-d H:i'),
+        ];
     }
 
     /**

@@ -43,6 +43,8 @@ class PendingHold {
          * default, holds them until the order is cancelled, fails or is refunded (Kevin's
          * answer to the stability review's Q2: manual payments).
          *
+         * @since 1.0.9
+         *
          * @param int       $minutes
          * @param \WC_Order $order
          */

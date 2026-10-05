@@ -59,6 +59,8 @@ class ActivateDeactivate {
         /**
          * The base table exists: add-ons create theirs (send / return / serials) here.
          *
+         * @since 1.0.2
+         *
          * @param string $collate the charset/collation clause to append
          */
         do_action( 'sibooking_create_tables', $collate );

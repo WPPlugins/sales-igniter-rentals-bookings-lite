@@ -44,7 +44,11 @@ if ( ! defined( 'ABSPATH' ) ) {
         <?php endif; ?>
 
         <?php
-        /** Add-ons put their own developer cards here (the REST API tester). */
+        /**
+         * Add-ons put their own developer cards here (the REST API tester).
+         *
+         * @since 1.0.2
+         */
         do_action( 'sibooking_tools_page' );
         ?>
 

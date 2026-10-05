@@ -148,6 +148,61 @@ class CalendarConfig {
 
     }
 
+    /**
+     * The earliest moment a NEW rental of this product may start ('Y-m-d H:i:s', the store's
+     * wall clock), as the Magento extension decides it (its FirstAvailable\Finder "lead"):
+     * the later of
+     *
+     *  - the start date padding, counted from now (getStartDatePadding(), unchanged), and
+     *  - the new rental's own Turnover Before, counted from now (1.0.13): the unit needs its
+     *    setup time before the rental starts, and the setup cannot begin in the past. A
+     *    turnover in minutes or hours is exact minutes (Model\Turnover::walk(), add-to-cart's
+     *    rule); a stay of nights counts it in whole days, as its availability does
+     *    (Model\Stay::wholeDays()).
+     *
+     * The calendar's minDate, add-to-cart's "The start date is too early"
+     * (Model\Availability::tooEarly()), the cached-page refresh, a grouped page's picker and
+     * the add-on's catalogue search all read this one answer. A date-only rental compares
+     * days with it, so a 1-day Turnover Before makes tomorrow the first start whatever the
+     * hour; a time-of-day rental compares the minute. The settings are those of the product
+     * the cart checks (a variation's parent; a composite or bundle itself). Woo has no "hour
+     * for next day" cut-off to combine it with.
+     *
+     * @param int|null    $productid
+     * @param Carbon|null $todayDateTime now (tests); default Model\Clock::now()
+     * @return string Y-m-d H:i:s
+     */
+    public function getEarliestStart($productid = null, $todayDateTime = null) {
+        $now     = $todayDateTime instanceof Carbon ? $todayDateTime->copy() : Clock::now();
+        $padding = $this->getStartDatePadding($productid, $now->copy());
+        $minutes = $productid ? self::setupMinutes((int) $productid) : 0;
+        if ($minutes <= 0) {
+            return $padding;
+        }
+        $setup = \Sibooking\Model\Turnover::walk($now->copy(), $minutes, 1);
+        $byPadding = new Carbon($padding);
+        return ($setup->greaterThan($byPadding) ? $setup : $byPadding)->format('Y-m-d H:i:s');
+    }
+
+    /**
+     * A new rental's own Turnover Before in minutes, for getEarliestStart(): exact minutes
+     * (Model\Turnover::beforeMinutes()), or whole days for a stay of nights.
+     *
+     * @param int $productid
+     * @return int
+     */
+    public static function setupMinutes($productid) {
+        $settingsId = \Sibooking\Model\PricingSubject::of((int) $productid);
+        if (!$settingsId) {
+            return 0;
+        }
+        if (\Sibooking\Model\Stay::nightly((int) $settingsId)) {
+            $before = (new \Sibooking\Model\Buffer())->getBufferBefore($settingsId);
+            return 1440 * \Sibooking\Model\Stay::wholeDays($before['quantity'] ?? 0, $before['type'] ?? 'days');
+        }
+        return (int) \Sibooking\Model\Turnover::beforeMinutes($settingsId);
+    }
+
     public function getMinBookingLength($productid=null) {
         $useDefault = \Sibooking\Model\Config::field('sibooking_use_default_minimum_booking_length',$productid);
         if($useDefault == '1' || $productid == null){
@@ -165,6 +220,8 @@ class CalendarConfig {
          * The shortest rental a product takes ([] = no minimum). An add-on that runs
          * several locations answers with a location's own minimum; without one the
          * product's (or the store's) minimum is returned unchanged.
+         *
+         * @since 1.0.9
          *
          * @param array    $min       [] or [ 'quantity' => int|string, 'type' => string ]
          * @param int|null $productid

@@ -64,6 +64,10 @@ class CalendarStyler {
      */
     public static function extras() {
         /**
+         * Extra settings an add-on adds to the Calendar Styler.
+         *
+         * @since 1.0.9
+         *
          * @param array<string, array> $extras option name => [ key, flag | int | text, default, label, help ]
          */
         $extras = apply_filters( 'sibooking_calendar_styler_fields', [] );
@@ -99,7 +103,7 @@ class CalendarStyler {
      * below the ACF form.
      */
     public function settings_tab() {
-        if ( ! $this->on_settings_page() || ! current_user_can( 'manage_options' ) ) {
+        if ( ! $this->on_settings_page() || ! current_user_can( \Sibooking\Model\Capabilities::cap( \Sibooking\Model\Capabilities::CONFIGURE ) ) ) {
             return;
         }
         echo '<div id="sib-calendar-styler-tab" class="sib-extra-tab" data-slug="' . esc_attr( self::TAB ) . '" data-label="' . esc_attr__( 'Calendar Styler', 'sales-igniter-rentals-bookings-lite' ) . '" data-after="' . esc_attr__( 'Calendar', 'sales-igniter-rentals-bookings-lite' ) . '">';
@@ -159,7 +163,7 @@ class CalendarStyler {
     /* ----------------------------------------------------------------- save */
 
     public function save() {
-        if ( ! current_user_can( 'manage_options' ) ) {
+        if ( ! current_user_can( \Sibooking\Model\Capabilities::cap( \Sibooking\Model\Capabilities::CONFIGURE ) ) ) {
             wp_die( esc_html__( 'You do not have permission to do that.', 'sales-igniter-rentals-bookings-lite' ) );
         }
         check_admin_referer( self::NONCE );
@@ -286,7 +290,7 @@ class CalendarStyler {
     /* ---------------------------------------------------------------- page */
 
     public function render() {
-        if ( ! current_user_can( 'manage_options' ) ) {
+        if ( ! current_user_can( \Sibooking\Model\Capabilities::cap( \Sibooking\Model\Capabilities::CONFIGURE ) ) ) {
             return;
         }
         $s       = new CalendarStyle();
@@ -579,8 +583,8 @@ class CalendarStyler {
         if ( ! wp_verify_nonce( $nonce, self::PREVIEW_NONCE ) ) {
             wp_die( esc_html__( 'This preview link has expired. Reload the Calendar Styler and try again.', 'sales-igniter-rentals-bookings-lite' ), '', [ 'response' => 403 ] );
         }
-        if ( ! current_user_can( 'manage_options' ) ) {
-            wp_die( esc_html__( 'The calendar preview is only available to administrators.', 'sales-igniter-rentals-bookings-lite' ), '', [ 'response' => 403 ] );
+        if ( ! current_user_can( \Sibooking\Model\Capabilities::cap( \Sibooking\Model\Capabilities::CONFIGURE ) ) ) {
+            wp_die( esc_html__( 'You are not allowed to see the calendar preview.', 'sales-igniter-rentals-bookings-lite' ), '', [ 'response' => 403 ] );
         }
 
         // the same defaults the styler starts from, then each parameter that was sent,

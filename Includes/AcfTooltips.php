@@ -61,12 +61,28 @@ class AcfTooltips {
         wp_enqueue_style( 'sibooking-acf-tooltip', SIBOOKING_URL . 'Assets/admin/css/acf-tooltip.css', [ 'dashicons' ], $version );
         wp_enqueue_script( 'sibooking-acf-tooltip', SIBOOKING_URL . 'Assets/admin/js/acf-tooltip.js', [ 'jquery' ], $version, true );
         wp_localize_script( 'sibooking-acf-tooltip', 'sibookingAcfTooltip', [
+            /**
+             * A CSS class: when set, only the settings fields carrying it get a help tooltip.
+             *
+             * @since 1.0.8
+             *
+             * @param string $class default ''
+             */
             'only'    => (string) apply_filters( 'sibooking_acf_tooltip_only_class', '' ),
+            /**
+             * A CSS class whose settings fields never get a help tooltip.
+             *
+             * @since 1.0.8
+             *
+             * @param string $class default ''
+             */
             'skip'    => (string) apply_filters( 'sibooking_acf_tooltip_exclude_class', '' ),
             'label'   => __( 'Help', 'sales-igniter-rentals-bookings-lite' ),
             /**
              * The ACF field groups whose fields get tooltips: this plugin's, and a plugin
              * built on it adds its own.
+             *
+             * @since 1.0.9
              *
              * @param string[] $groups field group keys
              */

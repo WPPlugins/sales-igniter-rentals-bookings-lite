@@ -46,104 +46,166 @@ class DisabledDates {
 
     }
 
+    /**
+     * Every occurrence of one closed-days / date rule row, from a year back to two years
+     * ahead of the store's today: [ [ 'from' => ..., 'to' => ... ], ... ] (Y-m-d H:i:s, or Y-m-d
+     * for a full day when $removeTimesFullDay), each with the row's 'reason' when it has one.
+     * 'repeats' is none, weekly, monthly or yearly; anything else (daily included) yields nothing.
+     *
+     * @param array $toRepeatDate      the row: repeats, from, to, optional week_month, reason
+     * @param bool  $removeTimesFullDay
+     * @return array
+     */
     public function calculateRepeatDates($toRepeatDate,$removeTimesFullDay)
     {
-
-        // No repeat
-        $fixedStartEndDatesArrayNoRepeat = [];
-        if($toRepeatDate['repeats'] == 'none'){
-            $fixedStartEndDatesArrayNoRepeat[] = ['from'=>$toRepeatDate['from'],'to'=>$toRepeatDate['to']];
+        $repeats = $toRepeatDate['repeats'];
+        $occurrences = [];
+        if ($repeats == 'none') {
+            $occurrences[] = ['from' => $toRepeatDate['from'], 'to' => $toRepeatDate['to']];
         }
-
-
-        $fixedStartEndDatesArrayWeekly = [];
-        if($toRepeatDate['repeats'] == 'weekly'){
-
-            // add 1 week each pass to start and end dates
-            // weeks of the month (1-5) a weekly closure is limited to: a list of numbers, or none (every week);
-            // the closed-days repeater has no such sub-field today, a filter or an older row may still carry one
-            $weeksOfMonth = (isset($toRepeatDate['week_month']) && is_array($toRepeatDate['week_month'])) ? array_map('absint', $toRepeatDate['week_month']) : null;
-
-            $startFrom1YearBefore = Clock::now()->subtract(1,'year'); // - 1 year;
-            $endOn2YearsAfter = Clock::now()->add(2,'year'); // + 2 years;
-
-            $startdate = new Carbon (new \DateTime($toRepeatDate['from']),'UTC');
-            $dayofweek = $startdate->dayOfWeek;
-            $timestart = $startdate->format('H:i:s');
-            $startdate->setYear($startFrom1YearBefore->year)->next($dayofweek)->next($timestart);
-            $enddate = new Carbon (new \DateTime($toRepeatDate['to']),'UTC');
-            $endofweek = $enddate->dayOfWeek;
-            $endtime = $enddate->format('H:i:s');
-            $enddate->setYear($startFrom1YearBefore->year)->next($endofweek)->next($endtime);
-
-            $period = CarbonPeriod::create($startFrom1YearBefore, '1 weeks', $endOn2YearsAfter);
-
-
-            foreach($period as $date){
-
-                // only add week if it is one of the weeks set by admin (week 1,2,3 etc) or always add if field is not set
-                // weeks start on Monday
-                if($weeksOfMonth){
-                    if(in_array((int) $startdate->weekOfMonth,$weeksOfMonth,true)){
-                        $fixedStartEndDatesArrayWeekly[] = ['from'=>$startdate->format('Y-m-d H:i:s'),'to'=>$enddate->format('Y-m-d H:i:s')];
-                    }
-                } else {
-                    $fixedStartEndDatesArrayWeekly[] = ['from'=>$startdate->format('Y-m-d H:i:s'),'to'=>$enddate->format('Y-m-d H:i:s')];
-                }
-
-                $startdate->addDays(7);
-                $enddate->addDays(7);
+        if ($repeats == 'weekly') {
+            $weekly = $this->weeklyOccurrences($toRepeatDate);
+            if ($weekly === null) {
+                return $this->finishRepeatDates([], $toRepeatDate, $removeTimesFullDay); // a rule entered backwards
             }
+            $occurrences = array_merge($occurrences, $weekly);
+        }
+        if ($repeats == 'monthly') {
+            $occurrences = array_merge($occurrences, $this->monthlyOccurrences($toRepeatDate));
+        }
+        if ($repeats == 'yearly') {
+            $occurrences = array_merge($occurrences, $this->yearlyOccurrences($toRepeatDate));
         }
 
+        return $this->finishRepeatDates($occurrences, $toRepeatDate, $removeTimesFullDay);
+    }
 
-        // Monthly
-        $fixedStartEndDatesArrayMonthly = [];
-        if($toRepeatDate['repeats'] == 'monthly'){
-            // Add 1 month each pass to start and end dates
-            $startFrom = Clock::now()->subtract(1,'year'); // - 1 year;
-            $endOn2YearsAfter = Clock::now()->add(2,'year'); // + 2 years;
-            $startdate = new Carbon (new \DateTime($toRepeatDate['from']),'UTC');
-            $startdate->setYear($startFrom->year);
-            $enddate = new Carbon (new \DateTime($toRepeatDate['to']),'UTC');
-            $enddate->setYear($endOn2YearsAfter->year);
-            $period = CarbonPeriod::create($startdate, '1 months', $enddate);
-            foreach($period as $date){
-                $startdate = new Carbon (new \DateTime($toRepeatDate['from']),'UTC');
-                $startdate->setYear($date->year)->setMonth($date->month);
-                $enddate = new Carbon (new \DateTime($toRepeatDate['to']),'UTC');
-                $enddate->setYear($date->year)->setMonth($date->month);
-                $fixedStartEndDatesArrayMonthly[] = ['from'=>$startdate->format('Y-m-d H:i:s'),'to'=>$enddate->format('Y-m-d H:i:s')];
+    /**
+     * A weekly rule: its weekday and times every week, or only in the weeks of the month listed
+     * in 'week_month' (1-5, weeks start on Monday; the closed-days repeater has no such sub-field
+     * today, a filter or an older row may still carry one). Null for a rule entered backwards.
+     *
+     * @param array $rule
+     * @return array|null
+     */
+    private function weeklyOccurrences($rule)
+    {
+        $weeksOfMonth = (isset($rule['week_month']) && is_array($rule['week_month'])) ? array_map('absint', $rule['week_month']) : null;
+        $windowStart = Clock::now()->subtract(1, 'year');
+        $windowEnd = Clock::now()->add(2, 'year');
+
+        $start = $this->nextWeekdayInYear($rule['from'], $windowStart->year);
+        $end = $this->nextWeekdayInYear($rule['to'], $windowStart->year);
+        // a weekly rule that runs over a year end (Wed 30 Dec to Fri 1 Jan) moved its end into the
+        // same year as its start, a year before it: every occurrence then ended before it began and
+        // the pricing engine threw on it (PRC-02). The occurrence lasts what the rule lasts.
+        if ($end->lessThan($start)) {
+            $ruleSeconds = (new Carbon(new \DateTime($rule['from']), 'UTC'))->diffInSeconds(new Carbon(new \DateTime($rule['to']), 'UTC'), false);
+            if ($ruleSeconds < 0) {
+                return null;
             }
+            $end = $start->copy()->addSeconds($ruleSeconds);
         }
 
-
-        // Yearly
-        $fixedStartEndDatesArrayYearly = [];
-        if($toRepeatDate['repeats'] == 'yearly'){
-            // add 1 year each pass to start and end dates
-            $startFrom = Clock::now()->subtract(1,'year'); // - 1 year;
-            $endOn = Clock::now()->add(2,'year'); // + 2 years;
-            $startdate = new Carbon (new \DateTime($toRepeatDate['from']),'UTC');
-            $startDateYear = $startdate->year;
-            $startdate->setYear($startFrom->year);
-            $enddate = new Carbon (new \DateTime($toRepeatDate['to']),'UTC');
-            $endDateYear = $enddate->year;
-            $enddate->setYear($endOn->year);
-            $period = CarbonPeriod::create($startdate, '1 years', $enddate);
-            // to date years after from date, needed to set correct end date since we iterate years and they may be different
-            $toDateYearsAfterStartDate = $startDateYear - $endDateYear;
-            foreach($period as $date){
-                $startdate = new Carbon (new \DateTime($toRepeatDate['from']),'UTC');
-                $startdate->setYear($date->year);
-                $enddate = new Carbon (new \DateTime($toRepeatDate['to']),'UTC');
-                $enddate->setYear($date->year - $toDateYearsAfterStartDate);
-                $fixedStartEndDatesArrayYearly[] = ['from'=>$startdate->format('Y-m-d H:i:s'),'to'=>$enddate->format('Y-m-d H:i:s')];
+        $occurrences = [];
+        foreach (CarbonPeriod::create($windowStart, '1 weeks', $windowEnd) as $week) {
+            if (!$weeksOfMonth || in_array((int) $start->weekOfMonth, $weeksOfMonth, true)) {
+                $occurrences[] = ['from' => $start->format('Y-m-d H:i:s'), 'to' => $end->format('Y-m-d H:i:s')];
             }
+            $start->addDays(7);
+            $end->addDays(7);
         }
+        return $occurrences;
+    }
 
+    /** A rule's moment moved into $year, then on to the next of its weekday, at its time of day. */
+    private function nextWeekdayInYear($moment, $year)
+    {
+        $date = new Carbon(new \DateTime($moment), 'UTC');
+        $weekday = $date->dayOfWeek;
+        $time = $date->format('H:i:s');
+        return $date->setYear($year)->next($weekday)->next($time);
+    }
 
-        $fixedStartEndDatesArray = array_merge($fixedStartEndDatesArrayNoRepeat, $fixedStartEndDatesArrayWeekly, $fixedStartEndDatesArrayMonthly, $fixedStartEndDatesArrayYearly);
+    /**
+     * A monthly rule: its days of the month, every month. "The 25th to the 3rd" (the end's day
+     * comes before the start's) runs from its start day into the next month (Kevin's decision,
+     * PRC-02 / the unified spec's R13); each occurrence used to end on the 3rd of its OWN month,
+     * before it began. A start on a day the month lacks (the 31st) overflows into the next
+     * month, as setMonth() always has.
+     *
+     * @param array $rule
+     * @return array
+     */
+    private function monthlyOccurrences($rule)
+    {
+        $windowStart = Clock::now()->subtract(1, 'year');
+        $windowEnd = Clock::now()->add(2, 'year');
+        $first = (new Carbon(new \DateTime($rule['from']), 'UTC'))->setYear($windowStart->year);
+        $last = (new Carbon(new \DateTime($rule['to']), 'UTC'))->setYear($windowEnd->year);
+        $ruleFrom = new Carbon(new \DateTime($rule['from']), 'UTC');
+        $ruleTo = new Carbon(new \DateTime($rule['to']), 'UTC');
+        $crossesMonthEnd = (int) $ruleTo->day < (int) $ruleFrom->day;
+
+        $occurrences = [];
+        foreach (CarbonPeriod::create($first, '1 months', $last) as $month) {
+            $from = (new Carbon(new \DateTime($rule['from']), 'UTC'))->setYear($month->year)->setMonth($month->month);
+            if ($crossesMonthEnd) {
+                $next = $month->copy()->startOfMonth()->addMonthNoOverflow();
+                $to = $ruleTo->copy()->setDate($next->year, $next->month, min((int) $ruleTo->day, (int) $next->daysInMonth));
+            } else {
+                $to = (new Carbon(new \DateTime($rule['to']), 'UTC'))->setYear($month->year)->setMonth($month->month);
+            }
+            $occurrences[] = ['from' => $from->format('Y-m-d H:i:s'), 'to' => $to->format('Y-m-d H:i:s')];
+        }
+        return $occurrences;
+    }
+
+    /**
+     * A yearly rule: its dates every year, the end keeping its distance in years from the start
+     * (31 Dec to 2 Jan ends in the following year). 29 February overflows to 1 March in a year
+     * that lacks it, as setYear() always has.
+     *
+     * @param array $rule
+     * @return array
+     */
+    private function yearlyOccurrences($rule)
+    {
+        $windowStart = Clock::now()->subtract(1, 'year');
+        $windowEnd = Clock::now()->add(2, 'year');
+        $ruleFrom = new Carbon(new \DateTime($rule['from']), 'UTC');
+        $ruleTo = new Carbon(new \DateTime($rule['to']), 'UTC');
+        $yearsToEnd = $ruleTo->year - $ruleFrom->year;
+        $first = $ruleFrom->copy()->setYear($windowStart->year);
+        $last = $ruleTo->copy()->setYear($windowEnd->year);
+
+        $occurrences = [];
+        foreach (CarbonPeriod::create($first, '1 years', $last) as $year) {
+            $from = (new Carbon(new \DateTime($rule['from']), 'UTC'))->setYear($year->year);
+            $to = (new Carbon(new \DateTime($rule['to']), 'UTC'))->setYear($year->year + $yearsToEnd);
+            $occurrences[] = ['from' => $from->format('Y-m-d H:i:s'), 'to' => $to->format('Y-m-d H:i:s')];
+        }
+        return $occurrences;
+    }
+
+    /**
+     * The occurrences as callers receive them: never one that ends before it starts (a rule
+     * entered backwards, or a time of day that puts the end first), each with the rule's
+     * reason, full days without their times when asked.
+     *
+     * @param array $fixedStartEndDatesArray from / to occurrences
+     * @param array $toRepeatDate            the rule
+     * @param bool  $removeTimesFullDay
+     * @return array
+     */
+    private function finishRepeatDates(array $fixedStartEndDatesArray, $toRepeatDate, $removeTimesFullDay) {
+        // an end before its start is a League Period exception in the pricing engine (PRC-02)
+        // and an inverted range everywhere else: such an occurrence means nothing, so it is left out
+        $fixedStartEndDatesArray = array_values(array_filter($fixedStartEndDatesArray, static function ($range) {
+            $from = strtotime((string) ($range['from'] ?? ''));
+            $to   = strtotime((string) ($range['to'] ?? ''));
+            return false === $from || false === $to || $to >= $from; // an unreadable date is left as it was
+        }));
 
         // optional "Reason" column: shown to the customer as a tooltip on the
         // blocked-out days by the new date pickers (sibookingCalendarUi.js)

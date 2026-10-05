@@ -80,6 +80,8 @@ trait ReminderBody {
 		/**
 		 * The rendered body of a reminder email, after merge tags.
 		 *
+		 * @since 1.0.5
+		 *
 		 * @param string         $body
 		 * @param \WC_Email      $email
 		 * @param array[]        $items booking rows

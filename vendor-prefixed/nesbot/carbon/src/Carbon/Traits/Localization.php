@@ -25,11 +25,11 @@ use Sibooking\Vendor\Symfony\Contracts\Translation\TranslatorInterface as Contra
 
 // @codeCoverageIgnoreStart
 if (interface_exists('Sibooking\\Vendor\\Symfony\\Contracts\\Translation\\TranslatorInterface') &&
-    !interface_exists('Symfony\\Component\\Translation\\TranslatorInterface')
+    !interface_exists('Sibooking\\Vendor\\Symfony\\Component\\Translation\\TranslatorInterface')
 ) {
     class_alias(
         'Sibooking\\Vendor\\Symfony\\Contracts\\Translation\\TranslatorInterface',
-        'Symfony\\Component\\Translation\\TranslatorInterface'
+        'Sibooking\\Vendor\\Symfony\\Component\\Translation\\TranslatorInterface'
     );
 }
 // @codeCoverageIgnoreEnd

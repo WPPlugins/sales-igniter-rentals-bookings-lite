@@ -9,6 +9,12 @@ use Sibooking\Model\CalendarConfig;
 
 class Inventory
 {
+    /**
+     * The capacity of a product that does not manage its stock (review finding AVAIL-05: it was
+     * spelt 99999, 100000 and null in different places). Compare with Api::isUnlimited().
+     */
+    const UNLIMITED = 99999;
+
 
     public CalendarConfig $calendarConfig;
 
@@ -22,126 +28,119 @@ class Inventory
     }
 
     /**
-     * IF the inventory is booked for a certain day (full day within store hours)
-     * over the quantity being checked,
-     * that day is added to a fully booked days array
+     * The days an interval list books from the store's opening to its closing time, with the
+     * quantity out on each: [ [ 'date' => 'Y-m-d', 'quantity' => q ], ... ]. The calendar then
+     * keeps the days the stock cannot cover the customer's quantity on (removeQuantityBelow()).
      *
-     * @param int $quantity
+     * The list is walked in order (InventoryArray builds it sorted by start):
+     *  - an interval that starts after the store opens counts from the next day at 00:00, and
+     *    only if that is before its end (firstFullDay());
+     *  - from there every day the interval reaches the store's close time on is booked; when it
+     *    stops short of the close time and the next interval abuts it, the walk carries on into
+     *    that one, so a day split across intervals still counts (walkBookedRun());
+     *  - a day's quantity is the lower of the run's and the interval's own when the previous
+     *    interval also ended on that day, otherwise the interval's own (runQuantity()).
+     *
+     * @param int        $product_id
+     * @param array|null $inventoryArray the product's interval list; null reads it
      * @return array
      */
-    public function getFullyBookedDays(int $product_id, array $inventoryArray = null): array
+    public function getFullyBookedDays(int $product_id, ?array $inventoryArray = null): array
     {
+        if ($inventoryArray === null) {
+            $inventoryArray = (new InventoryArray())->getInventoryArrayForProductId($product_id);
+        }
+        $open  = $this->hourAndMinute($this->calendarConfig->getStoreOpenTime());
+        $close = $this->hourAndMinute($this->calendarConfig->getStoreCloseTime());
 
-        $invClass = new \Sibooking\Model\InventoryArray();
-
-        $fullyBookedDaysArray = [];
-
-        $inventoryArray = $inventoryArray === null ? $invClass->getInventoryArrayForProductId($product_id): $inventoryArray;
-
-        $storeOpenTime = $this->calendarConfig->getStoreOpenTime();
-        $storeOpenHour = explode(':', $storeOpenTime)[0];
-        $storeOpenMinute = explode(':', $storeOpenTime)[1];
-        $storeCloseTime = $this->calendarConfig->getStoreCloseTime();
-        $storeCloseHour = explode(':', $storeCloseTime)[0];
-        $storeCloseMinute = explode(':', $storeCloseTime)[1];
-
-//        $inventoryArray = $invClass->addBufferToInventoryArray($product_id,$inventoryArray);
-
-        // iterate over inventory array from start 1 day at a time, array should be sorted in date ASC
-
-        // find the least quantity of inventory booked within a day continuously, even if it is in separate array items
-
-        //            [q] => 1
-        //            [s] => 2022-01-25 00:00
-        //            [e] => 2022-01-26 00:00
-        //
-        //            [q] => 2
-        //            [s] => 2022-01-26 12:01
-        //            [e] => 2022-01-29 01:00
-        //
-        // array should have 22-01-25 q:1, 2022-01-26 q:1, 2022-01-27 q:2
-
-
+        $days = [];
         for ($i = 0; $i < count($inventoryArray); $i++) {
-
-            // $period = new Period($inventoryArray[$i]['s'], $inventoryArray[$i]['e']);
-            $bookedQuantity = $inventoryArray[$i]['q'];
-
-            // get to first full day (starting at 00:00 or store open time) within a period
-            $startDateTime = new Carbon($inventoryArray[$i]['s'], 'UTC'); // 2022-01-25 00:00
-            $dateCompareNoTimeOrStoreOpen = (new Carbon($inventoryArray[$i]['s'], 'UTC'))->setTime($storeOpenHour,$storeOpenMinute); // 2022-01-25 00:00
-            $endDateTime = new Carbon($inventoryArray[$i]['e'], 'UTC'); // 2022-01-26
-            if ($startDateTime->greaterThan($dateCompareNoTimeOrStoreOpen)) {
-                $nextDay = $startDateTime->copy()->addDay()->setTime(0, 0); // 2022-01-26 00:00
-                // An interval that starts part-way through a day contributes from the
-                // next full day on. The two branches used to be the wrong way round:
-                // an interval that DID reach into later days was skipped entirely, so a
-                // second booking overlapping a date-only rental (which splits the array
-                // at 23:59) left the following days showing as free on the calendar.
-                if ($nextDay < $endDateTime) {
-                    $startDateTime = $nextDay;
-                } else {
-                    continue;
-                }
-            }
-
-            // iterate daily until there is a gap
-            $gap = false;
-
-            while ($gap === false) {
-                if ($startDateTime >= $endDateTime) {
-                    $gap = true;
-                    continue;
-                }
-                $abuts = false;
-                $endFullDay = $startDateTime->copy()->setTime($storeCloseHour,$storeCloseMinute);
-                if ($endDateTime >= $endFullDay) {
-
-                    // only use min $bookedQuantity if previous period and new period were within the same day
-                    // TODO add check if is 11:59pm - 00:00 should be ignored
-                    if (isset($inventoryArray[$i - 1]['e'])) {
-                        $previousEndDate = new Carbon($inventoryArray[$i - 1]['e']);
-                        if ($previousEndDate->format('Y-m-d') == $startDateTime->format('Y-m-d')) {
-                            $bookedQuantity = min($bookedQuantity, $inventoryArray[$i]['q']);
-                        } else {
-                            $bookedQuantity = $inventoryArray[$i]['q'];
-                        }
-                    }
-
-                    $fullyBookedDaysArray[] = ['date' => $startDateTime->format('Y-m-d'), 'quantity' => $bookedQuantity];
-                    $startDateTime->addDay();
-                    continue;
-                } else {
-                    // if not check if next period abuts, if it does iterate but store lowest quantity booked
-                    if ($i < (count($inventoryArray) - 1)) {
-                        $diff = strtotime($inventoryArray[$i]['e']) - strtotime($inventoryArray[$i + 1]['s']);
-                        $abuts = ($diff <= 60);
-                        if ($abuts === true) {
-
-                            // only use min $bookedQuantity if previous period and new period were within the same day
-                            if (isset($inventoryArray[$i - 1]['e'])) {
-                                $previousEndDate = new Carbon($inventoryArray[$i - 1]['e']);
-                                if ($previousEndDate->format('Y-m-d') == $startDateTime->format('Y-m-d')) {
-                                    $bookedQuantity = min($bookedQuantity, $inventoryArray[$i]['q']);
-                                } else {
-                                    $bookedQuantity = $inventoryArray[$i]['q'];
-                                }
-                            }
-
-                            $i++;
-                            $startDateTime = new carbon($inventoryArray[$i]['s']);
-                            $endDateTime = new carbon($inventoryArray[$i]['e']);
-                            continue;
-                        } else {
-                            $gap = true;
-                        }
-                    } else {
-                        $gap = true;
-                    }
-                }
+            $start = $this->firstFullDay($inventoryArray[$i], $open);
+            if ($start !== null) {
+                $i = $this->walkBookedRun($inventoryArray, $i, $start, $close, $days);
             }
         }
-        return $fullyBookedDaysArray;
+        return $days;
+    }
+
+    /** "09:30" -> [ '09', '30' ]: setTime() has always been handed the strings. */
+    private function hourAndMinute($time): array
+    {
+        return [explode(':', $time)[0], explode(':', $time)[1]];
+    }
+
+    /**
+     * Where an interval's first full day starts: its own start when that is not after the
+     * store's opening time, else the next day at 00:00 -- or null when that is not before
+     * the interval's end (the interval books no full day).
+     */
+    private function firstFullDay($interval, array $open): ?Carbon
+    {
+        $start = new Carbon($interval['s'], 'UTC');
+        $opening = (new Carbon($interval['s'], 'UTC'))->setTime($open[0], $open[1]);
+        if (!$start->greaterThan($opening)) {
+            return $start;
+        }
+        $nextDay = $start->copy()->addDay()->setTime(0, 0);
+        return $nextDay < new Carbon($interval['e'], 'UTC') ? $nextDay : null;
+    }
+
+    /**
+     * Records each day from $start on which interval $i reaches the store's close time, and
+     * carries on into the next interval while it abuts. Returns the index of the last
+     * interval the run used, so the caller resumes after it.
+     */
+    private function walkBookedRun(array $intervals, int $i, Carbon $start, array $close, array &$days): int
+    {
+        $end = new Carbon($intervals[$i]['e'], 'UTC');
+        $quantity = $intervals[$i]['q'];
+        while ($start < $end) {
+            if ($end >= $start->copy()->setTime($close[0], $close[1])) {
+                $quantity = $this->runQuantity($intervals, $i, $start, $quantity);
+                $days[] = ['date' => $start->format('Y-m-d'), 'quantity' => $quantity];
+                $start->addDay();
+                continue;
+            }
+            if (!$this->nextIntervalAbuts($intervals, $i)) {
+                break;
+            }
+            $quantity = $this->runQuantity($intervals, $i, $start, $quantity);
+            $i++;
+            $start = new Carbon($intervals[$i]['s']);
+            $end = new Carbon($intervals[$i]['e']);
+        }
+        return $i;
+    }
+
+    /**
+     * The quantity for the day being recorded: the lower of the run's and interval $i's when
+     * the previous interval also ended on that day, else interval $i's own; the first interval
+     * of the list keeps the run's.
+     */
+    private function runQuantity(array $intervals, int $i, Carbon $day, $quantity)
+    {
+        if (!isset($intervals[$i - 1]['e'])) {
+            return $quantity;
+        }
+        $previousEnd = new Carbon($intervals[$i - 1]['e']);
+        if ($previousEnd->format('Y-m-d') == $day->format('Y-m-d')) {
+            return min($quantity, $intervals[$i]['q']);
+        }
+        return $intervals[$i]['q'];
+    }
+
+    /**
+     * Whether interval $i + 1 follows interval $i within a minute. Kept as it was:
+     * `end - nextStart <= 60` is also true for a gap of any length, so after an interval that
+     * stops short of the close time the next one is always walked as a continuation and loses
+     * its late-start rule (messy-functions.md, "Bugs found"; InventoryFullyBookedDaysTest).
+     */
+    private function nextIntervalAbuts(array $intervals, int $i): bool
+    {
+        if ($i >= count($intervals) - 1) {
+            return false;
+        }
+        return strtotime($intervals[$i]['e']) - strtotime($intervals[$i + 1]['s']) <= 60;
     }
 
     /**
@@ -157,76 +156,78 @@ class Inventory
         return array_values($filtered);
     }
 
+    /**
+     * The most units out at any moment inside [$startDate, $endDate): the peak, not a sum, because
+     * a rental is refused if there is any instant during it when nothing is free.
+     *
+     * Without both dates it answers the product's stock, intval()-ed. The intervals read are
+     * $inventoryArray when given (a caller checking many windows loads the list once), else the
+     * bookings table's for the window. $inventoryArrayStartIndex skips the intervals before it (a
+     * resume hint); with $returnInventoryArrayStartIndex the answer is [ peak, the index of the
+     * first interval that overlaps ], counted in the list after that skip (array_slice() re-keys),
+     * or the index given when none overlaps.
+     *
+     * A window that cannot be read (one that ends before it starts) counts as fully booked and is
+     * logged (ERR-02); the catch used to name \LogicException, which League Period's exception is
+     * not, so such a window threw instead (messy-functions.md, "Bugs found" #3).
+     *
+     * @return int|array|null
+     */
     public function getBookedQty($productid, $startDate = '', $endDate = '', $excludingBookingIds = [], $inventoryArray = null, $inventoryArrayStartIndex = null, $returnInventoryArrayStartIndex = null){
-        $product = wc_get_product($productid);
-
-        $maxQty = $product->get_stock_quantity();
-
+        $maxQty = wc_get_product($productid)->get_stock_quantity();
         if ($startDate === '' || $endDate === '') {
             return intval($maxQty);
         }
-
         try {
-            $toCheckPeriod = new Period($startDate, $endDate);
-        } catch (\LogicException $e) {
+            $window = new Period($startDate, $endDate);
+        } catch (\Throwable $e) {
+            Log::warning('An availability window could not be read; it counts as fully booked', [
+                'product_id' => (int) $productid,
+                'start'      => (string) $startDate,
+                'end'        => (string) $endDate,
+                'error'      => $e->getMessage(),
+            ]);
             return $maxQty;
         }
 
-
-        /** @var array $currentInventory */
-        if($inventoryArray === null){
-            $currentInventory = (new InventoryArray())->getInventoryArrayForProductId($productid, $startDate, $endDate, $excludingBookingIds);
-        } else {
-            // callers that already loaded the array pass it in to avoid re-reading the
-            // product meta per date (a caller checking many candidate dates in a row does
-            // this); without this branch $currentInventory was undefined
-            // and every such check silently reported nothing booked
-            $currentInventory = $inventoryArray;
+        $intervals = $inventoryArray ?? (new InventoryArray())->getInventoryArrayForProductId($productid, $startDate, $endDate, $excludingBookingIds);
+        if ($inventoryArrayStartIndex) {
+            $intervals = array_slice($intervals, $inventoryArrayStartIndex);
+        }
+        [$bookedQty, $firstMatch] = $this->peakBookedIn($intervals, $window);
+        if ($firstMatch !== null) {
+            $inventoryArrayStartIndex = $firstMatch;
         }
 
-        $bookedQty = 0;
-        /** @var array $reservationObject */
-
-        if($inventoryArrayStartIndex){
-            $currentInventory = array_slice($currentInventory, $inventoryArrayStartIndex);
-        }
-
-        // must live outside the loop -- re-initialising it per iteration meant every
-        // matching interval overwrote the index instead of only the first one, so the
-        // "resume from here next time" hint handed back to callers was the last match
-        $firstMatchIndex = false;
-
-        foreach ($currentInventory as $key=>$reservationObject) {
-
-            /** @var Period $reservationPeriod */
-            $reservationPeriod = new Period(
-                $reservationObject['s'] . ':00',
-                $reservationObject['e'] . ':00'
-            );
-
-            if ($reservationPeriod->overlaps($toCheckPeriod) || $reservationPeriod->equals($toCheckPeriod)) {
-                if($firstMatchIndex == false){
-                    $inventoryArrayStartIndex = $key;
-                    $firstMatchIndex = true;
-                }
-
-                $reservationObjectQuantity = (int)$reservationObject['q'];
-                // find the biggest booked quantity within the dates
-                if ($bookedQty < $reservationObjectQuantity) {
-                    $bookedQty = $reservationObjectQuantity;
-                    if (isset($reservationObject['d'])) {
-                        $distribution = $reservationObject['d'];
-                    } else {
-                        $distribution = null;
-                    }
-                }
-            }
-        }
-
-        if($returnInventoryArrayStartIndex){
-            return [$bookedQty,$inventoryArrayStartIndex];
+        if ($returnInventoryArrayStartIndex) {
+            return [$bookedQty, $inventoryArrayStartIndex];
         }
         return intval($bookedQty);
+    }
+
+    /**
+     * The highest quantity among the intervals that overlap (or equal) $window, and the key of the
+     * first one that does (null when none does).
+     *
+     * @param array  $intervals 's' / 'e' as Y-m-d H:i, 'q'
+     * @param Period $window
+     * @return array [ int peak, int|string|null first key ]
+     */
+    private function peakBookedIn($intervals, Period $window): array
+    {
+        $peak = 0;
+        $firstKey = null;
+        foreach ($intervals as $key => $interval) {
+            $period = new Period($interval['s'] . ':00', $interval['e'] . ':00');
+            if (!$period->overlaps($window) && !$period->equals($window)) {
+                continue;
+            }
+            if ($firstKey === null) {
+                $firstKey = $key;
+            }
+            $peak = max($peak, (int) $interval['q']);
+        }
+        return [$peak, $firstKey];
     }
 
     public function getAvailableQuantity($productid, $startDate = '', $endDate = '', $excludingBookingIds = [], $inventoryArray = null, $inventoryArrayStartIndex = null, $returnInventoryArrayStartIndex = null)
@@ -264,11 +265,13 @@ class Inventory
         // the pool's stock: a variation managed by its parent answers with the parent's
         // (it used to compare 'parent' with 'yes' and read as unlimited, review DATA-03)
         $capacity = StockPool::capacity($product);
-        $qty = null === $capacity ? 99999 : $capacity;
+        $qty = null === $capacity ? self::UNLIMITED : $capacity;
         /**
          * How many units of a product can be out at once: its stock (for a variation whose
-         * stock the parent manages, the parent's), or 99999 when stock is not managed. An add-on that splits the stock (per location, say) answers
+         * stock the parent manages, the parent's), or Inventory::UNLIMITED (99999) when stock is not managed. An add-on that splits the stock (per location, say) answers
          * with the share that applies to the request; nothing in this plugin listens.
+         *
+         * @since 1.0.9
          *
          * @param int|null    $qty
          * @param int         $productid

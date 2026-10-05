@@ -34,7 +34,7 @@ class OrderDates {
      *
      * @return array{0:\WC_Order,1:\WC_Order_Item_Product,2:array} order, line, posted fields
      */
-    private function guard() {
+    private function verifiedRequest() {
         check_ajax_referer( AdminOrderDates::NONCE, 'nonce' );
         if ( ! current_user_can( 'edit_shop_orders' ) ) {
             wp_send_json_error( [ 'message' => __( 'You are not allowed to edit orders', 'sales-igniter-rentals-bookings-lite' ) ], 403 );
@@ -80,18 +80,27 @@ class OrderDates {
     }
 
     public function calendar() {
-        list( $order, $item ) = $this->guard();
+        list( $order, $item ) = $this->verifiedRequest();
+        // a part of a composite or bundle has no editor of its own: it follows its container
+        $follows = $this->editor->follows_message( $order, $item );
+        if ( '' !== $follows ) {
+            wp_send_json_error( [ 'message' => $follows, 'errors' => [ $follows ] ] );
+        }
         wp_send_json_success( $this->editor->calendar_data( $order, $item ) );
     }
 
     public function check() {
-        list( $order, $item, $posted ) = $this->guard();
+        list( $order, $item, $posted ) = $this->verifiedRequest();
         list( $from, $to )             = $this->range( $item, $posted );
-        wp_send_json_success( $this->editor->check( $order, $item, $from, $to, $this->guests( $posted ) ) );
+        $result = $this->editor->check( $order, $item, $from, $to, $this->guests( $posted ) );
+        unset( $result['price']['snapshot'] ); // the engine's inputs stay on the server
+        // a composite's or bundle's line by line prices and snapshots: what apply() writes
+        $result = array_diff_key( $result, [ 'lines' => true ] );
+        wp_send_json_success( $result );
     }
 
     public function apply() {
-        list( $order, $item, $posted ) = $this->guard();
+        list( $order, $item, $posted ) = $this->verifiedRequest();
         list( $from, $to )             = $this->range( $item, $posted );
         $result  = $this->editor->apply( $order, $item, $from, $to, $posted['reprice'], get_current_user_id(), $this->guests( $posted ) );
         if ( is_wp_error( $result ) ) {

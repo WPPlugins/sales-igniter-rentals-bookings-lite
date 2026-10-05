@@ -342,30 +342,16 @@ document.addEventListener('DOMContentLoaded', function () {
                 searchTimer = setTimeout(() => this.reloadTable(), 350);
             });
 
-            // row menu: edit product / rebuild cache
+            // row menu: edit product (the "rebuild cache" button went in 1.0.13: availability is read from the bookings)
             $('#sibooking-inventory').on('click', '.sib-rowmenu button', (e) => {
                 e.stopPropagation();
                 const btn = e.currentTarget;
-                const pid = $(btn).data('productid');
                 const pop = window.sibAdmin.openPopover(btn,
                     '<header><b>' + esc($(btn).data('name')) + '</b><button type="button" class="sib-x" aria-label="' + esc(__('Close', 'sales-igniter-rentals-bookings-lite')) + '">×</button></header>' +
                     '<div style="padding:10px 14px;display:flex;flex-direction:column;gap:8px">' +
                     '<a class="sib-btn" href="' + esc($(btn).data('edit')) + '">' + esc(t.editProduct) + '</a>' +
-                    '<button type="button" class="sib-btn sib-rebuild">' + esc(t.rebuild) + '</button>' +
-                    '<span class="sib-muted" style="font-size:12px">' + esc(t.rebuildHelp) + '</span>' +
                     '</div>');
                 pop.css('width', '320px');
-                pop.find('.sib-rebuild').on('click', (ev) => {
-                    const b = $(ev.currentTarget).prop('disabled', true).text('…');
-                    $.post(sibooking.data.ajax_url, { action: 'sibooking_update_array', productid: pid, nonce: sibooking.data.nonceupdatearray }, (response) => {
-                        if (response && response.success) {
-                            b.text(t.rebuilt);
-                            setTimeout(() => { window.sibAdmin.closePopover(); this.table.ajax.reload(null, false); }, 600);
-                        } else {
-                            b.prop('disabled', false).text(t.rebuildFail);
-                        }
-                    }, 'json').fail(() => { b.prop('disabled', false).text(t.rebuildFail); });
-                });
             });
 
             // a day cell with rentals lists them; keyboard reachable

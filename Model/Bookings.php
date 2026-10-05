@@ -28,10 +28,37 @@ class Bookings {
         return $wpdb->prefix . 'sibooking_bookings';
     }
 
+    /**
+     * Every booking row at once.
+     *
+     * @deprecated 1.0.13 Read the table a page at a time with bookingsAfter() (DEAD-03).
+     *
+     * @return object[]
+     */
     public function getAllBookings(){
+        _deprecated_function( __METHOD__, '1.0.13', __CLASS__ . '::bookingsAfter()' );
         global $wpdb;
         // Own table, prepared, not cached (see the note at the top of this class).
         return $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i', $this->table() ) );
+    }
+
+    /**
+     * One page of booking rows in id order, for a reader that walks the whole table
+     * without holding all of it at once (the ICS feed).
+     *
+     * @param int $afterId the last booking_id of the previous page (0 for the first)
+     * @param int $limit   rows per page
+     * @return object[]
+     */
+    public function bookingsAfter( $afterId, $limit = 500 ) {
+        global $wpdb;
+        // Own table, prepared, not cached (see the note at the top of this class).
+        return (array) $wpdb->get_results( $wpdb->prepare(
+            'SELECT * FROM %i WHERE booking_id > %d ORDER BY booking_id ASC LIMIT %d',
+            $this->table(),
+            max( 0, (int) $afterId ),
+            max( 1, (int) $limit )
+        ) );
     }
 
     /**
@@ -93,6 +120,9 @@ class Bookings {
                 )
             ) );
         }
+        $found = array_map( static function ( $row ) {
+            return (int) $row->booking_id;
+        }, (array) $rows );
         /**
          * Say which of the bookings this read found count against the product's stock,
          * for an add-on that splits one product's stock (between locations, say): answer
@@ -101,14 +131,13 @@ class Bookings {
          * Nothing in this plugin listens, so without an add-on every row counts. (An
          * answer, never SQL: the query above stays one prepared literal.)
          *
+         * @since 1.0.9
+         *
          * @param int[]       $bookingIds the bookings the read found
          * @param int         $productId
          * @param string|null $start
          * @param string|null $end
          */
-        $found = array_map( static function ( $row ) {
-            return (int) $row->booking_id;
-        }, (array) $rows );
         $keep  = apply_filters( 'sibooking_reservations_counted', $found, (int) $productId, $start, $end );
         if ( is_array( $keep ) && $keep !== $found ) {
             $keep = array_flip( array_map( 'intval', $keep ) );
@@ -136,6 +165,8 @@ class Bookings {
          * [ 's' => start, 'e' => end, 'q' => quantity, 't' => type ], site time, sorted by
          * start. Nothing in this plugin listens, so without an add-on the rows are
          * exactly the query's.
+         *
+         * @since 1.0.9
          *
          * @param array       $out             the rows
          * @param int         $productId
@@ -365,6 +396,11 @@ class Bookings {
      */
     private function listScope( array $args ) {
         /**
+         * Narrows a bookings list read to booking ids, for an add-on that scopes the lists (by location, say):
+         * null for no narrowing.
+         *
+         * @since 1.0.13
+         *
          * @param array|null $scope null, or [ 'in' => int[] ] / [ 'not_in' => int[] ]
          * @param array      $args  the read's filters
          */
@@ -417,22 +453,78 @@ class Bookings {
         ] );
     }
 
-
+    /**
+     * Booking rows of products with the product's post_title, one per booking: unbooked rows
+     * too unless $isBooked says otherwise, deleted rows always. Every argument left null is no
+     * filter; the date bounds are inclusive. The reports and UtilityDate read this.
+     *
+     * @return object[]
+     */
     public function getBookingsMultiFilter(
-        string $product_name = null,
-        array $product_ids = null,
-        array $product_cats = null,
-        string $startDate = null,
-        string $endDate = null,
-        string $startDateWithBuffer = null,
-        string $endDateWithBuffer = null,
+        ?string $product_name = null,
+        ?array $product_ids = null,
+        ?array $product_cats = null,
+        ?string $startDate = null,
+        ?string $endDate = null,
+        ?string $startDateWithBuffer = null,
+        ?string $endDateWithBuffer = null,
                $isBooked = null,
-        int $orderid = null
+        ?int $orderid = null
     ){
+        return $this->productBookings( [
+            'name'                => $product_name,
+            'product_ids'         => $product_ids,
+            'product_cats'        => $product_cats,
+            'start_from'          => $startDate,
+            'end_until'           => $endDate,
+            'buffered_start_from' => $startDateWithBuffer,
+            'buffered_end_until'  => $endDateWithBuffer,
+            'is_booked'           => $isBooked,
+            'order_id'            => $orderid,
+        ] );
+    }
+
+    /**
+     * The bookings that overlap a window -- what the admin Bookings Calendar shows for one month
+     * (review finding DBQ-01: it read every booking ever made, then loaded each one's order).
+     * A booking that starts before the window or ends after it is included: it is on the
+     * calendar for the days inside. Same rows and columns as getBookingsMultiFilter(); neither
+     * is_booked nor delete_status is read.
+     *
+     * @param string     $start        Y-m-d H:i:s, inclusive
+     * @param string     $end          Y-m-d H:i:s, inclusive
+     * @param int[]|null $product_ids
+     * @param int[]|null $product_cats
+     * @return object[]
+     */
+    public function getBookingsOverlapping( $start, $end, ?array $product_ids = null, ?array $product_cats = null ) {
+        return $this->productBookings( [
+            'overlaps'     => [ (string) $start, (string) $end ],
+            'product_ids'  => $product_ids,
+            'product_cats' => $product_cats,
+        ] );
+    }
+
+    /**
+     * The one statement behind getBookingsMultiFilter() and getBookingsOverlapping(). Every
+     * filter is in the literal and switched off by its value (see the note at the top of this
+     * class): a null filter, or an empty product / category list, is no filter.
+     *
+     * @param array $filters name, product_ids, product_cats, start_from, end_until,
+     *                       buffered_start_from, buffered_end_until, overlaps ([ start, end ]),
+     *                       is_booked, order_id
+     * @return object[]
+     */
+    private function productBookings( array $filters ) {
         global $wpdb;
+        $f = array_merge( array_fill_keys( [ 'name', 'product_ids', 'product_cats', 'start_from', 'end_until', 'buffered_start_from', 'buffered_end_until', 'overlaps', 'is_booked', 'order_id' ], null ), $filters );
+        $on = static function ( $value ) {
+            return is_null( $value ) ? 0 : 1;
+        };
         // an empty IN () list is not SQL: pass a harmless 0 and switch that test off
-        $ids  = $product_ids ? array_map( 'intval', $product_ids ) : [ 0 ];
-        $cats = $product_cats ? array_map( 'intval', $product_cats ) : [ 0 ];
+        $ids      = $f['product_ids'] ? array_map( 'intval', $f['product_ids'] ) : [ 0 ];
+        $cats     = $f['product_cats'] ? array_map( 'intval', $f['product_cats'] ) : [ 0 ];
+        $overlaps = is_array( $f['overlaps'] ) ? $f['overlaps'] : [ '', '' ];
 
         // post_title is what every caller labels the booking with -- the calendar's
         // event title, the reports' product column. It was never selected, so
@@ -451,20 +543,22 @@ class Bookings {
                 AND ( %d = 0 OR b.start_with_buffer_datetime >= %s )
                 AND ( %d = 0 OR b.end_datetime <= %s )
                 AND ( %d = 0 OR b.end_with_buffer_datetime <= %s )
+                AND ( %d = 0 OR ( b.start_datetime <= %s AND b.end_datetime >= %s ) )
                 AND ( %d = 0 OR b.order_id = %d )
                 AND ( %d = 0 OR b.is_booked = %d )
               GROUP BY b.booking_id',
             array_merge(
                 [ $this->table(), $wpdb->posts, $wpdb->term_relationships ],
-                [ is_null( $product_name ) ? 0 : 1, '%' . $wpdb->esc_like( (string) $product_name ) . '%' ],
-                [ $product_ids ? 1 : 0 ], $ids,
-                [ $product_cats ? 1 : 0 ], $cats,
-                [ is_null( $startDate ) ? 0 : 1, (string) $startDate ],
-                [ is_null( $startDateWithBuffer ) ? 0 : 1, (string) $startDateWithBuffer ],
-                [ is_null( $endDate ) ? 0 : 1, (string) $endDate ],
-                [ is_null( $endDateWithBuffer ) ? 0 : 1, (string) $endDateWithBuffer ],
-                [ is_null( $orderid ) ? 0 : 1, (int) $orderid ],
-                [ is_null( $isBooked ) ? 0 : 1, (int) $isBooked ]
+                [ $on( $f['name'] ), '%' . $wpdb->esc_like( (string) $f['name'] ) . '%' ],
+                [ $f['product_ids'] ? 1 : 0 ], $ids,
+                [ $f['product_cats'] ? 1 : 0 ], $cats,
+                [ $on( $f['start_from'] ), (string) $f['start_from'] ],
+                [ $on( $f['buffered_start_from'] ), (string) $f['buffered_start_from'] ],
+                [ $on( $f['end_until'] ), (string) $f['end_until'] ],
+                [ $on( $f['buffered_end_until'] ), (string) $f['buffered_end_until'] ],
+                [ $on( $f['overlaps'] ), $overlaps[1], $overlaps[0] ],
+                [ $on( $f['order_id'] ), (int) $f['order_id'] ],
+                [ $on( $f['is_booked'] ), (int) $f['is_booked'] ]
             )
         ) );
     }

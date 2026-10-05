@@ -58,7 +58,7 @@ class DataRemovalSettings {
     public function render( $field ) {
         $record = DataRemoval::record();
         $on     = DataRemoval::isConfirmed();
-        $admin  = current_user_can( 'manage_options' );
+        $admin  = current_user_can( \Sibooking\Model\Capabilities::cap( \Sibooking\Model\Capabilities::ADMIN ) );
         ?>
         <div class="sib-data-removal">
             <p><?php esc_html_e( 'By default nothing is deleted when you delete the plugin: your bookings and settings stay in the database, ready for a reinstall.', 'sales-igniter-rentals-bookings-lite' ); ?></p>
@@ -105,7 +105,7 @@ class DataRemovalSettings {
         if ( 'options' !== $postId || ! isset( $_POST[ self::NONCE ] ) ) {
             return;
         }
-        if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST[ self::NONCE ] ) ), 'sibooking_data_removal' ) || ! current_user_can( 'manage_options' ) ) {
+        if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST[ self::NONCE ] ) ), 'sibooking_data_removal' ) || ! current_user_can( \Sibooking\Model\Capabilities::cap( \Sibooking\Model\Capabilities::ADMIN ) ) ) {
             return;
         }
         $on     = ! empty( $_POST['sibooking_data_removal']['enable'] );

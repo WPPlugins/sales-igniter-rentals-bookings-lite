@@ -85,6 +85,8 @@ class MergeTags {
 		 * The merge tags the Emails settings list next to the body box: tag => what it prints.
 		 * An add-on that adds a tag on `sibooking_email_merge_tags` describes it here.
 		 *
+		 * @since 1.0.9
+		 *
 		 * @param array<string,string> $palette
 		 */
 		return (array) apply_filters( 'sibooking_email_merge_tag_palette', [
@@ -139,6 +141,8 @@ class MergeTags {
 		/**
 		 * Add or override a merge tag available to the reminder emails.
 		 *
+		 * @since 1.0.5
+		 *
 		 * @param array          $vars
 		 * @param \WC_Order|null $order
 		 * @param array[]        $items
@@ -153,6 +157,8 @@ class MergeTags {
 		$end   = \Sibooking\Model\Clock::now()->addDays( 4 )->format( 'Y-m-d H:i:s' );
 		/**
 		 * The believable values the Emails settings preview with; an add-on's own tags go here too.
+		 *
+		 * @since 1.0.9
 		 *
 		 * @param array<string,string> $vars
 		 * @param bool                 $plain
@@ -302,6 +308,13 @@ class MergeTags {
 		if ( '' === $format ) {
 			$format = (string) get_option( 'date_format' );
 		}
+		/**
+		 * The PHP date format of dates in emails (the store's customer date format, else the site's).
+		 *
+		 * @since 1.0.5
+		 *
+		 * @param string $format
+		 */
 		return (string) apply_filters( 'sibooking_email_date_format', $format );
 	}
 
@@ -396,6 +409,8 @@ class MergeTags {
 			 * The two date labels of one item line in a reminder email, each with one %s
 			 * for the moment. An add-on may word a line differently (a stay's "Check-in: %s").
 			 *
+			 * @since 1.0.9
+			 *
 			 * @param array{from:string,to:string} $labels
 			 * @param array                        $line name, qty, from, to, guests, nightly, row
 			 */
@@ -482,6 +497,8 @@ class MergeTags {
 
 		/**
 		 * The map URL a reminder email links the store address to.
+		 *
+		 * @since 1.0.5
 		 *
 		 * @param string   $url
 		 * @param string[] $parts the address lines it was built from

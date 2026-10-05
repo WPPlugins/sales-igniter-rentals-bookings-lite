@@ -9,11 +9,22 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Reference: wp-content/plugins/woocommerce/packages/woocommerce-admin/src/Notes/DataStore.php:6
+ *
+ * @deprecated 1.0.13 Nothing creates this store (DEAD-01); it bypasses the checked insert and its lock.
+ *             Bookings are read and written through \Sibooking\Model\Bookings. It goes, with its
+ *             `woocommerce_data_stores` registration, in a later release.
  */
 
 
     // phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $wpdb repository for the plugin's own bookings table (legacy data store): table names come from $wpdb->prefix, every value goes through prepare(), and the rows change on every booking so they are not cached
 class BookingDataStore extends \WC_Data_Store_WP implements \WC_Object_Data_Store_Interface {
+    /**
+     * Deprecated since 1.0.13: says so once per load (WP_DEBUG).
+     */
+    public function __construct() {
+        _deprecated_class( __CLASS__, '1.0.13', '\Sibooking\Model\Bookings' );
+    }
+
     /**
      * Method to create a new booking in the database.
      *
@@ -79,6 +90,8 @@ class BookingDataStore extends \WC_Data_Store_WP implements \WC_Object_Data_Stor
             /**
              * Fires when an admin booking is loaded.
              *
+             * @since 1.0.2
+             *
              * @param int $booking_id booking ID.
              */
             do_action( 'sibooking_booking_loaded', $booking );
@@ -91,6 +104,8 @@ class BookingDataStore extends \WC_Data_Store_WP implements \WC_Object_Data_Stor
 
             /**
              * Fires when an admin booking is loaded.
+             *
+             * @since 1.0.2
              *
              * @param int $booking_id Booking ID.
              */
@@ -151,6 +166,8 @@ class BookingDataStore extends \WC_Data_Store_WP implements \WC_Object_Data_Stor
         /**
          * Fires when an admin note is updated.
          *
+         * @since 1.0.2
+         *
          * @param int $booking_id Booking ID.
          */
         do_action( 'sibooking_booking_updated', $booking->get_id() );
@@ -173,6 +190,8 @@ class BookingDataStore extends \WC_Data_Store_WP implements \WC_Object_Data_Stor
 
         /**
          * Fires when a booking is deleted.
+         *
+         * @since 1.0.2
          *
          * @param int $booking_id Booking ID.
          */

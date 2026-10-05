@@ -10,6 +10,8 @@ defined( 'ABSPATH' ) || exit;
  * Booking class.
  *
  * Notes data object used as reference: wp-content/plugins/woocommerce/packages/woocommerce-admin/src/Notes/Note.php
+ *
+ * @deprecated 1.0.13 Nothing creates it (DEAD-01); use \Sibooking\Model\Bookings. Removed in a later release.
  */
 class BookingDataObject extends \WC_Data {
 
@@ -37,6 +39,7 @@ class BookingDataObject extends \WC_Data {
      * @param mixed $data Booking data, object, or ID.
      */
     public function __construct( $data = '' ) {
+        _deprecated_class( __CLASS__, '1.0.13', '\Sibooking\Model\Bookings' );
         // Set default data here to allow `content_data` to be an object.
         $this->data = array(
             'quantity' => '',
