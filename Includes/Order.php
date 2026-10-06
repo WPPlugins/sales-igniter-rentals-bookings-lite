@@ -48,13 +48,19 @@ class Order {
     const NIGHTLY_META = '_sibooking_nightly';
 
     /**
+     * Line meta: 1 = sold under "Booked by" "Days: can go out again on the return day" (its
+     * return day free for the next rental), 0 = not (see lineReturnDayFree()).
+     */
+    const RETURN_DAY_META = '_sibooking_return_day_free';
+
+    /**
      * Line meta this class writes for its own use, never for a person to read or edit.
      * The admin order screen shows a line's meta keys raw unless they are hidden here, and
      * what they mean is already on that screen: the rental editor under each line counts
      * the nights of a stay. Under unified pricing a line also carries the engine's snapshot of
      * its price (`_sibooking_price`, Model\Pricing\Unified::SNAPSHOT_META).
      */
-    const HIDDEN_LINE_META = [ self::NIGHTLY_META, \Sibooking\Model\Pricing\Unified::SNAPSHOT_META ];
+    const HIDDEN_LINE_META = [ self::NIGHTLY_META, self::RETURN_DAY_META, \Sibooking\Model\Pricing\Unified::SNAPSHOT_META ];
 
     /**
      * woocommerce_hidden_order_itemmeta: read by the admin order screen and the orders
@@ -234,7 +240,7 @@ class Order {
 
                 // a kit's children follow the parent's rule (a stay of nights frees the kayak
                 // on the cabin's check-out day too, Model\Stay)
-                $stayContext = [ 'line' => $order_item, 'parent' => self::kitParentId( $order_item ), 'nightly' => self::lineNightly( $order_item ) ];
+                $stayContext = [ 'line' => $order_item, 'parent' => self::kitParentId( $order_item ), 'nightly' => self::lineNightly( $order_item ), 'returnDayFree' => self::lineReturnDayFree( $order_item ) ];
                 $startDateWithBuffer = $this->buffer->calculateBufferBeforeStartDate($order_item->get_product_id(),$order_item->get_meta('sibooking-from'), $stayContext);
                 // the start tells a date-only rental's end whether its return day is held (Model\Buffer)
                 $endDateWithBuffer = $this->buffer->calculateBufferAfterEndDate($order_item->get_product_id(),$endDate, $stayContext + [ 'start' => $order_item->get_meta('sibooking-from') ]);
@@ -301,6 +307,66 @@ class Order {
         return $nightly;
     }
 
+    /**
+     * Was this line sold with its return day free for the next rental ("Booked by" "Days: can
+     * go out again on the return day", Model\Buffer::startOnReturnDay())? Recorded on the line
+     * (`_sibooking_return_day_free`) the first time it is booked, like lineNightly(), so an
+     * order edit after the product or the store changed "Booked by" keeps what was sold.
+     *
+     * A line booked before 1.0.15 has no record: its booking row tells (a row held to its return
+     * day's 00:00 plus the turnover was written under the rule), else the current rule answers,
+     * which is what such a line was always edited under.
+     *
+     * @param \WC_Order_Item_Product $item
+     * @return bool
+     */
+    public static function lineReturnDayFree( $item ) {
+        $stored = $item->get_meta( self::RETURN_DAY_META, true );
+        if ( '' !== $stored && null !== $stored ) {
+            return (bool) (int) $stored;
+        }
+        $parent = self::kitParentId( $item );
+        $free   = self::returnDayFreeFromRow( $item, $parent );
+        if ( null === $free ) {
+            $ruleId = $parent ? $parent : (int) $item->get_product_id();
+            $free   = \Sibooking\Model\Buffer::startOnReturnDay( \Sibooking\Model\PricingSubject::of( $ruleId ) );
+        }
+        if ( $item->get_id() ) {
+            $item->update_meta_data( self::RETURN_DAY_META, $free ? '1' : '0' );
+            $item->save_meta_data();
+        }
+        return $free;
+    }
+
+    /**
+     * The rule an older line's booking row was written under, from its buffered end: the end
+     * worked out with the return day free, or held. Null when the row cannot tell (no row, a
+     * stay of nights, a same-day rental, or a buffer changed since).
+     *
+     * @return bool|null
+     */
+    private static function returnDayFreeFromRow( $item, $parent ) {
+        if ( ! $item->get_id() || ! $item->get_order_id() ) {
+            return null;
+        }
+        $row = ( new \Sibooking\Model\Bookings() )->getBookingByOrderItemId( $item->get_order_id(), $item->get_id() );
+        if ( ! $row || ! empty( $row->nightly ) || empty( $row->start_datetime ) || empty( $row->end_datetime ) || empty( $row->end_with_buffer_datetime ) ) {
+            return null;
+        }
+        $buffer  = new \Sibooking\Model\Buffer();
+        $context = [ 'nightly' => false, 'parent' => $parent, 'start' => (string) $row->start_datetime ];
+        $free    = $buffer->calculateBufferAfterEndDate( $item->get_product_id(), (string) $row->end_datetime, $context + [ 'returnDayFree' => true ] );
+        $held    = $buffer->calculateBufferAfterEndDate( $item->get_product_id(), (string) $row->end_datetime, $context + [ 'returnDayFree' => false ] );
+        if ( $free === $held ) {
+            return null;
+        }
+        $stored = substr( (string) $row->end_with_buffer_datetime, 0, 19 );
+        if ( $stored === $free ) {
+            return true;
+        }
+        return $stored === $held ? false : null;
+    }
+
     /** Seconds a checkout waits for another checkout of the same product to finish writing. */
     const LOCK_WAIT = 5;
 
@@ -359,7 +425,7 @@ class Order {
      * anywhere this order's rows reach? Only a true race gets here (the cart was checked
      * before payment), so the order is kept -- the customer may already have paid -- and
      * flagged: an order note, an admin email, and on-hold instead of processing when the
-     * payment completes (Kevin's default for §7 Q1).
+     * payment completes (the owner's default for §7 Q1).
      *
      * @param \WC_Order $order
      * @param int[]     $productIds

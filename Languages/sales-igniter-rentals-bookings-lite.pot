@@ -2,14 +2,14 @@
 # This file is distributed under the GPL-2.0+.
 msgid ""
 msgstr ""
-"Project-Id-Version: Sales Igniter Rentals & Bookings Lite 1.0.13\n"
+"Project-Id-Version: Sales Igniter Rentals & Bookings Lite 1.0.14\n"
 "Report-Msgid-Bugs-To: https://rentalbookingsoftware.com/support/\n"
 "Last-Translator: Sales Igniter <support@rentalbookingsoftware.com>\n"
 "Language-Team: Sales Igniter <support@rentalbookingsoftware.com>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-10-05T08:35:41+00:00\n"
+"POT-Creation-Date: 2026-10-05T21:48:27+08:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: sales-igniter-rentals-bookings-lite\n"
@@ -45,7 +45,7 @@ msgstr ""
 #: Includes/DatesCart.php:499
 #: Includes/DatesCart.php:573
 #: Includes/DatesCart.php:639
-#: Languages/acf-strings.php:92
+#: Languages/acf-strings.php:95
 #: Model/CalendarStyle.php:212
 #: Assets/public/js/sibookingCalendarUi.js:99
 msgid "Start Date"
@@ -56,7 +56,7 @@ msgstr ""
 #: Includes/DatesCart.php:505
 #: Includes/DatesCart.php:578
 #: Includes/DatesCart.php:642
-#: Languages/acf-strings.php:93
+#: Languages/acf-strings.php:96
 #: Model/CalendarStyle.php:214
 #: Assets/public/js/sibookingCalendarUi.js:101
 msgid "End Date"
@@ -72,7 +72,7 @@ msgstr ""
 #: Admin/AdminMenu.php:101
 #: Admin/InventoryReport/InventoryReport.php:14
 #: Admin/InventoryReport/InventoryReport.php:21
-#: Languages/acf-strings.php:217
+#: Languages/acf-strings.php:220
 msgid "Inventory Report"
 msgstr ""
 
@@ -150,7 +150,7 @@ msgstr ""
 #: Admin/Kits/KitsPage.php:201
 #: Ajax/InventoryReport.php:172
 #: Ajax/InventoryReport.php:213
-#: Languages/acf-strings.php:210
+#: Languages/acf-strings.php:213
 msgid "Product"
 msgstr ""
 
@@ -243,9 +243,9 @@ msgstr ""
 #: Admin/Bookings/BookingsEdit.php:217
 #: Admin/Ui/Format.php:41
 #: Admin/Ui/Format.php:45
-#: Includes/AdminOrderDates.php:483
+#: Includes/AdminOrderDates.php:487
 #: Includes/DatesCart.php:556
-#: Languages/acf-strings.php:58
+#: Languages/acf-strings.php:52
 #: Model/Guests.php:113
 msgid "Guests"
 msgstr ""
@@ -373,7 +373,7 @@ msgstr ""
 
 #: Admin/CalendarReport/CalendarReport.php:80
 #: Admin/InventoryReport/InventoryReport.php:34
-#: Languages/acf-strings.php:209
+#: Languages/acf-strings.php:212
 msgid "Filters"
 msgstr ""
 
@@ -418,7 +418,7 @@ msgid "Calendar Styler"
 msgstr ""
 
 #: Admin/CalendarStyler.php:109
-#: Languages/acf-strings.php:117
+#: Languages/acf-strings.php:120
 msgid "Calendar"
 msgstr ""
 
@@ -656,11 +656,15 @@ msgstr ""
 
 #: Admin/DataRemovalSettings.php:87
 #: Ajax/InventoryReport.php:232
+#: Includes/BookedBy.php:200
+#: Languages/acf-strings.php:38
 msgid "Yes"
 msgstr ""
 
 #: Admin/DataRemovalSettings.php:87
 #: Ajax/InventoryReport.php:234
+#: Includes/BookedBy.php:201
+#: Languages/acf-strings.php:37
 msgid "No"
 msgstr ""
 
@@ -834,7 +838,7 @@ msgid "Details"
 msgstr ""
 
 #: Admin/Kits/KitsPage.php:202
-#: Languages/acf-strings.php:211
+#: Languages/acf-strings.php:214
 msgid "Category"
 msgstr ""
 
@@ -1161,7 +1165,7 @@ msgid "Homepage pattern from a page (optional)"
 msgstr ""
 
 #: Admin/Kits/KitsPage.php:475
-#: Languages/acf-strings.php:87
+#: Languages/acf-strings.php:90
 msgid "None"
 msgstr ""
 
@@ -1253,7 +1257,7 @@ msgstr ""
 #: Admin/Ui/ListShell.php:42
 #: Admin/Ui/ListShell.php:105
 #: Admin/Ui/ListShell.php:175
-#: Languages/acf-strings.php:218
+#: Languages/acf-strings.php:221
 msgid "Search"
 msgstr ""
 
@@ -1294,7 +1298,7 @@ msgid "Stays by the night: check-in and check-out days, prices and turnover in n
 msgstr ""
 
 #: Admin/Upgrade.php:92
-msgid "Extras for nightly stays: half-day cells for partly booked days, a Stay type bulk action, room-nights in the Usage Report"
+msgid "Extras for nightly stays: half-day cells for partly booked days, a \"Booked by\" bulk action, room-nights in the Usage Report"
 msgstr ""
 
 #: Admin/Upgrade.php:93
@@ -1334,7 +1338,7 @@ msgid "Product locations and maps: a map on the product page and a [sibooking_ma
 msgstr ""
 
 #: Admin/Upgrade.php:103
-#: Languages/acf-strings.php:39
+#: Languages/acf-strings.php:30
 msgid "Pricing"
 msgstr ""
 
@@ -1554,7 +1558,7 @@ msgstr ""
 msgid "Try the live demo store"
 msgstr ""
 
-#: Ajax/Calendar.php:777
+#: Ajax/Calendar.php:781
 msgid "Closed for stocktake"
 msgstr ""
 
@@ -1709,7 +1713,7 @@ msgstr ""
 #. translators: %d: number of days
 #. translators: %d: a number of days
 #: Ajax/InventoryReport.php:257
-#: Includes/Price.php:199
+#: Includes/Price.php:204
 #: Model/Reminders/Rule.php:140
 #: Assets/public/js/sibookingCalendarUi.js:1234
 #, php-format,js-format
@@ -1727,23 +1731,23 @@ msgid "Order line not found"
 msgstr ""
 
 #. translators: %s: hours
-#: Ajax/Price.php:270
+#: Ajax/Price.php:275
 #, php-format
 msgid "%s hour"
 msgid_plural "%s hours"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Ajax/Price.php:343
+#: Ajax/Price.php:348
 #: Model/Pricing/Unified.php:264
 msgid "Rental"
 msgstr ""
 
-#: Ajax/Price.php:345
+#: Ajax/Price.php:350
 msgid "Discount"
 msgstr ""
 
-#: Ajax/Price.php:345
+#: Ajax/Price.php:350
 msgid "Rate adjustment"
 msgstr ""
 
@@ -1813,7 +1817,7 @@ msgid "Pick the start date"
 msgstr ""
 
 #: Includes/AdminOrderDates.php:131
-#: Includes/AdminOrderDates.php:368
+#: Includes/AdminOrderDates.php:372
 msgid "Set the start and end times"
 msgstr ""
 
@@ -1938,76 +1942,76 @@ msgid_plural "%d hours"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Includes/AdminOrderDates.php:363
+#: Includes/AdminOrderDates.php:367
 msgid "Pick a start and an end date"
 msgstr ""
 
-#: Includes/AdminOrderDates.php:377
+#: Includes/AdminOrderDates.php:381
 msgid "The end must be after the start"
 msgstr ""
 
-#: Includes/AdminOrderDates.php:380
+#: Includes/AdminOrderDates.php:384
 #: Includes/CartAvailability.php:198
 msgid "Those dates could not be read"
 msgstr ""
 
-#: Includes/AdminOrderDates.php:564
-#: Includes/AdminOrderDates.php:1381
+#: Includes/AdminOrderDates.php:569
+#: Includes/AdminOrderDates.php:1388
 msgid "The start or end date falls on a closed day"
 msgstr ""
 
 #. translators: 1: units available, 2: units needed
-#: Includes/AdminOrderDates.php:584
-#: Includes/AdminOrderDates.php:935
+#: Includes/AdminOrderDates.php:590
+#: Includes/AdminOrderDates.php:941
 #, php-format
 msgid "Only %1$d of the %2$d units needed is free for these dates"
 msgid_plural "Only %1$d of the %2$d units needed are free for these dates"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Includes/AdminOrderDates.php:728
-#: Includes/AdminOrderDates.php:1035
+#: Includes/AdminOrderDates.php:734
+#: Includes/AdminOrderDates.php:1041
 msgid "the system"
 msgstr ""
 
 #. translators: 1: line item name, 2: old party, 3: new party, 4: user
-#: Includes/AdminOrderDates.php:734
+#: Includes/AdminOrderDates.php:740
 #, php-format
 msgid "Guests for %1$s changed from %2$s to %3$s by %4$s."
 msgstr ""
 
-#: Includes/AdminOrderDates.php:736
+#: Includes/AdminOrderDates.php:742
 msgid "(none)"
 msgstr ""
 
 #. translators: 1 item name, 2 old dates, 3 new dates, 4 user
-#: Includes/AdminOrderDates.php:744
+#: Includes/AdminOrderDates.php:750
 #, php-format
 msgid "Rental dates for %1$s changed from %2$s to %3$s by %4$s."
 msgstr ""
 
-#: Includes/AdminOrderDates.php:746
-#: Includes/AdminOrderDates.php:1047
+#: Includes/AdminOrderDates.php:752
+#: Includes/AdminOrderDates.php:1053
 msgid "(no dates)"
 msgstr ""
 
 #. translators: 1: line item name, 2: user name
-#: Includes/AdminOrderDates.php:754
-#: Includes/AdminOrderDates.php:1064
+#: Includes/AdminOrderDates.php:760
+#: Includes/AdminOrderDates.php:1070
 #, php-format
 msgid "Rental line %1$s re-priced by %2$s."
 msgstr ""
 
 #. translators: 1: old total, 2: new total
-#: Includes/AdminOrderDates.php:760
-#: Includes/AdminOrderDates.php:1069
+#: Includes/AdminOrderDates.php:766
+#: Includes/AdminOrderDates.php:1075
 #, php-format
 msgid "Line total %1$s → %2$s."
 msgstr ""
 
 #. translators: 1: current total, 2: price for the new dates
-#: Includes/AdminOrderDates.php:762
-#: Includes/AdminOrderDates.php:1071
+#: Includes/AdminOrderDates.php:768
+#: Includes/AdminOrderDates.php:1077
 #, php-format
 msgid "Line total left at %1$s (price for the new dates would be %2$s)."
 msgstr ""
@@ -2015,8 +2019,8 @@ msgstr ""
 #. translators: 1: the part's name (a component or bundled item), 2: what is wrong
 #. translators: 1: a product name, 2: why it could not be added to the cart
 #. translators: 1: a product name, 2: why it cannot be booked ("Only 2 left on your dates")
-#: Includes/AdminOrderDates.php:906
-#: Includes/AdminOrderDates.php:929
+#: Includes/AdminOrderDates.php:912
+#: Includes/AdminOrderDates.php:935
 #: Includes/GroupedRentals.php:512
 #: Assets/public/js/sibooking-grouped.js:116
 #: Assets/public/js/sibooking-grouped.js:156
@@ -2024,35 +2028,35 @@ msgstr ""
 msgid "%1$s: %2$s"
 msgstr ""
 
-#: Includes/AdminOrderDates.php:1026
+#: Includes/AdminOrderDates.php:1032
 msgid "The new dates could not be saved, so nothing was changed. Try again."
 msgstr ""
 
 #. translators: 1: the composite's or bundle's line name, 2: its parts, e.g. "Kayak × 2, Paddle set × 2", 3: old dates, 4: new dates, 5: user
-#: Includes/AdminOrderDates.php:1044
+#: Includes/AdminOrderDates.php:1050
 #, php-format
 msgid "Rental dates for %1$s and its parts (%2$s) changed from %3$s to %4$s by %5$s."
 msgstr ""
 
-#: Includes/AdminOrderDates.php:1052
+#: Includes/AdminOrderDates.php:1058
 msgid "Parts that were on other dates now follow it."
 msgstr ""
 
 #. translators: 1: the parts that were on other dates, 2: the composite's or bundle's line name, 3: its dates, 4: user
-#: Includes/AdminOrderDates.php:1057
+#: Includes/AdminOrderDates.php:1063
 #, php-format
 msgid "Rental dates for %1$s put back on the dates of %2$s (%3$s) by %4$s."
 msgstr ""
 
 #. translators: %d: number of order lines
-#: Includes/AdminOrderDates.php:1463
+#: Includes/AdminOrderDates.php:1470
 #, php-format
 msgid "Rental dates updated on %d line."
 msgid_plural "Rental dates updated on %d lines."
 msgstr[0] ""
 msgstr[1] ""
 
-#: Includes/AdminOrderDates.php:1466
+#: Includes/AdminOrderDates.php:1473
 msgid "Rental dates not changed —"
 msgstr ""
 
@@ -2087,6 +2091,99 @@ msgstr ""
 
 #: Includes/AdminUi.php:91
 msgid "Classic UI"
+msgstr ""
+
+#: Includes/BookedBy.php:74
+#: Languages/acf-strings.php:77
+msgid "Days: returned on the last day, entire return day is booked"
+msgstr ""
+
+#: Includes/BookedBy.php:75
+#: Languages/acf-strings.php:78
+msgid "Days: can go out again on the return day"
+msgstr ""
+
+#: Includes/BookedBy.php:76
+#: Languages/acf-strings.php:79
+msgid "Nights: same-day check-out and check-in"
+msgstr ""
+
+#: Includes/BookedBy.php:83
+msgid "The next rental can start the day after."
+msgstr ""
+
+#: Includes/BookedBy.php:84
+msgid "A rental can start on the day the last one comes back."
+msgstr ""
+
+#: Includes/BookedBy.php:85
+msgid "Like a hotel: the check-out day can be the next guest's check-in day. Prices and lengths read \"per night\"."
+msgstr ""
+
+#: Includes/BookedBy.php:93
+#: Includes/Stays.php:206
+#: Includes/Stays.php:245
+msgid "Nights"
+msgstr ""
+
+#: Includes/BookedBy.php:95
+msgid "Days, out again on the return day"
+msgstr ""
+
+#: Includes/BookedBy.php:97
+msgid "Days, return day booked"
+msgstr ""
+
+#. translators: %s: the store's "Booked by" choice, e.g. "Nights"
+#. translators: %s: the store's answer, Yes or No
+#: Includes/BookedBy.php:104
+#: Includes/BookedBy.php:203
+#, php-format
+msgid "Store setting (%s)"
+msgstr ""
+
+#: Includes/BookedBy.php:109
+msgid "Products can choose their own. What the return day costs is set under Pricing › \"Also charge the return day\". Bookings you already have keep their rule."
+msgstr ""
+
+#. translators: an old "Price shown per" choice kept on a product
+#: Includes/BookedBy.php:223
+msgid "Day (old setting)"
+msgstr ""
+
+#. translators: an old "Price shown per" choice kept on a product
+#: Includes/BookedBy.php:225
+msgid "Night (old setting)"
+msgstr ""
+
+#: Includes/BookedBy.php:229
+msgid "Day and Night are no longer choices: Automatic follows \"Booked by\". This product keeps its old setting until you change it."
+msgstr ""
+
+#: Includes/BookedBy.php:257
+msgid "Your prices say \"per night\""
+msgstr ""
+
+#: Includes/BookedBy.php:258
+msgid "The setting \"Daily rates are priced per: Night\" is gone: \"night\" or \"day\" now follows \"Booked by\", and your prices keep saying \"per night\" for now. If you rent by the night, set \"Date-only rentals are booked by\" to Nights: the check-out day can then be the next guest's check-in day."
+msgstr ""
+
+#: Includes/BookedBy.php:259
+msgid "Open \"Booked by\""
+msgstr ""
+
+#: Includes/BookedBy.php:260
+msgid "Say \"per day\" instead"
+msgstr ""
+
+#: Includes/BookedBy.php:261
+#: Model/AdminAlerts.php:78
+msgid "Dismiss"
+msgstr ""
+
+#: Includes/BookedBy.php:268
+#: Model/AdminAlerts.php:85
+msgid "Sorry, you are not allowed to do that."
 msgstr ""
 
 #: Includes/Calendar.php:84
@@ -2279,7 +2376,7 @@ msgid "Classic shortcode"
 msgstr ""
 
 #: Includes/Diagnostics.php:179
-#: Languages/acf-strings.php:167
+#: Languages/acf-strings.php:170
 msgid "Debug logging"
 msgstr ""
 
@@ -2332,7 +2429,7 @@ msgid "Orders flagged as double bookings (90 days)"
 msgstr ""
 
 #: Includes/Diagnostics.php:216
-#: Languages/acf-strings.php:171
+#: Languages/acf-strings.php:174
 msgid "Delete rental data on uninstall"
 msgstr ""
 
@@ -2417,7 +2514,7 @@ msgid "done"
 msgstr ""
 
 #: Includes/Emails/Pickup.php:44
-#: Languages/acf-strings.php:175
+#: Languages/acf-strings.php:178
 #: Model/Emails/Defaults.php:177
 msgid "Pickup Reminder"
 msgstr ""
@@ -2455,19 +2552,19 @@ msgstr ""
 
 #: Includes/Emails/Pickup.php:150
 #: Includes/Emails/Reminder.php:131
-#: Languages/acf-strings.php:190
+#: Languages/acf-strings.php:193
 msgid "Subject"
 msgstr ""
 
 #: Includes/Emails/Pickup.php:158
 #: Includes/Emails/Reminder.php:139
-#: Languages/acf-strings.php:192
+#: Languages/acf-strings.php:195
 msgid "Email heading"
 msgstr ""
 
 #: Includes/Emails/Pickup.php:167
 #: Includes/Emails/Reminder.php:148
-#: Languages/acf-strings.php:199
+#: Languages/acf-strings.php:202
 msgid "Additional content"
 msgstr ""
 
@@ -2483,7 +2580,7 @@ msgstr ""
 
 #: Includes/Emails/Pickup.php:176
 #: Includes/Emails/Reminder.php:157
-#: Languages/acf-strings.php:203
+#: Languages/acf-strings.php:206
 msgid "Email type"
 msgstr ""
 
@@ -2493,7 +2590,7 @@ msgid "Choose which format of email to send."
 msgstr ""
 
 #: Includes/Emails/Reminder.php:41
-#: Languages/acf-strings.php:184
+#: Languages/acf-strings.php:187
 #: Model/Emails/Defaults.php:168
 #: Model/Emails/Defaults.php:179
 msgid "Return Reminder"
@@ -2504,7 +2601,7 @@ msgid "Email used for Rental Return Reminders."
 msgstr ""
 
 #: Includes/Emails/ReminderBody.php:124
-#: Languages/acf-strings.php:194
+#: Languages/acf-strings.php:197
 msgid "Email body"
 msgstr ""
 
@@ -2585,25 +2682,25 @@ msgid "%d unsaved change(s)"
 msgstr ""
 
 #. translators: %s: products and dates
-#: Includes/Order.php:421
+#: Includes/Order.php:487
 #, php-format
 msgid "Another order booked the same units at the same moment: %s is now booked beyond its stock. The order will be put on hold when it is paid. Contact the customer to change the dates, or free a unit."
 msgstr ""
 
 #. translators: %d: order number
-#: Includes/Order.php:425
+#: Includes/Order.php:491
 #, php-format
 msgid "Order #%d was booked at the same moment as another order and some of its rentals are over the stock. It will be on hold; see the order note."
 msgstr ""
 
 #. translators: %d: order number
-#: Includes/Order.php:431
+#: Includes/Order.php:497
 #, php-format
 msgid "Rental double booking on order #%d"
 msgstr ""
 
 #. translators: 1: order number, 2: products and dates, 3: link to the order
-#: Includes/Order.php:433
+#: Includes/Order.php:499
 #, php-format
 msgid ""
 "Order #%1$d was placed at the same moment as another order for the same units: %2$s.\n"
@@ -2614,13 +2711,13 @@ msgid ""
 msgstr ""
 
 #. translators: 1: product name, 2: the rental dates
-#: Includes/Order.php:635
+#: Includes/Order.php:701
 #, php-format
 msgid "The rental booking for %1$s (%2$s) could not be saved, so these dates are not reserved. Add the booking by hand under Rentals > Bookings, or edit the dates on this order to try again."
 msgstr ""
 
 #. translators: %d: order number
-#: Includes/Order.php:639
+#: Includes/Order.php:705
 #, php-format
 msgid "A rental booking could not be saved for order #%d, so its dates are not reserved. The order has a note with the details."
 msgstr ""
@@ -2631,42 +2728,42 @@ msgstr ""
 msgid "Rental units released: the order was not paid within %d minutes of checkout. They are booked again if it is paid."
 msgstr ""
 
-#: Includes/Price.php:170
-#: Includes/Price.php:395
-#: Includes/Price.php:1017
+#: Includes/Price.php:175
+#: Includes/Price.php:400
+#: Includes/Price.php:1022
 msgid "hour"
 msgstr ""
 
-#: Includes/Price.php:171
+#: Includes/Price.php:176
 msgid "night"
 msgstr ""
 
-#: Includes/Price.php:172
+#: Includes/Price.php:177
 msgid "week"
 msgstr ""
 
-#: Includes/Price.php:173
+#: Includes/Price.php:178
 msgid "month"
 msgstr ""
 
 #. translators: the price covers one event (a party, a wedding)
-#: Includes/Price.php:175
+#: Includes/Price.php:180
 msgid "event"
 msgstr ""
 
 #. translators: the price is per guest
-#: Includes/Price.php:177
+#: Includes/Price.php:182
 msgid "person"
 msgstr ""
 
-#: Includes/Price.php:179
-#: Includes/Price.php:395
-#: Includes/Price.php:1017
+#: Includes/Price.php:184
+#: Includes/Price.php:400
+#: Includes/Price.php:1022
 msgid "day"
 msgstr ""
 
 #. translators: %d: number of nights
-#: Includes/Price.php:197
+#: Includes/Price.php:202
 #: Assets/public/js/sibookingCalendarUi.js:1252
 #, php-format,js-format
 msgid "%d night"
@@ -2675,166 +2772,164 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: 1: price, 2: "day" or "hour"
-#: Includes/Price.php:399
+#: Includes/Price.php:404
 #, php-format
 msgctxt "admin product list price"
 msgid "%1$s / %2$s"
 msgstr ""
 
 #. translators: 1: price, 2: "day" or "hour"
-#: Includes/Price.php:403
+#: Includes/Price.php:408
 #, php-format
 msgctxt "admin product list price"
 msgid "From %1$s / %2$s"
 msgstr ""
 
 #. translators: %d: number of rental rate tiers
-#: Includes/Price.php:408
+#: Includes/Price.php:413
 #, php-format
 msgid "(%d rate)"
 msgid_plural "(%d rates)"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Includes/Price.php:471
-#: Languages/acf-strings.php:50
+#: Includes/Price.php:476
+#: Languages/acf-strings.php:46
 msgid "Hour"
 msgid_plural "Hours"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Includes/Price.php:473
-#: Languages/acf-strings.php:51
+#: Includes/Price.php:478
 msgid "Day"
 msgid_plural "Days"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Includes/Price.php:476
-#: Languages/acf-strings.php:52
+#: Includes/Price.php:481
 msgid "Night"
 msgid_plural "Nights"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Includes/Price.php:478
-#: Languages/acf-strings.php:53
+#: Includes/Price.php:483
+#: Languages/acf-strings.php:47
 msgid "Week"
 msgid_plural "Weeks"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Includes/Price.php:480
-#: Languages/acf-strings.php:54
+#: Includes/Price.php:485
+#: Languages/acf-strings.php:48
 msgid "Month"
 msgid_plural "Months"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Includes/Price.php:482
+#: Includes/Price.php:487
 msgid "Year"
 msgid_plural "Years"
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: product name
-#: Includes/Price.php:713
+#: Includes/Price.php:718
 #, php-format
 msgid "%s was removed from your cart because its price could not be worked out for those dates. Please add it again with other dates, or contact us."
 msgstr ""
 
 #. translators: %s: product name
-#: Includes/Price.php:713
+#: Includes/Price.php:718
 msgid "A rental was removed from your cart because its price could not be worked out for those dates. Please add it again with other dates, or contact us."
 msgstr ""
 
-#: Includes/Price.php:867
-#: Includes/Price.php:971
+#: Includes/Price.php:872
+#: Includes/Price.php:976
 msgid "Per hour"
 msgstr ""
 
-#: Includes/Price.php:870
-#: Includes/Price.php:1053
+#: Includes/Price.php:875
+#: Includes/Price.php:1058
 msgid "Per night"
 msgstr ""
 
-#: Includes/Price.php:870
-#: Includes/Price.php:972
-#: Includes/Price.php:1055
+#: Includes/Price.php:875
+#: Includes/Price.php:977
+#: Includes/Price.php:1060
 msgid "Per day"
 msgstr ""
 
 #. translators: 1: price per night, 2: period label
-#: Includes/Price.php:905
+#: Includes/Price.php:910
 #, php-format
 msgid "As low as %1$s / night on %2$s"
 msgstr ""
 
 #. translators: 1: price per day, 2: period label
-#: Includes/Price.php:906
+#: Includes/Price.php:911
 #, php-format
 msgid "As low as %1$s / day on %2$s"
 msgstr ""
 
-#: Includes/Price.php:1021
+#: Includes/Price.php:1026
 #: Includes/RentBuy.php:233
-#: Languages/acf-strings.php:84
+#: Languages/acf-strings.php:87
 msgid "From"
 msgstr ""
 
-#: Includes/Price.php:1031
+#: Includes/Price.php:1036
 msgid "Booked out"
 msgstr ""
 
 #. translators: %d: units available
-#: Includes/Price.php:1031
+#: Includes/Price.php:1036
 #, php-format
 msgid "%d unit available"
 msgid_plural "%d units available"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Includes/Price.php:1044
+#: Includes/Price.php:1049
 msgid "Rates"
 msgstr ""
 
-#: Includes/Price.php:1053
+#: Includes/Price.php:1058
 msgid "Per night / extra"
 msgstr ""
 
-#: Includes/Price.php:1055
+#: Includes/Price.php:1060
 msgid "Per day / extra"
 msgstr ""
 
 #. translators: 1: add-on price, 2: add-on period
-#: Includes/Price.php:1065
+#: Includes/Price.php:1070
 #, php-format
 msgid "then %1$s / extra %2$s"
 msgstr ""
 
 #. translators: %s: price
-#: Includes/Price.php:1067
+#: Includes/Price.php:1072
 #, php-format
 msgid "%s / hour"
 msgstr ""
 
 #. translators: %s: price
-#: Includes/Price.php:1070
+#: Includes/Price.php:1075
 #, php-format
 msgid "%s / night"
 msgstr ""
 
 #. translators: %s: price
-#: Includes/Price.php:1071
+#: Includes/Price.php:1076
 #, php-format
 msgid "%s / day"
 msgstr ""
 
-#: Includes/Price.php:1076
+#: Includes/Price.php:1081
 msgid "Period"
 msgstr ""
 
-#: Includes/Price.php:1076
+#: Includes/Price.php:1081
 msgid "Price"
 msgstr ""
 
@@ -2877,71 +2972,66 @@ msgstr ""
 msgid "Yours to keep. No dates needed."
 msgstr ""
 
-#: Includes/Stays.php:105
-#: Includes/Stays.php:192
-#: Includes/Stays.php:225
+#: Includes/Stays.php:107
+#: Includes/Stays.php:203
+#: Includes/Stays.php:236
 msgid "Check-in"
 msgstr ""
 
-#: Includes/Stays.php:108
-#: Includes/Stays.php:193
-#: Includes/Stays.php:229
+#: Includes/Stays.php:110
+#: Includes/Stays.php:204
+#: Includes/Stays.php:240
 msgid "Check-out"
 msgstr ""
 
-#: Includes/Stays.php:166
+#: Includes/Stays.php:177
 msgid "Subscription rentals always count in days."
 msgstr ""
 
-#: Includes/Stays.php:195
-#: Includes/Stays.php:234
-msgid "Nights"
-msgstr ""
-
-#: Includes/Stays.php:284
+#: Includes/Stays.php:295
 msgid "Whether the line is a stay of nights."
 msgstr ""
 
-#: Includes/Stays.php:285
+#: Includes/Stays.php:296
 msgid "Check-in date (Y-m-d)."
 msgstr ""
 
-#: Includes/Stays.php:286
+#: Includes/Stays.php:297
 msgid "Check-out date (Y-m-d), the morning the stay ends."
 msgstr ""
 
-#: Includes/Stays.php:287
+#: Includes/Stays.php:298
 msgid "Number of nights."
 msgstr ""
 
-#: Includes/Stays.php:345
+#: Includes/Stays.php:356
 msgid "For a stay of nights: how many nights; empty otherwise"
 msgstr ""
 
-#: Includes/Stays.php:346
+#: Includes/Stays.php:357
 msgid "For a stay of nights: the check-in date"
 msgstr ""
 
-#: Includes/Stays.php:347
+#: Includes/Stays.php:358
 msgid "For a stay of nights: the check-out date"
 msgstr ""
 
-#: Includes/Stays.php:348
+#: Includes/Stays.php:359
 msgid "The check-in time you set (Rentals > Settings), e.g. 3:00 pm"
 msgstr ""
 
-#: Includes/Stays.php:349
+#: Includes/Stays.php:360
 msgid "The check-out time you set, e.g. 11:00 am"
 msgstr ""
 
 #. translators: %s: the check-in date
-#: Includes/Stays.php:373
+#: Includes/Stays.php:384
 #, php-format
 msgid "Check-in: %s"
 msgstr ""
 
 #. translators: %s: the check-out date
-#: Includes/Stays.php:375
+#: Includes/Stays.php:386
 #, php-format
 msgid "Check-out: %s"
 msgstr ""
@@ -2949,8 +3039,8 @@ msgstr ""
 #. translators: %d: number of bookings
 #: Includes/StaysSwitch.php:167
 #, php-format
-msgid "%d booking moved to the new stay type."
-msgid_plural "%d bookings moved to the new stay type."
+msgid "%d booking now follows the new \"Booked by\"."
+msgid_plural "%d bookings now follow the new \"Booked by\"."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -3024,7 +3114,7 @@ msgid "Only one place can be booked at a time for this rental."
 msgstr ""
 
 #: Includes/Validation.php:103
-#: Model/Availability.php:76
+#: Model/Availability.php:78
 msgid "Not enough inventory for the dates selected"
 msgstr ""
 
@@ -3076,666 +3166,666 @@ msgstr ""
 msgid "Date and Time"
 msgstr ""
 
-#: Languages/acf-strings.php:30
-msgid "Stay type"
-msgstr ""
-
 #: Languages/acf-strings.php:31
-msgid "Nights: check-in and check-out, the check-out day can be booked again the same day, and the length is counted in nights. Days: the item comes back on the last day, which stays booked."
-msgstr ""
-
-#: Languages/acf-strings.php:32
-msgid "Use the store default"
-msgstr ""
-
-#: Languages/acf-strings.php:33
-msgid "Days (the item comes back on the last day)"
-msgstr ""
-
-#: Languages/acf-strings.php:34
-msgid "Nights (check-in and check-out)"
-msgstr ""
-
-#: Languages/acf-strings.php:35
-msgid "Check-in from"
-msgstr ""
-
-#: Languages/acf-strings.php:36
-msgid "Shown to the guest, for example \"3:00 pm\". Empty: the store's. Only for stays of nights."
-msgstr ""
-
-#: Languages/acf-strings.php:37
-msgid "Check-out by"
-msgstr ""
-
-#: Languages/acf-strings.php:38
-msgid "Shown to the guest, for example \"11:00 am\". Empty: the store's."
-msgstr ""
-
-#: Languages/acf-strings.php:40
 msgid "Fixed Price"
 msgstr ""
 
-#: Languages/acf-strings.php:41
+#: Languages/acf-strings.php:32
 msgid "Hourly Price"
 msgstr ""
 
-#: Languages/acf-strings.php:42
+#: Languages/acf-strings.php:33
 msgid "Daily Price"
 msgstr ""
 
-#: Languages/acf-strings.php:43
+#: Languages/acf-strings.php:34
+msgid "Also charge the return day"
+msgstr ""
+
+#: Languages/acf-strings.php:35
+msgid "For rentals booked by the day. No: the 1st to the 3rd is 2 days (the return day is free). Yes: 3 days. Nights are charged per night."
+msgstr ""
+
+#: Languages/acf-strings.php:36
+msgid "Store setting"
+msgstr ""
+
+#: Languages/acf-strings.php:39
 msgid "Headline price"
 msgstr ""
 
-#: Languages/acf-strings.php:44
+#: Languages/acf-strings.php:40
 msgid "What the product page and the shop show as this product's price."
 msgstr ""
 
-#: Languages/acf-strings.php:45
+#: Languages/acf-strings.php:41
 msgid "From the rates (From $50 / day)"
 msgstr ""
 
-#: Languages/acf-strings.php:46
+#: Languages/acf-strings.php:42
 msgid "Your own text"
 msgstr ""
 
-#: Languages/acf-strings.php:47
+#: Languages/acf-strings.php:43
 msgid "Price shown per"
 msgstr ""
 
-#: Languages/acf-strings.php:48
-msgid "The headline reads \"From $145 / night\". Week and month show what a whole week or month costs at your rates ($449 / week). Night and event change only the word: a stay from the 7th to the 10th is 3 nights, charged as 3 days."
+#: Languages/acf-strings.php:44
+msgid "The headline reads \"From $145 / day\", or \"/ night\" for a product booked by Nights. Week and month show what a whole week or month costs at your rates ($449 / week). Event changes only the word."
+msgstr ""
+
+#: Languages/acf-strings.php:45
+msgid "Automatic: follows \"Booked by\" (an hourly-only rate shows per hour)"
 msgstr ""
 
 #: Languages/acf-strings.php:49
-msgid "Automatic: the store's day or night (an hourly-only rate shows per hour)"
-msgstr ""
-
-#: Languages/acf-strings.php:55
 msgid "Event"
 msgstr ""
 
-#: Languages/acf-strings.php:56
+#: Languages/acf-strings.php:50
 msgid "Your own price text"
 msgstr ""
 
-#: Languages/acf-strings.php:57
+#: Languages/acf-strings.php:51
 msgid "Replaces the price wherever a customer sees it. HTML is allowed. {price} is the headline amount and {period} its period, for example: <strong>{price}</strong> per {period}, cleaning included."
 msgstr ""
 
-#: Languages/acf-strings.php:59
+#: Languages/acf-strings.php:53
 msgid "Off leaves the product as it is: the quantity is the number of units. \"Each unit holds guests\" checks the party against the maximum per unit: a cottage that sleeps 4, or a room type for 2 with 5 in stock, where 5 guests need 3 rooms. \"Each guest takes one place\" makes the quantity the number of guests: seats on a cruise or a tour."
 msgstr ""
 
-#: Languages/acf-strings.php:60
+#: Languages/acf-strings.php:54
 msgid "Off: the quantity is all that is asked"
 msgstr ""
 
-#: Languages/acf-strings.php:61
+#: Languages/acf-strings.php:55
 msgid "Each unit holds up to a number of guests"
 msgstr ""
 
-#: Languages/acf-strings.php:62
+#: Languages/acf-strings.php:56
 msgid "Each guest takes one place (seats)"
 msgstr ""
 
-#: Languages/acf-strings.php:63
+#: Languages/acf-strings.php:57
 msgid "Maximum guests"
 msgstr ""
 
-#: Languages/acf-strings.php:64
+#: Languages/acf-strings.php:58
 msgid "Per unit when each unit holds guests (a cottage that sleeps 4: 4). Per booking when each guest takes a place; leave empty to allow up to the stock."
 msgstr ""
 
-#: Languages/acf-strings.php:65
+#: Languages/acf-strings.php:59
 msgid "Minimum guests per booking"
 msgstr ""
 
-#: Languages/acf-strings.php:66
+#: Languages/acf-strings.php:60
 msgid "The fewest guests one booking may have (a private tour for at least 2)."
 msgstr ""
 
-#: Languages/acf-strings.php:67
+#: Languages/acf-strings.php:61
 msgid "What guests are called"
 msgstr ""
 
-#: Languages/acf-strings.php:68
+#: Languages/acf-strings.php:62
 msgid "Shown beside the guest count on the product page, for example Riders or Passengers. Leave empty for Guests."
 msgstr ""
 
-#: Languages/acf-strings.php:69
+#: Languages/acf-strings.php:63
 msgid "Use the store's guest types"
 msgstr ""
 
-#: Languages/acf-strings.php:70
+#: Languages/acf-strings.php:64
 msgid "Rentals > Settings > Guests sets which guests are asked for: a single count, or adults with children, infants and pets."
 msgstr ""
 
-#: Languages/acf-strings.php:71
+#: Languages/acf-strings.php:65
 msgid "Guest types"
 msgstr ""
 
-#: Languages/acf-strings.php:72
+#: Languages/acf-strings.php:66
 msgid "Adults are always asked for. Tick none for a single guest count."
 msgstr ""
 
-#: Languages/acf-strings.php:73
+#: Languages/acf-strings.php:67
 #: Model/Guests.php:202
 #: Model/Pricing/Unified.php:343
 msgid "Children"
 msgstr ""
 
-#: Languages/acf-strings.php:74
+#: Languages/acf-strings.php:68
 #: Model/Guests.php:210
 msgid "Infants"
 msgstr ""
 
-#: Languages/acf-strings.php:75
+#: Languages/acf-strings.php:69
 #: Model/Guests.php:210
 msgid "Pets"
 msgstr ""
 
-#: Languages/acf-strings.php:76
+#: Languages/acf-strings.php:70
 msgid "Most infants"
 msgstr ""
 
-#: Languages/acf-strings.php:77
+#: Languages/acf-strings.php:71
 msgid "Per unit booked, or per booking when each guest takes a place. On top of the maximum guests. Empty: no limit. 0: this rental does not take infants (steep stairs, a boat)."
 msgstr ""
 
-#: Languages/acf-strings.php:78
+#: Languages/acf-strings.php:72
 msgid "Most pets"
 msgstr ""
 
-#: Languages/acf-strings.php:79
+#: Languages/acf-strings.php:73
 msgid "Per unit booked, or per booking when each guest takes a place. On top of the maximum guests. Empty: no limit. 0: no pets."
 msgstr ""
 
-#: Languages/acf-strings.php:80
+#: Languages/acf-strings.php:74
 msgid "Calendar Rules"
 msgstr ""
 
+#: Languages/acf-strings.php:75
+msgid "Booked by"
+msgstr ""
+
+#: Languages/acf-strings.php:76
+msgid "Which days a rental with dates (no times) holds. Bookings you already have keep their rule."
+msgstr ""
+
+#: Languages/acf-strings.php:80
+msgid "Check-in from"
+msgstr ""
+
 #: Languages/acf-strings.php:81
-msgid "Use Default Store Closed Days / Holidays"
+msgid "Shown to the guest, for example \"3:00 pm\". Empty: the store's. Only for products booked by Nights."
 msgstr ""
 
 #: Languages/acf-strings.php:82
-msgid "Store Closed Days / Holidays"
+msgid "Check-out by"
 msgstr ""
 
 #: Languages/acf-strings.php:83
-msgid "Add Row"
+msgid "Shown to the guest, for example \"11:00 am\". Empty: the store's."
+msgstr ""
+
+#: Languages/acf-strings.php:84
+msgid "Use Default Store Closed Days / Holidays"
 msgstr ""
 
 #: Languages/acf-strings.php:85
-msgid "To"
+msgid "Store Closed Days / Holidays"
 msgstr ""
 
 #: Languages/acf-strings.php:86
-msgid "Repeats"
+msgid "Add Row"
 msgstr ""
 
 #: Languages/acf-strings.php:88
-msgid "Weekly"
+msgid "To"
 msgstr ""
 
 #: Languages/acf-strings.php:89
-msgid "Monthly"
-msgstr ""
-
-#: Languages/acf-strings.php:90
-msgid "Yearly"
+msgid "Repeats"
 msgstr ""
 
 #: Languages/acf-strings.php:91
-msgid "Applies To"
+msgid "Weekly"
+msgstr ""
+
+#: Languages/acf-strings.php:92
+msgid "Monthly"
+msgstr ""
+
+#: Languages/acf-strings.php:93
+msgid "Yearly"
 msgstr ""
 
 #: Languages/acf-strings.php:94
-msgid "Both"
-msgstr ""
-
-#: Languages/acf-strings.php:95
-msgid "Every day in the range: nothing may be rented across it"
-msgstr ""
-
-#: Languages/acf-strings.php:96
-msgid "Reason"
+msgid "Applies To"
 msgstr ""
 
 #: Languages/acf-strings.php:97
-msgid "Block out reason is optional. If you add it, it will show to the customer when they hover over those days that are disabled; otherwise the reason will just be \"Disabled\"."
+msgid "Both"
 msgstr ""
 
 #: Languages/acf-strings.php:98
-msgid "e.g. Closed for stocktake"
+msgid "Every day in the range: nothing may be rented across it"
 msgstr ""
 
 #: Languages/acf-strings.php:99
-msgid "Use Default Start Date Padding"
+msgid "Reason"
 msgstr ""
 
 #: Languages/acf-strings.php:100
-msgid "This is the padding starting from now that you don't want to accept bookings for. For example if you set this to 2 days and today is January 1, the customer would not be able to select a start date until January 3. This is different than buffer before start date below in that it is not actually blocked out before the booked dates for future orders."
+msgid "Block out reason is optional. If you add it, it will show to the customer when they hover over those days that are disabled; otherwise the reason will just be \"Disabled\"."
 msgstr ""
 
 #: Languages/acf-strings.php:101
-msgid "Start Date Padding"
+msgid "e.g. Closed for stocktake"
 msgstr ""
 
 #: Languages/acf-strings.php:102
-msgid "Type"
+msgid "Use Default Start Date Padding"
 msgstr ""
 
 #: Languages/acf-strings.php:103
-msgid "Hours"
+msgid "This is the padding starting from now that you don't want to accept bookings for. For example if you set this to 2 days and today is January 1, the customer would not be able to select a start date until January 3. This is different than buffer before start date below in that it is not actually blocked out before the booked dates for future orders."
 msgstr ""
 
 #: Languages/acf-strings.php:104
-msgid "Days"
+msgid "Start Date Padding"
 msgstr ""
 
 #: Languages/acf-strings.php:105
-msgid "Use Default Buffer Before Booking"
+msgid "Type"
 msgstr ""
 
 #: Languages/acf-strings.php:106
-msgid "Buffer Before Booking"
+msgid "Hours"
 msgstr ""
 
 #: Languages/acf-strings.php:107
-msgid "Minutes"
+msgid "Days"
 msgstr ""
 
 #: Languages/acf-strings.php:108
-msgid "Use Default Buffer After Booking"
+msgid "Use Default Buffer Before Booking"
 msgstr ""
 
 #: Languages/acf-strings.php:109
-msgid "Buffer After Booking"
+msgid "Buffer Before Booking"
 msgstr ""
 
 #: Languages/acf-strings.php:110
-msgid "Use Default Minimum Booking Length"
+msgid "Minutes"
 msgstr ""
 
 #: Languages/acf-strings.php:111
-msgid "Minimum Booking Length"
+msgid "Use Default Buffer After Booking"
 msgstr ""
 
 #: Languages/acf-strings.php:112
-msgid "Use Default Maximum Booking Length"
+msgid "Buffer After Booking"
 msgstr ""
 
 #: Languages/acf-strings.php:113
-msgid "Maximum Booking Length"
+msgid "Use Default Minimum Booking Length"
 msgstr ""
 
 #: Languages/acf-strings.php:114
-msgid "Maximum Days In The Future A Booking Is Allowed"
+msgid "Minimum Booking Length"
 msgstr ""
 
 #: Languages/acf-strings.php:115
-msgid "Use Default Maximum Days In The Future A Booking Is Allowed"
+msgid "Use Default Maximum Booking Length"
 msgstr ""
 
 #: Languages/acf-strings.php:116
-msgid "Rentals & Bookings Settings"
+msgid "Maximum Booking Length"
+msgstr ""
+
+#: Languages/acf-strings.php:117
+msgid "Maximum Days In The Future A Booking Is Allowed"
 msgstr ""
 
 #: Languages/acf-strings.php:118
-msgid "Store Open Time"
+msgid "Use Default Maximum Days In The Future A Booking Is Allowed"
 msgstr ""
 
 #: Languages/acf-strings.php:119
-msgid "Store Close Time"
-msgstr ""
-
-#: Languages/acf-strings.php:120
-msgid "Stay type for date-only products"
+msgid "Rentals & Bookings Settings"
 msgstr ""
 
 #: Languages/acf-strings.php:121
-msgid "Nights: check-in and check-out; the check-out day can be booked by the next guest and lengths are counted in nights. Days: the item comes back on the last day. Each product can choose for itself."
+msgid "Store Open Time"
 msgstr ""
 
 #: Languages/acf-strings.php:122
-msgid "Shown to guests of stays of nights, for example \"3:00 pm\". Text only: it does not change availability."
+msgid "Store Close Time"
 msgstr ""
 
 #: Languages/acf-strings.php:123
-msgid "For example \"11:00 am\"."
+msgid "Date-only rentals are booked by"
 msgstr ""
 
 #: Languages/acf-strings.php:124
-msgid "Allow rentals to start on the same day as they are returned"
+msgid "Which days a rental with dates (no times) holds."
 msgstr ""
 
 #: Languages/acf-strings.php:125
-msgid "For date-only products rented by the day. On: a unit returned on a day can go out again that day, so another rental may start on the return day. Off: the return day stays with the rental that ends on it. Turnover time still applies, and rentals booked before a change keep the days they were booked with. Products rented by the night always free the check-out day; rentals with a time of day are held to the minute."
+msgid "For Nights. Shown to guests, for example \"3:00 pm\". Text only: it does not change availability."
 msgstr ""
 
 #: Languages/acf-strings.php:126
-msgid "Date Formatting"
+msgid "For Nights. Shown to guests, for example \"11:00 am\". Text only: it does not change availability."
 msgstr ""
 
 #: Languages/acf-strings.php:127
-msgid "Customer Side Date Field Input"
+msgid "Allow rentals to start on the same day as they are returned"
 msgstr ""
 
 #: Languages/acf-strings.php:128
-msgid "Year-Month-Day (i.e. 2022-01-10)"
+msgid "For date-only products rented by the day. On: a unit returned on a day can go out again that day, so another rental may start on the return day. Off: the return day stays with the rental that ends on it. Turnover time still applies, and rentals booked before a change keep the days they were booked with. Products rented by the night always free the check-out day; rentals with a time of day are held to the minute."
 msgstr ""
 
 #: Languages/acf-strings.php:129
-msgid "Month day, Year (i.e. January 10, 2022)"
+msgid "Date Formatting"
 msgstr ""
 
 #: Languages/acf-strings.php:130
-msgid "month/day/year (i.e. 01/10/2022)"
+msgid "Customer Side Date Field Input"
 msgstr ""
 
 #: Languages/acf-strings.php:131
-msgid "day/month/year (i.e. 10/01/2022)"
+msgid "Year-Month-Day (i.e. 2022-01-10)"
 msgstr ""
 
 #: Languages/acf-strings.php:132
-msgid "month/day/year, no leading zeros (i.e. 1/10/2022)"
+msgid "Month day, Year (i.e. January 10, 2022)"
 msgstr ""
 
 #: Languages/acf-strings.php:133
-msgid "day/month/year, no leading zeros (i.e. 10/1/2022)"
+msgid "month/day/year (i.e. 01/10/2022)"
 msgstr ""
 
 #: Languages/acf-strings.php:134
-msgid "day.month.year (i.e. 10.01.2022)"
+msgid "day/month/year (i.e. 10/01/2022)"
 msgstr ""
 
 #: Languages/acf-strings.php:135
-msgid "day-month-year (i.e. 10-01-2022)"
+msgid "month/day/year, no leading zeros (i.e. 1/10/2022)"
 msgstr ""
 
 #: Languages/acf-strings.php:136
-msgid "Year/Month/Day (i.e. 2022/01/10)"
+msgid "day/month/year, no leading zeros (i.e. 10/1/2022)"
 msgstr ""
 
 #: Languages/acf-strings.php:137
-msgid "Mon day, Year (i.e. Jan 10, 2022)"
+msgid "day.month.year (i.e. 10.01.2022)"
 msgstr ""
 
 #: Languages/acf-strings.php:138
-msgid "day Mon Year (i.e. 10 Jan 2022)"
+msgid "day-month-year (i.e. 10-01-2022)"
 msgstr ""
 
 #: Languages/acf-strings.php:139
-msgid "day Month Year (i.e. 10 January 2022)"
+msgid "Year/Month/Day (i.e. 2022/01/10)"
 msgstr ""
 
 #: Languages/acf-strings.php:140
-msgid "Weekday, Mon day, Year (i.e. Mon, Jan 10, 2022)"
+msgid "Mon day, Year (i.e. Jan 10, 2022)"
 msgstr ""
 
 #: Languages/acf-strings.php:141
-msgid "Weekday day Mon Year (i.e. Mon 10 Jan 2022)"
+msgid "day Mon Year (i.e. 10 Jan 2022)"
 msgstr ""
 
 #: Languages/acf-strings.php:142
-msgid "Weekday, Month day, Year (i.e. Monday, January 10, 2022)"
+msgid "day Month Year (i.e. 10 January 2022)"
 msgstr ""
 
 #: Languages/acf-strings.php:143
-msgid "Customer Side Time Field"
+msgid "Weekday, Mon day, Year (i.e. Mon, Jan 10, 2022)"
 msgstr ""
 
 #: Languages/acf-strings.php:144
-msgid "4:33 am (am / pm)"
+msgid "Weekday day Mon Year (i.e. Mon 10 Jan 2022)"
 msgstr ""
 
 #: Languages/acf-strings.php:145
-msgid "4:33 AM (AM / PM)"
+msgid "Weekday, Month day, Year (i.e. Monday, January 10, 2022)"
 msgstr ""
 
 #: Languages/acf-strings.php:146
-msgid "04:33 (24 hour time format)"
+msgid "Customer Side Time Field"
 msgstr ""
 
 #: Languages/acf-strings.php:147
-msgid "Daily rates are priced per"
+msgid "4:33 am (am / pm)"
 msgstr ""
 
 #: Languages/acf-strings.php:148
-msgid "How a daily rate is worded on product pages and in the booking bar. A holiday let is priced per night and a kayak per day; the arithmetic is the same (the 7th to the 10th is 3 nights or 3 days). A product can choose its own under Pricing."
+msgid "4:33 AM (AM / PM)"
 msgstr ""
 
 #: Languages/acf-strings.php:149
-msgid "Day ($50 / day, 3 days)"
+msgid "04:33 (24 hour time format)"
 msgstr ""
 
 #: Languages/acf-strings.php:150
-msgid "Night ($50 / night, 3 nights)"
+msgid "Daily rates are priced per"
 msgstr ""
 
 #: Languages/acf-strings.php:151
-msgid "Which products ask for guests"
+msgid "How a daily rate is worded on product pages and in the booking bar. A holiday let is priced per night and a kayak per day; the arithmetic is the same (the 7th to the 10th is 3 nights or 3 days). A product can choose its own under Pricing."
 msgstr ""
 
 #: Languages/acf-strings.php:152
-msgid "A product asks for guests once its Guests tab is not Off. These are the store's defaults for those products; a product can choose its own guest types."
+msgid "Day ($50 / day, 3 days)"
 msgstr ""
 
 #: Languages/acf-strings.php:153
-msgid "Age note for adults"
+msgid "Night ($50 / night, 3 nights)"
 msgstr ""
 
 #: Languages/acf-strings.php:154
+msgid "Which products ask for guests"
+msgstr ""
+
+#: Languages/acf-strings.php:155
+msgid "A product asks for guests once its Guests tab is not Off. These are the store's defaults for those products; a product can choose its own guest types."
+msgstr ""
+
+#: Languages/acf-strings.php:156
+msgid "Age note for adults"
+msgstr ""
+
+#: Languages/acf-strings.php:157
 #: Model/Guests.php:298
 msgid "Ages 13 or above"
 msgstr ""
 
-#: Languages/acf-strings.php:155
+#: Languages/acf-strings.php:158
 msgid "Age note for children"
 msgstr ""
 
-#: Languages/acf-strings.php:156
+#: Languages/acf-strings.php:159
 #: Model/Guests.php:300
 msgid "Ages 2–12"
 msgstr ""
 
-#: Languages/acf-strings.php:157
+#: Languages/acf-strings.php:160
 msgid "Age note for infants"
 msgstr ""
 
-#: Languages/acf-strings.php:158
+#: Languages/acf-strings.php:161
 #: Model/Guests.php:302
 msgid "Under 2"
 msgstr ""
 
-#: Languages/acf-strings.php:159
+#: Languages/acf-strings.php:162
 msgid "Note for pets"
 msgstr ""
 
-#: Languages/acf-strings.php:160
+#: Languages/acf-strings.php:163
 msgid "Bringing a service animal?"
 msgstr ""
 
-#: Languages/acf-strings.php:161
+#: Languages/acf-strings.php:164
 msgid "Infants take a seat"
 msgstr ""
 
-#: Languages/acf-strings.php:162
+#: Languages/acf-strings.php:165
 msgid "For products whose guests each take a place (seats on a tour): an infant then takes a seat of their own, free of charge. Off: infants ride on a lap and take no seat."
 msgstr ""
 
-#: Languages/acf-strings.php:163
+#: Languages/acf-strings.php:166
 msgid "Advanced"
 msgstr ""
 
-#: Languages/acf-strings.php:164
+#: Languages/acf-strings.php:167
 msgid "Mode"
 msgstr ""
 
-#: Languages/acf-strings.php:165
+#: Languages/acf-strings.php:168
 msgid "Production"
 msgstr ""
 
-#: Languages/acf-strings.php:166
+#: Languages/acf-strings.php:169
 msgid "Developer"
 msgstr ""
 
-#: Languages/acf-strings.php:168
+#: Languages/acf-strings.php:171
 msgid "Also write the routine rental events (booking saves, checkout checks, upgrade steps) to WooCommerce > Status > Logs, source \"sibooking\". Errors and warnings are always logged; turn this on while you investigate a problem, then off again."
 msgstr ""
 
-#: Languages/acf-strings.php:169
+#: Languages/acf-strings.php:172
 msgid "Use legacy pricing (deprecated)"
 msgstr ""
 
-#: Languages/acf-strings.php:170
+#: Languages/acf-strings.php:173
 msgid "Off (recommended): rentals are priced by the unified pricing engine, the same rules as our Magento and Shopify apps. On: the pricing code from before unified pricing prices every rental exactly as it used to. Kept for checking a price a customer asks about. Orders already placed keep their price either way."
 msgstr ""
 
-#: Languages/acf-strings.php:172
+#: Languages/acf-strings.php:175
 msgid "ICS Export Security Keys"
 msgstr ""
 
-#: Languages/acf-strings.php:173
+#: Languages/acf-strings.php:176
 msgid "Key"
 msgstr ""
 
-#: Languages/acf-strings.php:174
+#: Languages/acf-strings.php:177
 msgid "Emails"
 msgstr ""
 
-#: Languages/acf-strings.php:176
+#: Languages/acf-strings.php:179
 msgid "Remind the customer before their rental starts. How many reminders, and how far ahead, is set here; what the email says is set further down this section."
 msgstr ""
 
-#: Languages/acf-strings.php:177
+#: Languages/acf-strings.php:180
 msgid "Active"
 msgstr ""
 
-#: Languages/acf-strings.php:178
+#: Languages/acf-strings.php:181
 msgid "Name"
 msgstr ""
 
-#: Languages/acf-strings.php:179
+#: Languages/acf-strings.php:182
 msgid "Optional. A name for this reminder, shown on the settings summary and in the order note."
 msgstr ""
 
-#: Languages/acf-strings.php:180
+#: Languages/acf-strings.php:183
 msgid "Time before pickup"
 msgstr ""
 
-#: Languages/acf-strings.php:181
+#: Languages/acf-strings.php:184
 msgid "Unit"
 msgstr ""
 
-#: Languages/acf-strings.php:182
+#: Languages/acf-strings.php:185
 msgid "Send at (time of day)"
 msgstr ""
 
-#: Languages/acf-strings.php:183
+#: Languages/acf-strings.php:186
 msgid "Optional, and only for days: send at this time of day instead of exactly at the offset."
 msgstr ""
 
-#: Languages/acf-strings.php:185
+#: Languages/acf-strings.php:188
 msgid "Remind the customer before the rental is due back. How many reminders, and how far ahead, is set here; what the email says is set further down this section."
 msgstr ""
 
-#: Languages/acf-strings.php:186
+#: Languages/acf-strings.php:189
 msgid "Time before the rental is due back"
 msgstr ""
 
-#: Languages/acf-strings.php:187
+#: Languages/acf-strings.php:190
 msgid "Reminder status"
 msgstr ""
 
-#: Languages/acf-strings.php:188
+#: Languages/acf-strings.php:191
 msgid "No rental reminders are configured yet."
 msgstr ""
 
-#: Languages/acf-strings.php:189
+#: Languages/acf-strings.php:192
 msgid "Send this email"
 msgstr ""
 
-#: Languages/acf-strings.php:191
+#: Languages/acf-strings.php:194
 msgid "{site_title}, {order_date} and {order_number} work here."
 msgstr ""
 
-#: Languages/acf-strings.php:193
+#: Languages/acf-strings.php:196
 msgid "The line printed at the top of the email, inside the header."
 msgstr ""
 
-#: Languages/acf-strings.php:195
+#: Languages/acf-strings.php:198
 msgid "Other languages"
 msgstr ""
 
-#: Languages/acf-strings.php:196
+#: Languages/acf-strings.php:199
 msgid "A customer is emailed in the language they booked in, in the wording we ship for that language — add a row only to change it."
 msgstr ""
 
-#: Languages/acf-strings.php:197
+#: Languages/acf-strings.php:200
 msgid "Add a language"
 msgstr ""
 
-#: Languages/acf-strings.php:198
+#: Languages/acf-strings.php:201
 msgid "Language"
 msgstr ""
 
-#: Languages/acf-strings.php:200
+#: Languages/acf-strings.php:203
 msgid "Printed under the products, above the footer. Merge tags work here too."
 msgstr ""
 
-#: Languages/acf-strings.php:201
+#: Languages/acf-strings.php:204
 msgid "BCC admin recipient(s)"
 msgstr ""
 
-#: Languages/acf-strings.php:202
+#: Languages/acf-strings.php:205
 msgid "Comma separated. Leave empty to send only to the customer."
 msgstr ""
 
-#: Languages/acf-strings.php:204
+#: Languages/acf-strings.php:207
 msgid "Which format to send. Multipart sends both and lets the mail client choose."
 msgstr ""
 
-#: Languages/acf-strings.php:205
+#: Languages/acf-strings.php:208
 msgid "Plain text"
 msgstr ""
 
-#: Languages/acf-strings.php:206
+#: Languages/acf-strings.php:209
 msgid "HTML"
 msgstr ""
 
-#: Languages/acf-strings.php:207
+#: Languages/acf-strings.php:210
 msgid "Multipart"
 msgstr ""
 
-#: Languages/acf-strings.php:208
+#: Languages/acf-strings.php:211
 msgid "Calendar Report"
 msgstr ""
 
-#: Languages/acf-strings.php:212
+#: Languages/acf-strings.php:215
 msgid "Calendar Format"
 msgstr ""
 
-#: Languages/acf-strings.php:213
+#: Languages/acf-strings.php:216
 msgid "Start & End Date"
 msgstr ""
 
-#: Languages/acf-strings.php:214
+#: Languages/acf-strings.php:217
 msgid "Start through End Date"
 msgstr ""
 
-#: Languages/acf-strings.php:215
+#: Languages/acf-strings.php:218
 msgid "Start & End Date With Buffer"
 msgstr ""
 
-#: Languages/acf-strings.php:216
+#: Languages/acf-strings.php:219
 msgid "Start through End Date With Buffer"
 msgstr ""
 
-#: Languages/acf-strings.php:219
+#: Languages/acf-strings.php:222
 msgid "Search product name or sku"
 msgstr ""
 
@@ -3755,28 +3845,20 @@ msgstr[1] ""
 msgid "See the log"
 msgstr ""
 
-#: Model/AdminAlerts.php:78
-msgid "Dismiss"
-msgstr ""
-
-#: Model/AdminAlerts.php:85
-msgid "Sorry, you are not allowed to do that."
-msgstr ""
-
-#: Model/Availability.php:64
+#: Model/Availability.php:66
 msgid "The start date is too early"
 msgstr ""
 
-#: Model/Availability.php:67
+#: Model/Availability.php:69
 msgid "The start or end date is disabled"
 msgstr ""
 
-#: Model/Availability.php:152
+#: Model/Availability.php:157
 msgid "Choose at least one night: the check-out day must be after the check-in day."
 msgstr ""
 
 #. translators: %d: nights
-#: Model/Availability.php:158
+#: Model/Availability.php:163
 #, php-format
 msgid "The minimum stay is %d night."
 msgid_plural "The minimum stay is %d nights."
@@ -3784,7 +3866,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: nights
-#: Model/Availability.php:162
+#: Model/Availability.php:167
 #, php-format
 msgid "The maximum stay is %d night."
 msgid_plural "The maximum stay is %d nights."
@@ -3792,15 +3874,15 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: 1: number, 2: unit (hours or days)
-#: Model/Availability.php:193
-#: Model/Availability.php:222
+#: Model/Availability.php:198
+#: Model/Availability.php:227
 #, php-format
 msgid "The minimum rental length is %1$s %2$s"
 msgstr ""
 
 #. translators: 1: number, 2: unit (hours or days)
-#: Model/Availability.php:200
-#: Model/Availability.php:229
+#: Model/Availability.php:205
+#: Model/Availability.php:234
 #, php-format
 msgid "The maximum rental length is %1$s %2$s"
 msgstr ""

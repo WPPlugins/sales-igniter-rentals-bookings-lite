@@ -327,6 +327,10 @@ class AdminOrderDates {
             return sprintf( /* translators: %d: hours */ _n( '%d hour', '%d hours', $hours, 'sales-igniter-rentals-bookings-lite' ), $hours );
         }
         $days = max( 1, (int) ceil( $seconds / DAY_IN_SECONDS ) );
+        // "Also charge the return day": a date-only rental from the 1st to the 3rd is 3 days
+        if ( ! $useTime && $productId && substr( (string) $to, 0, 10 ) > substr( (string) $from, 0, 10 ) && \Sibooking\Model\Pricing\ConfigFactory::countsReturnDay( $productId ) ) {
+            $days = max( 1, \Sibooking\Model\Stay::nights( $from, $to ) ) + 1;
+        }
         return Price::lengthText( $days, $unit );
     }
 
@@ -556,10 +560,11 @@ class AdminOrderDates {
         // may book before the earliest start, and the stock is counted below with this order left out
         $nightly = \Sibooking\Includes\Order::lineNightly( $item );
         foreach ( \Sibooking\Model\Availability::check( $pid, $from, $to, $qty, [
-            'source'  => 'admin',
-            'skip'    => [ \Sibooking\Model\Availability::TOO_EARLY, \Sibooking\Model\Availability::STOCK ],
-            'nightly' => $nightly,
-            'line'    => $item,
+            'source'        => 'admin',
+            'skip'          => [ \Sibooking\Model\Availability::TOO_EARLY, \Sibooking\Model\Availability::STOCK ],
+            'nightly'       => $nightly,
+            'returnDayFree' => \Sibooking\Includes\Order::lineReturnDayFree( $item ),
+            'line'          => $item,
         ] ) as $reason => $message ) {
             $errors[] = \Sibooking\Model\Availability::CLOSED === $reason ? __( 'The start or end date falls on a closed day', 'sales-igniter-rentals-bookings-lite' ) : $message;
         }
@@ -571,8 +576,9 @@ class AdminOrderDates {
 
         // units free for the buffered range, this order's own rows left out
         $endForBuffer = apply_filters( 'sibooking_end_datetime_for_buffer', $to, $item );
-        // the line's own rule (a stay of nights frees its check-out day, Model\Stay)
-        $stay = [ 'nightly' => \Sibooking\Includes\Order::lineNightly( $item ) ];
+        // the line's own rule (a stay of nights frees its check-out day, Model\Stay; "Days: can go
+        // out again on the return day" frees its return day, Model\Buffer)
+        $stay = [ 'nightly' => \Sibooking\Includes\Order::lineNightly( $item ), 'returnDayFree' => \Sibooking\Includes\Order::lineReturnDayFree( $item ) ];
         $sb = $this->buffer->calculateBufferBeforeStartDate( $pid, $from, $stay );
         $eb = $this->buffer->calculateBufferAfterEndDate( $pid, $endForBuffer, $stay + [ 'start' => $from ] );
         // the line's pool of stock: its variation's (own or the parent's), else the product's (DATA-03)
@@ -685,7 +691,7 @@ class AdminOrderDates {
 
         // 2. booking row -- in place, so the booking id and its send / return progress survive
         $endForBuffer = apply_filters( 'sibooking_end_datetime_for_buffer', $to, $item );
-        $stay = [ 'nightly' => \Sibooking\Includes\Order::lineNightly( $item ) ];
+        $stay = [ 'nightly' => \Sibooking\Includes\Order::lineNightly( $item ), 'returnDayFree' => \Sibooking\Includes\Order::lineReturnDayFree( $item ) ];
         $sb  = $this->buffer->calculateBufferBeforeStartDate( $pid, $from, $stay );
         $eb  = $this->buffer->calculateBufferAfterEndDate( $pid, $endForBuffer, $stay + [ 'start' => $from ] );
         $row = $this->booking_row( $order, $item );
@@ -1357,7 +1363,7 @@ class AdminOrderDates {
     private function kit_window( \WC_Order_Item_Product $part, $from, $to ) {
         $pid          = $part->get_product_id();
         $endForBuffer = apply_filters( 'sibooking_end_datetime_for_buffer', $to, $part );
-        $stay         = [ 'line' => $part, 'parent' => Order::kitParentId( $part ), 'nightly' => Order::lineNightly( $part ) ];
+        $stay         = [ 'line' => $part, 'parent' => Order::kitParentId( $part ), 'nightly' => Order::lineNightly( $part ), 'returnDayFree' => Order::lineReturnDayFree( $part ) ];
         return [
             $this->buffer->calculateBufferBeforeStartDate( $pid, $from, $stay ),
             $this->buffer->calculateBufferAfterEndDate( $pid, $endForBuffer, $stay + [ 'start' => $from ] ),
@@ -1373,10 +1379,11 @@ class AdminOrderDates {
     private function rule_errors( \WC_Order_Item_Product $line, $from, $to ) {
         $errors = [];
         foreach ( \Sibooking\Model\Availability::check( $line->get_product_id(), $from, $to, max( 1, (int) $line->get_quantity() ), [
-            'source'  => 'admin',
-            'skip'    => [ \Sibooking\Model\Availability::TOO_EARLY, \Sibooking\Model\Availability::STOCK ],
-            'nightly' => Order::lineNightly( $line ),
-            'line'    => $line,
+            'source'        => 'admin',
+            'skip'          => [ \Sibooking\Model\Availability::TOO_EARLY, \Sibooking\Model\Availability::STOCK ],
+            'nightly'       => Order::lineNightly( $line ),
+            'returnDayFree' => Order::lineReturnDayFree( $line ),
+            'line'          => $line,
         ] ) as $reason => $message ) {
             $errors[] = \Sibooking\Model\Availability::CLOSED === $reason ? __( 'The start or end date falls on a closed day', 'sales-igniter-rentals-bookings-lite' ) : $message;
         }

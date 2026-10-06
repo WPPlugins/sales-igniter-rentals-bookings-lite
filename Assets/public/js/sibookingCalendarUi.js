@@ -1270,7 +1270,7 @@
                 var useTime = this.times && this.times.enabled();
                 var from = start.format(fmt) + (useTime && this.times.getTime('from') ? ' ' + this.times.label(this.times.getTime('from')) : '');
                 var to = end.format(fmt) + (useTime && this.times.getTime('to') ? ' ' + this.times.label(this.times.getTime('to')) : '');
-                var days = R.dayCount(start, end, !!data().nightly);
+                var days = R.dayCount(start, end, !!data().nightly, !!data().chargeReturnDay);
                 var length;
                 var fromT = useTime ? this.times.getTime('from') : '', toT = useTime ? this.times.getTime('to') : '';
                 var wholeDays = !useTime || !fromT || !toT || ((fromT === '00:00') && (toT === '00:00' || toT === '23:59'));

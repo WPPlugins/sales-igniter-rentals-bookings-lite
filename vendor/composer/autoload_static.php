@@ -22,6 +22,7 @@ class ComposerStaticInitbf19b7fa29a9ed7d851d60c7667acd6a
 
     public static $classMap = array (
         'Composer\\InstalledVersions' => __DIR__ . '/..' . '/composer/InstalledVersions.php',
+        'Sibooking\\ActivateDeactivate' => __DIR__ . '/../..' . '/ActivateDeactivate.php',
         'Sibooking\\Admin\\AddOrderColumns' => __DIR__ . '/../..' . '/Admin/AddOrderColumns.php',
         'Sibooking\\Admin\\AdminMenu' => __DIR__ . '/../..' . '/Admin/AdminMenu.php',
         'Sibooking\\Admin\\Bookings\\Bookings' => __DIR__ . '/../..' . '/Admin/Bookings/Bookings.php',
@@ -40,12 +41,14 @@ class ComposerStaticInitbf19b7fa29a9ed7d851d60c7667acd6a
         'Sibooking\\Ajax\\InventoryReport' => __DIR__ . '/../..' . '/Ajax/InventoryReport.php',
         'Sibooking\\Ajax\\OrderDates' => __DIR__ . '/../..' . '/Ajax/OrderDates.php',
         'Sibooking\\Ajax\\Price' => __DIR__ . '/../..' . '/Ajax/Price.php',
+        'Sibooking\\Api' => __DIR__ . '/../..' . '/Api.php',
         'Sibooking\\Includes\\AcfTooltips' => __DIR__ . '/../..' . '/Includes/AcfTooltips.php',
         'Sibooking\\Includes\\AcfTranslations' => __DIR__ . '/../..' . '/Includes/AcfTranslations.php',
         'Sibooking\\Includes\\AdminOrder' => __DIR__ . '/../..' . '/Includes/AdminOrder.php',
         'Sibooking\\Includes\\AdminOrderDates' => __DIR__ . '/../..' . '/Includes/AdminOrderDates.php',
         'Sibooking\\Includes\\AdminUi' => __DIR__ . '/../..' . '/Includes/AdminUi.php',
         'Sibooking\\Includes\\BidiText' => __DIR__ . '/../..' . '/Includes/BidiText.php',
+        'Sibooking\\Includes\\BookedBy' => __DIR__ . '/../..' . '/Includes/BookedBy.php',
         'Sibooking\\Includes\\BookingEditAssets' => __DIR__ . '/../..' . '/Includes/BookingEditAssets.php',
         'Sibooking\\Includes\\Calendar' => __DIR__ . '/../..' . '/Includes/Calendar.php',
         'Sibooking\\Includes\\CalendarShortcode' => __DIR__ . '/../..' . '/Includes/CalendarShortcode.php',

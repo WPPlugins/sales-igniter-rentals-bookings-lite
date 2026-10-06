@@ -8,7 +8,7 @@ use Sibooking\Model\Log;
 /**
  * How long an unpaid order holds its rental units (review finding DATA-08).
  *
- * Kevin's answer to the review's Q2: "this is manual payments. It should hold stock
+ * The owner's answer to the review's Q2: "this is manual payments. It should hold stock
  * indefinitely for now." So by default nothing here ever runs: a pending or on-hold
  * order keeps its units until it is cancelled, fails, is refunded, trashed or deleted,
  * and none of that is tied to WooCommerce's "Hold stock (minutes)".
@@ -40,7 +40,7 @@ class PendingHold {
     public static function minutes( $order ) {
         /**
          * Minutes an unpaid (pending) order holds its rental units after checkout. 0, the
-         * default, holds them until the order is cancelled, fails or is refunded (Kevin's
+         * default, holds them until the order is cancelled, fails or is refunded (the owner's
          * answer to the stability review's Q2: manual payments).
          *
          * @since 1.0.9

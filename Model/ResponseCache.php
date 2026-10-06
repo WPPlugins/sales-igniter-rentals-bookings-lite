@@ -3,7 +3,7 @@
 namespace Sibooking\Model;
 
 /**
- * A short-lived cache for the public shopper calls (review finding SEC-05, Kevin's
+ * A short-lived cache for the public shopper calls (review finding SEC-05, the owner's
  * answer to §7 Q10): the same question -- a product's availability, the price of a
  * rental, the map for an area -- answered from storage while nothing it depends on has
  * changed.

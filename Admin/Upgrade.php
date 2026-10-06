@@ -89,7 +89,7 @@ class Upgrade {
             __( 'Booking calendar', 'sales-igniter-rentals-bookings-lite' ) => [
                 [ __( 'Date and date-and-time rentals with turnover buffers, store hours and closed days', 'sales-igniter-rentals-bookings-lite' ), true, true, true ],
                 [ __( 'Stays by the night: check-in and check-out days, prices and turnover in nights', 'sales-igniter-rentals-bookings-lite' ), true, true, true ],
-                [ __( 'Extras for nightly stays: half-day cells for partly booked days, a Stay type bulk action, room-nights in the Usage Report', 'sales-igniter-rentals-bookings-lite' ), false, true, true ],
+                [ __( 'Extras for nightly stays: half-day cells for partly booked days, a "Booked by" bulk action, room-nights in the Usage Report', 'sales-igniter-rentals-bookings-lite' ), false, true, true ],
                 [ __( 'Guests and party size: a single count, or adults, children, infants and pets with age notes and limits', 'sales-igniter-rentals-bookings-lite' ), true, true, true ],
                 [ __( 'Popup Range Picker with the Calendar Styler (four looks, your colours)', 'sales-igniter-rentals-bookings-lite' ), true, true, true ],
                 [ __( 'In Line and Separate date pickers', 'sales-igniter-rentals-bookings-lite' ), false, true, true ],

@@ -826,9 +826,12 @@
     }
 
     /** Whole days between two dates, at least 1 (same day = 1); for a stay of nights, the nights. */
-    function dayCount(start, end, nightly) {
+    function dayCount(start, end, nightly, chargeReturnDay) {
         var s = toMoment(start).startOf('day'), e = toMoment(end).startOf('day');
-        return nightly ? Math.max(0, e.diff(s, 'days')) : Math.max(1, e.diff(s, 'days'));
+        if (nightly) return Math.max(0, e.diff(s, 'days'));
+        // "Also charge the return day" (data.chargeReturnDay): the 1st to the 3rd is 3 days
+        if (chargeReturnDay && e.diff(s, 'days') > 0) return e.diff(s, 'days') + 1;
+        return Math.max(1, e.diff(s, 'days'));
     }
 
     return {

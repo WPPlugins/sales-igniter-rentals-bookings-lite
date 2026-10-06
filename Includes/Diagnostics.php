@@ -210,7 +210,7 @@ class Diagnostics {
         return $rows;
     }
 
-    /** The double opt-in that deletes everything (Kevin's answer to review Q8). */
+    /** The double opt-in that deletes everything (the owner's answer to review Q8). */
     private static function dataRemovalRow() {
         $warning = DataRemoval::warning();
         return self::row( 'data_removal', __( 'Delete rental data on uninstall', 'sales-igniter-rentals-bookings-lite' ), $warning ? $warning : __( 'off: deleting the plugin keeps the data', 'sales-igniter-rentals-bookings-lite' ), $warning ? self::WARN : self::OK );

@@ -3,7 +3,7 @@
 namespace Sibooking\Model;
 
 /**
- * One rate limiter for the public shopper calls (review finding SEC-05, Kevin's answer
+ * One rate limiter for the public shopper calls (review finding SEC-05, the owner's answer
  * to §7 Q10): the calendar data, the price quote, the global widget, the map data and
  * the "Where" search. They must stay open to visitors -- a shopper sees availability and
  * prices without logging in -- but a modest request rate used to pin PHP workers on

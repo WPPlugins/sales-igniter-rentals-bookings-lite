@@ -12,10 +12,12 @@ use Sibooking\Model\Stay;
  * check-out day is free for the next guest, nights = check-out - check-in (at least one),
  * and cleaning time counts in whole days. The rule is Model\Stay; this class is the rest:
  *
- * - the settings, in this plugin's field groups (Model/ACF): "Stay type" on the store
- *   (Rentals > Settings > Calendar: Days | Nights) and on each date-only product (store
- *   default | Days | Nights), and the check-in / check-out times as text; a subscription
- *   product is never offered Nights;
+ * - the settings, in this plugin's field groups (Model/ACF): "Date-only rentals are booked by"
+ *   on the store (Rentals > Settings > Calendar: Days, return day booked | Days, out again on
+ *   the return day | Nights) and "Booked by" on each date-only product (its Calendar Rules
+ *   tab: store setting | the same three), and the check-in / check-out times as text, shown
+ *   for Nights only (Includes\BookedBy has the rest of the screens); a subscription product
+ *   is never offered Nights;
  * - what the calendar is told: nights as the length unit, "Check-in" / "Check-out" as the
  *   step labels unless the shop named them, the times; the day states are explained to
  *   screen readers and on a tap (Assets/public/js/sibooking-stay-ui.js);
@@ -136,7 +138,7 @@ class Stays {
     }
 
     /**
-     * The Stay type shows for every date-only rental type (`sibooking_rental_types` entries
+     * "Booked by" shows for every date-only rental type (`sibooking_rental_types` entries
      * with no time of day), not only the plain Date type the field group names.
      *
      * @param array $field
@@ -147,10 +149,8 @@ class Stays {
             return $field;
         }
         $rows = [];
-        foreach ( \Sibooking\Model\RentalTypes::all() as $type => $def ) {
-            if ( empty( $def['time'] ) ) {
-                $rows[] = [ [ 'field' => 'field_61d28a385f491', 'operator' => '==', 'value' => $type ] ];
-            }
+        foreach ( self::dateOnlyTypes() as $type ) {
+            $rows[] = [ [ 'field' => 'field_61d28a385f491', 'operator' => '==', 'value' => $type ] ];
         }
         if ( $rows ) {
             $field['conditional_logic'] = $rows;
@@ -158,7 +158,18 @@ class Stays {
         return $field;
     }
 
-    /** A product that may not be a stay (a subscription rental, `sibooking_product_allows_stay`): its Stay type offers no Nights. */
+    /** @return string[] the registered rental types with no time of day (`sibooking_rental_types`) */
+    public static function dateOnlyTypes() {
+        $types = [];
+        foreach ( \Sibooking\Model\RentalTypes::all() as $type => $def ) {
+            if ( empty( $def['time'] ) ) {
+                $types[] = (string) $type;
+            }
+        }
+        return $types;
+    }
+
+    /** A product that may not be a stay (a subscription rental, `sibooking_product_allows_stay`): its Booked by offers no Nights. */
     public function no_nights_for_subscriptions( $field ) {
         $post = get_post(); // the product being edited
         if ( is_array( $field ) && $post && 'product' === $post->post_type && ! Stay::allowed( $post->ID ) ) {

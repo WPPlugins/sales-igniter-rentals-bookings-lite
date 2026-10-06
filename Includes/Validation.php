@@ -162,7 +162,7 @@ class Validation
     /**
      * The customer's own order still waiting for payment: its booking rows are already
      * written, and they must not count against the same customer's retry (review §6,
-     * and Kevin's answer to §7 Q2: pending orders hold their units indefinitely, so a
+     * and the owner's answer to §7 Q2: pending orders hold their units indefinitely, so a
      * retried payment days later would otherwise be refused by its own reservation).
      *
      * Classic checkout keeps it in the session as `order_awaiting_payment`, block

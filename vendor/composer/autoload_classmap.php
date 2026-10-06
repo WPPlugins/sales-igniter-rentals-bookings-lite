@@ -7,6 +7,7 @@ $baseDir = dirname($vendorDir);
 
 return array(
     'Composer\\InstalledVersions' => $vendorDir . '/composer/InstalledVersions.php',
+    'Sibooking\\ActivateDeactivate' => $baseDir . '/ActivateDeactivate.php',
     'Sibooking\\Admin\\AddOrderColumns' => $baseDir . '/Admin/AddOrderColumns.php',
     'Sibooking\\Admin\\AdminMenu' => $baseDir . '/Admin/AdminMenu.php',
     'Sibooking\\Admin\\Bookings\\Bookings' => $baseDir . '/Admin/Bookings/Bookings.php',
@@ -25,12 +26,14 @@ return array(
     'Sibooking\\Ajax\\InventoryReport' => $baseDir . '/Ajax/InventoryReport.php',
     'Sibooking\\Ajax\\OrderDates' => $baseDir . '/Ajax/OrderDates.php',
     'Sibooking\\Ajax\\Price' => $baseDir . '/Ajax/Price.php',
+    'Sibooking\\Api' => $baseDir . '/Api.php',
     'Sibooking\\Includes\\AcfTooltips' => $baseDir . '/Includes/AcfTooltips.php',
     'Sibooking\\Includes\\AcfTranslations' => $baseDir . '/Includes/AcfTranslations.php',
     'Sibooking\\Includes\\AdminOrder' => $baseDir . '/Includes/AdminOrder.php',
     'Sibooking\\Includes\\AdminOrderDates' => $baseDir . '/Includes/AdminOrderDates.php',
     'Sibooking\\Includes\\AdminUi' => $baseDir . '/Includes/AdminUi.php',
     'Sibooking\\Includes\\BidiText' => $baseDir . '/Includes/BidiText.php',
+    'Sibooking\\Includes\\BookedBy' => $baseDir . '/Includes/BookedBy.php',
     'Sibooking\\Includes\\BookingEditAssets' => $baseDir . '/Includes/BookingEditAssets.php',
     'Sibooking\\Includes\\Calendar' => $baseDir . '/Includes/Calendar.php',
     'Sibooking\\Includes\\CalendarShortcode' => $baseDir . '/Includes/CalendarShortcode.php',

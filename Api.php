@@ -404,6 +404,33 @@ final class Api {
         return Stay::storeUsesNights();
     }
 
+    /**
+     * A product's "Booked by" as the shop set it (its own choice, else the store's "Date-only
+     * rentals are booked by"): days (the return day held), days_free (can go out again on the
+     * return day) or nights. Without a product: the store's. Not filtered (nightly() and
+     * startOnReturnDay() are).
+     *
+     * @since api 1 (Lite 1.0.15)
+     * @param int|null $productId
+     * @return string days | days_free | nights
+     */
+    public static function bookedBy( $productId = null ) {
+        return $productId ? Stay::rule( (int) $productId ) : Stay::storeRule();
+    }
+
+    /**
+     * "Also charge the return day" for a product (its own Yes / No, else the store's): a
+     * date-only rental booked by the day from the 1st to the 3rd is then 3 days, not 2.
+     * Stays of nights are priced per night whatever this says.
+     *
+     * @since api 1 (Lite 1.0.15)
+     * @param int $productId
+     * @return bool
+     */
+    public static function chargesReturnDay( $productId ) {
+        return Model\Pricing\ConfigFactory::chargesReturnDay( $productId );
+    }
+
     /** @since api 1 @return string a date as the reminder emails print it (Rentals > Settings > Date Formatting) */
     public static function emailDate( $datetime ) {
         return Model\Emails\MergeTags::date( $datetime );
@@ -638,9 +665,11 @@ final class Api {
     }
 
     /**
-     * Whether a date-only rental's return day is free for another rental to start on (the
-     * store setting "Allow rentals to start on the same day as they are returned", filter
-     * sibooking_start_on_return_day). Stays of nights and timed rentals never ask.
+     * Whether a date-only rental's return day is free for another rental to start on: the
+     * product is "Booked by" "Days: can go out again on the return day" (bookedBy() is
+     * days_free; until Lite 1.0.15 the store yes/no "Allow rentals to start on the same day as
+     * they are returned"), filter sibooking_start_on_return_day. Stays of nights and timed
+     * rentals never ask.
      *
      * @since api 1 (Lite 1.0.13)
      * @param int|null $productId

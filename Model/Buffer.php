@@ -8,9 +8,11 @@ use Sibooking\Vendor\Carbon\Carbon;
 class Buffer {
 
     /**
-     * The store setting "Allow rentals to start on the same day as they are returned"
-     * (true/false, default off; K5): a date-only rental sold by the day then holds its
-     * days up to its return day's 00:00, so another rental may start on the return day.
+     * The old store yes/no "Allow rentals to start on the same day as they are returned"
+     * (K5, 1.0.13 to 1.0.14). Since 1.0.15 it is the middle "Booked by" choice, "Days: can go
+     * out again on the return day" (Model\Stay::DAYS_FREE): a store that had it on was switched
+     * over once (Model\Stay::switchOver()); the option is kept and no longer read. Also the
+     * name of the filter startOnReturnDay() runs.
      */
     const START_ON_RETURN_DAY = 'sibooking_start_on_return_day';
 
@@ -53,26 +55,32 @@ class Buffer {
      * May a rental of this product start on the day another one is returned?
      *
      * The return day of a date-only rental is held by that rental (it runs to 23:59 of
-     * its last day) unless the store turns this on. A stay of nights frees the check-out
-     * day anyway (Model\Stay), and a rental with a time of day is held to the minute, so
-     * the answer only changes date-only rentals sold by the day.
+     * its last day) unless the product is "Booked by" "Days: can go out again on the return
+     * day" (Model\Stay::DAYS_FREE, its own choice or the store's). A stay of nights frees the
+     * check-out day anyway (Model\Stay), and a rental with a time of day is held to the
+     * minute, so the answer only changes date-only rentals sold by the day.
      *
-     * @param int|null $productId the product whose rental is asked about (a variation's parent)
+     * @param int|null $productId the product whose rental is asked about (a variation's parent);
+     *                            null: the store's "Date-only rentals are booked by"
      * @return bool
      */
     public static function startOnReturnDay( $productId = null ) {
+        $rule = $productId ? Stay::rule( (int) $productId ) : Stay::storeRule();
         /**
-         * Whether a date-only rental's return day is free for another rental to start on.
-         * The value passed in is the store setting "Allow rentals to start on the same day
-         * as they are returned" (default off). Stays of nights and rentals with a time of
-         * day do not ask.
+         * Whether a date-only rental's return day is free for another rental to start on: the
+         * "Booked by" choice "Days: can go out again on the return day". The value passed in
+         * is true when the product's "Booked by" (its own, else the store's "Date-only rentals
+         * are booked by") is that choice. Return true to give a product that rule, false to
+         * hold its return day. Until 1.0.15 the value was the store yes/no "Allow rentals to
+         * start on the same day as they are returned", which is now that choice. Stays of nights
+         * and rentals with a time of day do not ask.
          *
          * @since 1.0.13
          *
          * @param bool     $free
          * @param int|null $productId
          */
-        return (bool) apply_filters( 'sibooking_start_on_return_day', (bool) Config::option( self::START_ON_RETURN_DAY ), $productId ? (int) $productId : null );
+        return (bool) apply_filters( 'sibooking_start_on_return_day', Stay::DAYS_FREE === $rule, $productId ? (int) $productId : null );
     }
 
     public function getBufferBefore($productid){
@@ -154,6 +162,9 @@ class Buffer {
      *                       start): with startOnReturnDay() on, a date-only rental that ends
      *                       on a later day than it starts is held to its end day's 00:00.
      *                       Without 'start' the end day is held (the safe answer).
+     *                       'returnDayFree' (the rule an order line was sold under,
+     *                       Includes\Order::lineReturnDayFree()) wins over the product's
+     *                       current "Booked by"; 'parent' (a kit's parent) rules its children.
      */
     public function calculateBufferAfterEndDate($productid,$endDateTime, array $context = []) {
 
@@ -197,8 +208,9 @@ class Buffer {
     }
 
     /**
-     * Is a date-only rental's return day left free for the next rental? Only with the
-     * store setting on (startOnReturnDay()) and the start known and on an earlier day.
+     * Is a date-only rental's return day left free for the next rental? Only when it is
+     * "Booked by" "Days: can go out again on the return day" (startOnReturnDay(), or the rule
+     * the line was sold under) and the start is known and on an earlier day.
      */
     private static function returnDayIsFree($productid, Carbon $end, array $context) {
         if (empty($context['start'])) {
@@ -212,7 +224,13 @@ class Buffer {
         if ($end->format('Y-m-d') <= $startDay) {
             return false;
         }
-        $settingsId = $productid ? PricingSubject::of((int) $productid) : null;
+        if (isset($context['returnDayFree']) && null !== $context['returnDayFree']) {
+            // the rule an order line was sold under (Includes\Order::lineReturnDayFree()) wins
+            return (bool) $context['returnDayFree'];
+        }
+        // a kit's children follow the parent's rule, as for a stay of nights
+        $ruleId = !empty($context['parent']) ? (int) $context['parent'] : (int) $productid;
+        $settingsId = $ruleId ? PricingSubject::of($ruleId) : null;
         return self::startOnReturnDay($settingsId);
     }
 

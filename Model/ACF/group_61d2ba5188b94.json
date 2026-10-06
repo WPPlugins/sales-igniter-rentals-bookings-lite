@@ -3,6 +3,44 @@
     "title": "Rentals & Bookings Settings",
     "fields": [
         {
+            "key": "field_68f6a00000031",
+            "label": "Pricing",
+            "name": "",
+            "aria-label": "",
+            "type": "accordion",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "open": 0,
+            "multi_expand": 1,
+            "endpoint": 0
+        },
+        {
+            "key": "field_68f6a00000032",
+            "label": "Also charge the return day",
+            "name": "sibooking_charge_return_day_default",
+            "aria-label": "",
+            "type": "true_false",
+            "instructions": "For rentals booked by the day. No: the 1st to the 3rd is 2 days (the return day is free). Yes: 3 days. Nights are charged per night.",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "message": "",
+            "default_value": 0,
+            "ui": 1,
+            "ui_on_text": "",
+            "ui_off_text": ""
+        },
+        {
             "key": "field_61d2bea09d8f6",
             "label": "Calendar",
             "name": "",
@@ -53,92 +91,6 @@
             },
             "display_format": "g:i a",
             "return_format": "H:i:s"
-        },
-        {
-            "key": "field_68f6a00000011",
-            "label": "Stay type for date-only products",
-            "name": "sibooking_stay_type_default",
-            "aria-label": "",
-            "type": "select",
-            "instructions": "Nights: check-in and check-out; the check-out day can be booked by the next guest and lengths are counted in nights. Days: the item comes back on the last day. Each product can choose for itself.",
-            "required": 0,
-            "conditional_logic": 0,
-            "wrapper": {
-                "width": "",
-                "class": "",
-                "id": ""
-            },
-            "choices": {
-                "days": "Days (the item comes back on the last day)",
-                "nights": "Nights (check-in and check-out)"
-            },
-            "default_value": "days",
-            "return_format": "value",
-            "multiple": 0,
-            "allow_null": 0,
-            "ui": 0,
-            "ajax": 0,
-            "placeholder": ""
-        },
-        {
-            "key": "field_68f6a00000012",
-            "label": "Check-in from",
-            "name": "sibooking_check_in_time_default",
-            "aria-label": "",
-            "type": "text",
-            "instructions": "Shown to guests of stays of nights, for example \"3:00 pm\". Text only: it does not change availability.",
-            "required": 0,
-            "conditional_logic": 0,
-            "wrapper": {
-                "width": "",
-                "class": "",
-                "id": ""
-            },
-            "default_value": "",
-            "maxlength": 40,
-            "placeholder": "",
-            "prepend": "",
-            "append": ""
-        },
-        {
-            "key": "field_68f6a00000013",
-            "label": "Check-out by",
-            "name": "sibooking_check_out_time_default",
-            "aria-label": "",
-            "type": "text",
-            "instructions": "For example \"11:00 am\".",
-            "required": 0,
-            "conditional_logic": 0,
-            "wrapper": {
-                "width": "",
-                "class": "",
-                "id": ""
-            },
-            "default_value": "",
-            "maxlength": 40,
-            "placeholder": "",
-            "prepend": "",
-            "append": ""
-        },
-        {
-            "key": "field_68f6a00000014",
-            "label": "Allow rentals to start on the same day as they are returned",
-            "name": "sibooking_start_on_return_day",
-            "aria-label": "",
-            "type": "true_false",
-            "instructions": "For date-only products rented by the day. On: a unit returned on a day can go out again that day, so another rental may start on the return day. Off: the return day stays with the rental that ends on it. Turnover time still applies, and rentals booked before a change keep the days they were booked with. Products rented by the night always free the check-out day; rentals with a time of day are held to the minute.",
-            "required": 0,
-            "conditional_logic": 0,
-            "wrapper": {
-                "width": "",
-                "class": "",
-                "id": ""
-            },
-            "message": "",
-            "default_value": 0,
-            "ui": 1,
-            "ui_on_text": "",
-            "ui_off_text": ""
         },
         {
             "key": "field_61db9e80c93a5",
@@ -346,6 +298,109 @@
                     "placeholder": ""
                 }
             ]
+        },
+        {
+            "key": "field_68f6a00000011",
+            "label": "Date-only rentals are booked by",
+            "name": "sibooking_stay_type_default",
+            "aria-label": "",
+            "type": "select",
+            "instructions": "Which days a rental with dates (no times) holds.",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "choices": {
+                "days": "Days: returned on the last day, entire return day is booked",
+                "days_free": "Days: can go out again on the return day",
+                "nights": "Nights: same-day check-out and check-in"
+            },
+            "default_value": "days",
+            "return_format": "value",
+            "multiple": 0,
+            "allow_null": 0,
+            "ui": 0,
+            "ajax": 0,
+            "placeholder": ""
+        },
+        {
+            "key": "field_68f6a00000012",
+            "label": "Check-in from",
+            "name": "sibooking_check_in_time_default",
+            "aria-label": "",
+            "type": "text",
+            "instructions": "For Nights. Shown to guests, for example \"3:00 pm\". Text only: it does not change availability.",
+            "required": 0,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_68f6a00000011",
+                        "operator": "==",
+                        "value": "nights"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "maxlength": 40,
+            "placeholder": "",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_68f6a00000013",
+            "label": "Check-out by",
+            "name": "sibooking_check_out_time_default",
+            "aria-label": "",
+            "type": "text",
+            "instructions": "For Nights. Shown to guests, for example \"11:00 am\". Text only: it does not change availability.",
+            "required": 0,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_68f6a00000011",
+                        "operator": "==",
+                        "value": "nights"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "maxlength": 40,
+            "placeholder": "",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_68f6a00000014",
+            "label": "Allow rentals to start on the same day as they are returned",
+            "name": "sibooking_start_on_return_day",
+            "aria-label": "",
+            "type": "true_false",
+            "instructions": "For date-only products rented by the day. On: a unit returned on a day can go out again that day, so another rental may start on the return day. Off: the return day stays with the rental that ends on it. Turnover time still applies, and rentals booked before a change keep the days they were booked with. Products rented by the night always free the check-out day; rentals with a time of day are held to the minute.",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "message": "",
+            "default_value": 0,
+            "ui": 1,
+            "ui_on_text": "",
+            "ui_off_text": ""
         },
         {
             "key": "field_61d2c0ff81919",
@@ -1948,5 +2003,5 @@
     "description": "",
     "show_in_rest": 0,
     "private": true,
-    "modified": 1790867000
+    "modified": 1791205690
 }

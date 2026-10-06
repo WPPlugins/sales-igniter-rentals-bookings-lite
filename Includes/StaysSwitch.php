@@ -164,7 +164,7 @@ class StaysSwitch {
         if ( isset( $result['done'] ) ) {
             $n = (int) $result['done'];
             /* translators: %d: number of bookings */
-            echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( sprintf( _n( '%d booking moved to the new stay type.', '%d bookings moved to the new stay type.', $n, 'sales-igniter-rentals-bookings-lite' ), $n ) ) . '</p></div>';
+            echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( sprintf( _n( '%d booking now follows the new "Booked by".', '%d bookings now follow the new "Booked by".', $n, 'sales-igniter-rentals-bookings-lite' ), $n ) ) . '</p></div>';
         }
         $conflictDays = isset( $result['conflicts'] ) ? implode( ', ', array_map( 'sanitize_text_field', (array) $result['conflicts'] ) ) : '';
         $nightly      = Api::nightly( $pid );

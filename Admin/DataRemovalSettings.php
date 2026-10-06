@@ -6,13 +6,13 @@ use Sibooking\Model\DataRemoval;
 
 /**
  * Rentals > Settings > Advanced > "Delete rental data on uninstall": the double opt-in
- * (review finding BOOT-05, Kevin's answer to §7 Q8). See Model\DataRemoval.
+ * (review finding BOOT-05, the owner's answer to §7 Q8). See Model\DataRemoval.
  *
  * The block is an ACF `message` field whose message is empty; its text and its inputs
  * are printed here on `acf/render_field/key=` (right after the field renders, inside its
  * `.acf-input`), NOT put into the field's message: SCF prints a message through
  * acf_esc_html() / wp_kses(), which strips every <input>, so the box and the phrase
- * never reached the page (found by Kevin on a real install, 2026-09-28).
+ * never reached the page (found by the owner on a real install, 2026-09-28).
  *
  * The inputs are this block's own (not ACF's), so nothing about it is stored by ACF: the
  * box and the typed phrase are read on acf/save_post after this block's own nonce and the

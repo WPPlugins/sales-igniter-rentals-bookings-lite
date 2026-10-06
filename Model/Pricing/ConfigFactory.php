@@ -16,7 +16,11 @@ use Sibooking\Vendor\SalesIgniter\RentalPricing\Core\Time\Period;
  *  - the price points of a product stored as "advanced" (rental_period, price, add-on period and
  *    price) -> points with add-ons, priced by cheapest cover even when the add-on that registers
  *    the type is off (PRC-15: the classic fallback derived a per-day rate from the shortest point);
- *  - guests: a per-person product books seats; whether infants take a seat (store setting).
+ *  - guests: a per-person product books seats; whether infants take a seat (store setting);
+ *  - "Also charge the return day" (the product's Pricing tab: store setting | no | yes, else the
+ *    store's Settings > Pricing yes/no, default no) -> chargeReturnDay: a day window from the 1st
+ *    to the 3rd is then 3 days instead of 2. Only day windows read it: a stay of nights is priced
+ *    per night (the engine never charges the check-out day) and a timed rental per minute.
  *
  * Add-ons add their own inputs on `sibooking_pricing_config` (the Regular add-on: date rules as
  * seasons, length rules, guest fees). The engine refuses a Pro input it has no module for
@@ -32,7 +36,57 @@ final class ConfigFactory {
         'sibooking_fixed_price',
         'sibooking_advanced_price',
         'sibooking_guests_mode',
+        self::CHARGE_RETURN_DAY,
     ];
+
+    /** The product's "Also charge the return day": default (the store's) | no | yes. */
+    const CHARGE_RETURN_DAY = 'sibooking_charge_return_day';
+
+    /** The store's "Also charge the return day" (Settings > Pricing, yes/no, default no). */
+    const CHARGE_RETURN_DAY_DEFAULT = 'sibooking_charge_return_day_default';
+
+    /** @return bool the store's "Also charge the return day" */
+    public static function storeChargesReturnDay() {
+        return self::flag( Config::option( self::CHARGE_RETURN_DAY_DEFAULT ) );
+    }
+
+    /**
+     * Does a rental of this product booked by the day pay for its return day too? The product's
+     * own Yes / No, else the store's. Stays of nights are priced per night whatever this says.
+     *
+     * @param int|string $productId a product or variation (the pricing subject answers)
+     * @return bool
+     */
+    public static function chargesReturnDay( $productId ) {
+        $id = PricingSubject::of( $productId );
+        return self::returnDayFlag( $id ? Config::field( self::CHARGE_RETURN_DAY, $id ) : null, self::storeChargesReturnDay() );
+    }
+
+    /**
+     * Does the length shown to the customer ("3 days") count the return day of a date-only
+     * rental of this product? Only where the engine charges it: unified pricing on (the
+     * deprecated legacy pricing never charges the return day), not a stay of nights.
+     *
+     * @param int|string $productId
+     * @return bool
+     */
+    public static function countsReturnDay( $productId ) {
+        return Unified::enabled( $productId ) && ! \Sibooking\Model\Stay::nightly( $productId ) && self::chargesReturnDay( $productId );
+    }
+
+    /**
+     * @param mixed $own   the product's choice: 'yes' | 'no' | 'default' / empty (the store's)
+     * @param bool  $store the store's answer
+     */
+    public static function returnDayFlag( $own, $store ) {
+        if ( 'yes' === $own ) {
+            return true;
+        }
+        if ( 'no' === $own ) {
+            return false;
+        }
+        return (bool) $store;
+    }
 
     /**
      * The config for a product (its pricing subject: a variation is priced by its product).
@@ -52,7 +106,10 @@ final class ConfigFactory {
         if ( 'advanced' === ( $fields['sibooking_price_type'] ?? '' ) && ! is_array( $fields['sibooking_advanced_price'] ) && class_exists( PriceTypes::class ) ) {
             $fields['sibooking_advanced_price'] = PriceTypes::storedPoints( $id );
         }
-        $config = self::fromFields( $fields, [ 'sibooking_infants_take_seat' => Config::option( 'sibooking_infants_take_seat' ) ] );
+        $config = self::fromFields( $fields, [
+            'sibooking_infants_take_seat'        => Config::option( 'sibooking_infants_take_seat' ),
+            self::CHARGE_RETURN_DAY_DEFAULT      => Config::option( self::CHARGE_RETURN_DAY_DEFAULT ),
+        ] );
 
         /**
          * The neutral pricing config of a product, before the engine prices it (unified pricing).
@@ -70,11 +127,15 @@ final class ConfigFactory {
 
     /**
      * @param array $p     the product's fields (ACF names)
-     * @param array $store store options: sibooking_infants_take_seat
+     * @param array $store store options: sibooking_infants_take_seat, sibooking_charge_return_day_default
      * @return array<string,mixed>
      */
     public static function fromFields( array $p, array $store = [] ) {
         $c = [ 'rates' => [] ];
+        if ( self::returnDayFlag( $p[ self::CHARGE_RETURN_DAY ] ?? null, self::flag( $store[ self::CHARGE_RETURN_DAY_DEFAULT ] ?? false ) ) ) {
+            // "Also charge the return day": a day window 1st -> 3rd is 3 days (nights ignore it)
+            $c['chargeReturnDay'] = true;
+        }
         if ( 'advanced' === ( $p['sibooking_price_type'] ?? 'simple' ) ) {
             foreach ( self::rows( $p['sibooking_advanced_price'] ?? [] ) as $r ) {
                 $period = Period::fromWooCommerce( $r['rental_period'] ?? null );

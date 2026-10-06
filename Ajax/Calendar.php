@@ -95,7 +95,7 @@ class Calendar {
      * which reads nothing posted itself.
      */
     public function sibooking_calendar(){
-        // Kevin's answer to review Q10: the shopper calls stay open to visitors, but carry
+        // The owner's answer to review Q10: the shopper calls stay open to visitors, but carry
         // the calendar's nonce (sibooking.data.nonce; the scripts renew it on a cached page
         // through sibooking_calendar_fresh) and are rate limited per client
         if ( false === check_ajax_referer( 'sibooking-calendar', 'nonce', false ) ) {
@@ -451,6 +451,9 @@ class Calendar {
             // (Model\Buffer::startOnReturnDay()): a rental of two or more days holds up to its
             // last day's 00:00, so that day is free to start on and a booked day can be an end
             'returnDayFree' => $dated && \Sibooking\Model\Buffer::startOnReturnDay((int) $settingsId),
+            // "Also charge the return day" (Model\Pricing\ConfigFactory::countsReturnDay()): a
+            // date-only rental's length counts its return day too ("1st to 3rd: 3 days")
+            'chargeReturnDay' => $productid && !$nightly && !\Sibooking\Model\RentalTypes::usesTime(\Sibooking\Model\RentalTypes::of((int) $settingsId)) && \Sibooking\Model\Pricing\ConfigFactory::countsReturnDay((int) $settingsId),
             // date picker selection + styler settings (Model\CalendarStyle); read by
             // sibookingCalendarUi.js, ignored by the previous picker
             'ui' => (new CalendarStyle())->getUiData(),
@@ -528,6 +531,7 @@ class Calendar {
             'timed' => false,
             'dated' => false,
             'returnDayFree' => false,
+            'chargeReturnDay' => false,
             'turnoverBeforeMinutes' => 0,
             'turnoverAfterMinutes' => 0,
             'ui' => (new CalendarStyle())->getUiData(),

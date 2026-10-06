@@ -129,7 +129,7 @@ class DisabledDates {
 
     /**
      * A monthly rule: its days of the month, every month. "The 25th to the 3rd" (the end's day
-     * comes before the start's) runs from its start day into the next month (Kevin's decision,
+     * comes before the start's) runs from its start day into the next month (the owner's decision,
      * PRC-02 / the unified spec's R13); each occurrence used to end on the 3rd of its OWN month,
      * before it began. A start on a day the month lacks (the 31st) overflows into the next
      * month, as setMonth() always has.

@@ -84,9 +84,12 @@ class Price {
     const PERIODS = ['hour', 'day', 'night', 'week', 'month', 'event'];
 
     /**
-     * day | night: how the store words a daily rate (Rentals > Settings > Date
-     * Formatting, "Daily rates are priced per"). The arithmetic never changes: a
-     * stay from the 7th to the 10th is charged as 3 days and worded as 3 nights.
+     * day | night: how the store words a daily rate of a product that is not booked by
+     * Nights. Since 1.0.15 the word follows "Booked by" (Model\Stay: Nights says night, both
+     * Days choices say day) and the store setting "Daily rates are priced per" (Settings >
+     * Date Formatting) is gone from the page; a store that saved Night keeps it, hidden but
+     * honoured, and is told once (Includes\BookedBy). The arithmetic never changes: a day
+     * rental worded per night is still charged by the day.
      */
     public static function defaultPeriod() {
         // the stored row itself: get_field() would answer the field's default ('day') for
@@ -132,10 +135,12 @@ class Price {
      * The period a product's headline price is quoted per: hour | day | night |
      * week | month | event | person.
      *
-     *   1. the product's own choice (Pricing > Price shown per), when not Automatic;
+     *   1. the product's own choice (Pricing > Price shown per), when not Automatic (Day and
+     *      Night are no longer offered, 1.0.15; a product saved with one keeps it);
      *   2. person, for a product whose guests each take a place (Guests tab);
      *   3. hour, when the product's shortest rate is an hourly one;
-     *   4. the store's day or night.
+     *   4. night for a product booked by Nights ("Booked by", Model\Stay);
+     *   5. else day (or the old store wording, defaultPeriod()).
      *
      * @param int|string $productId
      * @param string     $rateUnit  hour | day: the unit of the product's shortest rate

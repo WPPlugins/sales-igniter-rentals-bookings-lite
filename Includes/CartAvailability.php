@@ -31,7 +31,7 @@ use Sibooking\Vendor\Carbon\Carbon;
  *
  * Deliberately not counted against the customer:
  * - their own order still waiting for payment (Validation::ownPendingOrderIds());
- *   pending orders hold their units indefinitely (Kevin, §7 Q2), so a retried
+ *   pending orders hold their units indefinitely (the owner, §7 Q2), so a retried
  *   payment would otherwise be refused by its own reservation;
  * - "buy" lines of a rentable product (`_sibooking-isbookingpurchase`), which carry no dates;
  * - composite and bundle parents: their rentable children are lines of their own

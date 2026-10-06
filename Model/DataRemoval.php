@@ -4,7 +4,7 @@ namespace Sibooking\Model;
 
 /**
  * "Delete all rental data when the plugin is deleted" (review finding BOOT-05, and
- * Kevin's answer to §7 Q8: keep everything by default; deleting is a DOUBLE opt-in that
+ * The owner's answer to §7 Q8: keep everything by default; deleting is a DOUBLE opt-in that
  * needs the confirmation typed).
  *
  * - Ticking the box alone does nothing. It is saved as on only with the exact phrase

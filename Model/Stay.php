@@ -11,22 +11,52 @@ namespace Sibooking\Model;
  * check-out day is not occupied and can be somebody else's check-in day, and
  * nights = check-out - check-in, at least 1. No clock times anywhere.
  *
- * Which products are sold by the night is this plugin's own setting: the product's "Stay
- * type" (store default | days | nights) and the store's "Stay type for date-only products"
- * (Includes\Stays registers both; days unless a shop picks nights). `sibooking_nightly` then
- * lets another plugin adjust the answer. The answer is recorded on each booking row
- * (`nightly`) when the order is written, so a product switched between the two rules never
- * changes what was already sold.
+ * Which products are sold by the night is this plugin's own setting, "Booked by" (the owner,
+ * 2026-10-05): the product's own (Calendar Rules tab: store setting | days | days_free |
+ * nights) and the store's "Date-only rentals are booked by" (Settings > Calendar), stored in
+ * the names the older "Stay type" fields used:
+ *
+ *  - `days`      Days: returned on the last day, entire return day is booked;
+ *  - `days_free` Days: can go out again on the return day (Model\Buffer::startOnReturnDay(),
+ *                what the store yes/no "Allow rentals to start on the same day as they are
+ *                returned" did until 1.0.15; a store that had it on is switched over once,
+ *                switchOver());
+ *  - `nights`    Nights: same-day check-out and check-in (a stay, this class).
+ *
+ * Includes\Stays registers the fields. `sibooking_nightly` lets another plugin adjust the
+ * Nights answer. The answer is recorded on each booking row (`nightly`) and order line when the
+ * order is written, so a product switched between the rules never changes what was already sold.
  *
  * No init(): InitLoader skips it.
  */
 final class Stay {
 
-    /** The product's Stay type: default (the store's) | days | nights. */
+    /** The product's "Booked by": default (the store's) | days | days_free | nights. */
     const TYPE = 'sibooking_stay_type';
 
-    /** The store's Stay type for date-only products: days | nights. */
+    /** The store's "Date-only rentals are booked by": days | days_free | nights. */
     const TYPE_DEFAULT = 'sibooking_stay_type_default';
+
+    /** Days: returned on the last day, entire return day is booked. */
+    const DAYS = 'days';
+
+    /** Days: can go out again on the return day. */
+    const DAYS_FREE = 'days_free';
+
+    /** Nights: same-day check-out and check-in. */
+    const NIGHTS = 'nights';
+
+    /** The three "Booked by" rules, in the order the settings offer them. */
+    const RULES = [ self::DAYS, self::DAYS_FREE, self::NIGHTS ];
+
+    /**
+     * Set once the store's old yes/no "Allow rentals to start on the same day as they are
+     * returned" has been carried over into "Booked by" (switchOver()).
+     */
+    const SWITCHED_OPTION = 'sibooking_booked_by_switched';
+
+    /** The old store yes/no (kept, no longer read; Model\Buffer::START_ON_RETURN_DAY). */
+    const OLD_RETURN_DAY_OPTION = 'sibooking_start_on_return_day';
 
     /**
      * Is this product's check-out day free for the next rental?
@@ -72,7 +102,7 @@ final class Stay {
     }
 
     /**
-     * The shop's setting for a product: its own Stay type, else the store's. A product
+     * The shop's setting for a product: booked by Nights, its own "Booked by" else the store's. A product
      * another plugin rules out (`sibooking_product_allows_stay`) is never a stay.
      *
      * @param int $productId a product (not a variation)
@@ -80,17 +110,71 @@ final class Stay {
      */
     public static function configured( $productId ) {
         $productId = (int) $productId;
-        if ( ! $productId || ! self::allowed( $productId ) ) {
+        if ( ! $productId ) {
             return false;
         }
-        $type = (string) Config::field( self::TYPE, $productId );
-        if ( 'nights' === $type ) {
-            return true;
+        return self::NIGHTS === self::rule( $productId );
+    }
+
+    /**
+     * The store's "Date-only rentals are booked by".
+     *
+     * @return string days | days_free | nights (days when nothing valid is stored)
+     */
+    public static function storeRule() {
+        $rule = (string) Config::option( self::TYPE_DEFAULT );
+        return in_array( $rule, self::RULES, true ) ? $rule : self::DAYS;
+    }
+
+    /**
+     * A product's "Booked by" as the shop set it: its own choice, else the store's. A product
+     * that may not be a stay (allowed()) is never Nights: it is held by the day. Not filtered:
+     * Model\Stay::nightly() and Model\Buffer::startOnReturnDay() put their filters on top.
+     *
+     * @param int $productId a product or variation (a variation answers for its parent)
+     * @return string days | days_free | nights
+     */
+    public static function rule( $productId ) {
+        $id   = (int) $productId > 0 ? (int) Guests::fieldsId( (int) $productId ) : 0;
+        $own  = $id ? (string) Config::field( self::TYPE, $id ) : '';
+        $rule = in_array( $own, self::RULES, true ) ? $own : self::storeRule();
+        if ( self::NIGHTS === $rule && $id && ! self::allowed( $id ) ) {
+            return self::DAYS;
         }
-        if ( 'days' === $type ) {
-            return false;
+        return $rule;
+    }
+
+    /**
+     * Once per site: a store that had the old yes/no "Allow rentals to start on the same day
+     * as they are returned" ON while its date-only rentals were booked by the day now has
+     * "Booked by" set to the middle choice, "Days: can go out again on the return day" -- the
+     * same behaviour, now one of the three choices. A store booked by the night keeps Nights
+     * (it already frees the check-out day). The old option is left as it is and no longer read.
+     *
+     * Runs at plugins_loaded (bootstrap.php) and costs one autoloaded option read once done.
+     *
+     * @return bool|null true when the store was switched, false when there was nothing to switch,
+     *                   null when it had already run
+     */
+    public static function switchOver() {
+        if ( get_option( self::SWITCHED_OPTION ) ) {
+            return null;
         }
-        return 'nights' === (string) Config::option( self::TYPE_DEFAULT );
+        $old     = get_option( 'options_' . self::OLD_RETURN_DAY_OPTION, null );
+        $on      = in_array( $old, [ 1, '1', true, 'yes' ], true );
+        $current = get_option( 'options_' . self::TYPE_DEFAULT, null );
+        $days    = null === $current || '' === $current || false === $current || self::DAYS === $current;
+        $switch  = $on && $days;
+        if ( $switch ) {
+            update_option( 'options_' . self::TYPE_DEFAULT, self::DAYS_FREE );
+            update_option( '_options_' . self::TYPE_DEFAULT, \Sibooking\Includes\Stays::KEY_TYPE_DEFAULT );
+        }
+        update_option( self::SWITCHED_OPTION, [
+            'time'     => time(),
+            'version'  => defined( 'SIBOOKING_VERSION' ) ? SIBOOKING_VERSION : '',
+            'switched' => $switch,
+        ], true );
+        return $switch;
     }
 
     /**
@@ -118,7 +202,7 @@ final class Stay {
      * @return bool
      */
     public static function storeUsesNights() {
-        if ( 'nights' === (string) Config::option( self::TYPE_DEFAULT ) ) {
+        if ( self::NIGHTS === self::storeRule() ) {
             return true;
         }
         $ids = get_posts( [

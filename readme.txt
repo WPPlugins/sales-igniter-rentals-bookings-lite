@@ -4,7 +4,7 @@ Tags: woocommerce rental, rental booking, booking calendar, equipment rental, re
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.0.14
+Stable tag: 1.0.15
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -178,13 +178,10 @@ Bugs go to the WordPress.org support forum. Feature requests go to the [feature 
 
 == Changelog ==
 
-= 1.0.14 =
-* Fixed: variable, composite and bundle rentals: the booking calendar loads again on sites with script debugging off (1.0.13). [Full changelog](https://rentalbookingsoftware.com/docs/lite-changelog/)
+= 1.0.15 =
+* "Booked by" (days with the return day booked, days that can go out again on the return day, or nights; for the store and per product) and "Also charge the return day"; the unified pricing engine (some rental prices change; Settings > Advanced has a legacy pricing switch), one date picker for grouped rentals, Shop Managers can run rentals, faster product pages, and calendar, cart and order-editor fixes. [Full changelog](https://rentalbookingsoftware.com/docs/lite-changelog/)
 
 == Upgrade Notice ==
 
-= 1.0.14 =
-Fixes the booking calendar of variable, composite and bundle rentals on sites with script debugging off (1.0.13). Updating from 1.0.12 or older: unified pricing changes some rental prices (Settings > Advanced has a legacy pricing switch).
-
-= 1.0.13 =
-Unified pricing: some rental prices change (Settings > Advanced has a legacy pricing switch). Also: grouped products of rentals, Shop Managers can run rentals, faster product pages, a same-day return setting, safer price and availability checks.
+= 1.0.15 =
+New 'Booked by' setting: choose whether a rental's return day is booked or free. Updating from 1.0.12 or older: unified pricing changes some rental prices (Settings > Advanced has a legacy pricing switch).

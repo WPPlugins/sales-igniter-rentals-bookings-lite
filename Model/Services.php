@@ -39,6 +39,7 @@ final class Services {
             'Sibooking\\Ajax\\CalendarReport'            => self::ADMIN,
             'Sibooking\\Ajax\\InventoryReport'           => self::ADMIN,
             'Sibooking\\Ajax\\OrderDates'                => self::ADMIN,
+            'Sibooking\\Includes\\BookedBy'              => self::ADMIN, // "Booked by" / "Also charge the return day" on the screens, the night-wording notice
             'Sibooking\\Includes\\BookingEditAssets'     => self::ADMIN,
             'Sibooking\\Includes\\Diagnostics'           => self::ADMIN,
             'Sibooking\\Includes\\LegacyPricing'         => self::ADMIN, // the notice while legacy pricing is on

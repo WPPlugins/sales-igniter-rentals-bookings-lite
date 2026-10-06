@@ -22,7 +22,7 @@ if ( ! defined( 'WPINC' ) ) {
  * is the base other Sales Igniter plugins build on, and they read these.
  */
 define( 'SIBOOKING_URL', plugin_dir_url( __FILE__ ) );
-define( 'SIBOOKING_VERSION', '1.0.14' );
+define( 'SIBOOKING_VERSION', '1.0.15' );
 /**
  * The add-on contract's version (Sibooking\Api, review ARCH-01). Raised only when a method
  * of Sibooking\Api changes incompatibly or goes away, never for an addition; add-ons refuse
@@ -144,6 +144,9 @@ add_action( 'plugins_loaded', static function () use ( $sibookinglite_libraries 
 		return;
 	}
 	new \Sibooking\Model\InitLoader( $sibookinglite_libraries );
+	// once per site (1.0.15): the old yes/no "Allow rentals to start on the same day as they are
+	// returned" becomes the "Booked by" choice "Days: can go out again on the return day"
+	\Sibooking\Model\Stay::switchOver();
 	// table upgrades: here on an admin page / WP-Cron / WP-CLI, queued to the background
 	// run otherwise (Model\Schema, review BOOT-03), which does them before its steps
 	\Sibooking\ActivateDeactivate::maybe_upgrade_tables();

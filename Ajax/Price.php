@@ -32,7 +32,7 @@ class Price {
 
     public function rental_price() {
         check_ajax_referer( 'sibooking-calendar', 'nonce' );
-        // Kevin's answer to review Q10: open to visitors, rate limited per client
+        // The owner's answer to review Q10: open to visitors, rate limited per client
         if ( ! \Sibooking\Model\RateLimit::hit( 'quote' ) ) {
             \Sibooking\Model\RateLimit::refuse();
         }
@@ -221,6 +221,11 @@ class Price {
         $unit  = (float) $line['unit'];
         $total = (float) $line['total'];
         $breakdown = self::breakdown( $product, $dates['start'], $dates['end'], $unit, $line['engine'] ?? null );
+        // "Also charge the return day" (Model\Pricing\ConfigFactory): a date-only rental from the
+        // 1st to the 3rd is charged, and so counted, as 3 days
+        if ( ! $nightly && '' === $totime && $to > $from && \Sibooking\Model\Pricing\ConfigFactory::countsReturnDay( $product->get_id() ) ) {
+            $breakdown['days'] = max( 1, \Sibooking\Model\Stay::nights( $from, $to ) ) + 1;
+        }
         $extra = [];
         foreach ( $line['lines'] as $l ) {
             $amount  = round( (float) ( $l['amount'] ?? 0 ), 2 );

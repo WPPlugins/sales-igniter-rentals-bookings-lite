@@ -42,6 +42,8 @@ final class Availability {
 	 *     @type string[]   $skip           reasons not to check here (the admin editor skips too_early;
 	 *                                      the whole-cart check counts stock across lines itself)
 	 *     @type bool|null  $nightly        the rule the line runs under (Model\Stay); default the product's
+	 *     @type bool|null  $returnDayFree  whether the line runs under "Days: can go out again on the return
+	 *                                      day" (Includes\Order::lineReturnDayFree()); default the product's
 	 *     @type int        $stock_id       the pool: a variation with its own stock (default the product)
 	 *     @type int[]      $exclude_orders orders whose rows do not count (the order being edited...)
 	 *     @type int        $exclude_booking a booking row that does not count (the one being extended)
@@ -96,6 +98,9 @@ final class Availability {
 	/** Units free for the window a booking of these dates holds (buffers included). */
 	public static function available( $productId, $start, $end, array $context = [] ) {
 		$stay = array_key_exists( 'nightly', $context ) && null !== $context['nightly'] ? [ 'nightly' => (bool) $context['nightly'] ] : [];
+		if ( array_key_exists( 'returnDayFree', $context ) && null !== $context['returnDayFree'] ) {
+			$stay['returnDayFree'] = (bool) $context['returnDayFree'];
+		}
 		[ $from, $to ] = Validation::bufferedWindow( $productId, $start, $end, $context['line'] ?? null, $stay );
 		$stockId = (int) ( $context['stock_id'] ?? 0 ) > 0 ? (int) $context['stock_id'] : (int) $productId;
 		$exclude = array_map( 'intval', (array) ( $context['exclude_orders'] ?? [] ) );

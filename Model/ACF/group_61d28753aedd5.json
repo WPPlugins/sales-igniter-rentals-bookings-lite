@@ -95,97 +95,6 @@
             "placeholder": ""
         },
         {
-            "key": "field_68f6a00000001",
-            "label": "Stay type",
-            "name": "sibooking_stay_type",
-            "aria-label": "",
-            "type": "select",
-            "instructions": "Nights: check-in and check-out, the check-out day can be booked again the same day, and the length is counted in nights. Days: the item comes back on the last day, which stays booked.",
-            "required": 0,
-            "conditional_logic": [
-                [
-                    {
-                        "field": "field_61d28a385f491",
-                        "operator": "==",
-                        "value": "date"
-                    }
-                ]
-            ],
-            "wrapper": {
-                "width": "",
-                "class": "",
-                "id": ""
-            },
-            "choices": {
-                "default": "Use the store default",
-                "days": "Days (the item comes back on the last day)",
-                "nights": "Nights (check-in and check-out)"
-            },
-            "default_value": "default",
-            "return_format": "value",
-            "multiple": 0,
-            "allow_null": 0,
-            "ui": 0,
-            "ajax": 0,
-            "placeholder": ""
-        },
-        {
-            "key": "field_68f6a00000002",
-            "label": "Check-in from",
-            "name": "sibooking_check_in_time",
-            "aria-label": "",
-            "type": "text",
-            "instructions": "Shown to the guest, for example \"3:00 pm\". Empty: the store's. Only for stays of nights.",
-            "required": 0,
-            "conditional_logic": [
-                [
-                    {
-                        "field": "field_68f6a00000001",
-                        "operator": "!=",
-                        "value": "days"
-                    }
-                ]
-            ],
-            "wrapper": {
-                "width": "",
-                "class": "",
-                "id": ""
-            },
-            "default_value": "",
-            "maxlength": 40,
-            "placeholder": "",
-            "prepend": "",
-            "append": ""
-        },
-        {
-            "key": "field_68f6a00000003",
-            "label": "Check-out by",
-            "name": "sibooking_check_out_time",
-            "aria-label": "",
-            "type": "text",
-            "instructions": "Shown to the guest, for example \"11:00 am\". Empty: the store's.",
-            "required": 0,
-            "conditional_logic": [
-                [
-                    {
-                        "field": "field_68f6a00000001",
-                        "operator": "!=",
-                        "value": "days"
-                    }
-                ]
-            ],
-            "wrapper": {
-                "width": "",
-                "class": "",
-                "id": ""
-            },
-            "default_value": "",
-            "maxlength": 40,
-            "placeholder": "",
-            "prepend": "",
-            "append": ""
-        },
-        {
             "key": "field_61d2888df0c1e",
             "label": "Pricing",
             "name": "",
@@ -270,6 +179,41 @@
             "append": ""
         },
         {
+            "key": "field_68f6a00000033",
+            "label": "Also charge the return day",
+            "name": "sibooking_charge_return_day",
+            "aria-label": "",
+            "type": "select",
+            "instructions": "For rentals booked by the day. No: the 1st to the 3rd is 2 days (the return day is free). Yes: 3 days. Nights are charged per night.",
+            "required": 0,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_61d28a385f491",
+                        "operator": "==",
+                        "value": "date"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "choices": {
+                "default": "Store setting",
+                "no": "No",
+                "yes": "Yes"
+            },
+            "default_value": "default",
+            "return_format": "value",
+            "multiple": 0,
+            "allow_null": 0,
+            "ui": 0,
+            "ajax": 0,
+            "placeholder": ""
+        },
+        {
             "key": "field_68d3c1a0b0010",
             "label": "Headline price",
             "name": "sibooking_price_display",
@@ -301,7 +245,7 @@
             "name": "sibooking_price_period",
             "aria-label": "",
             "type": "select",
-            "instructions": "The headline reads \"From $145 / night\". Week and month show what a whole week or month costs at your rates ($449 / week). Night and event change only the word: a stay from the 7th to the 10th is 3 nights, charged as 3 days.",
+            "instructions": "The headline reads \"From $145 / day\", or \"/ night\" for a product booked by Nights. Week and month show what a whole week or month costs at your rates ($449 / week). Event changes only the word.",
             "required": 0,
             "conditional_logic": [
                 [
@@ -318,10 +262,8 @@
                 "id": ""
             },
             "choices": {
-                "auto": "Automatic: the store's day or night (an hourly-only rate shows per hour)",
+                "auto": "Automatic: follows \"Booked by\" (an hourly-only rate shows per hour)",
                 "hour": "Hour",
-                "day": "Day",
-                "night": "Night",
                 "week": "Week",
                 "month": "Month",
                 "event": "Event"
@@ -640,6 +582,98 @@
             "placement": "left",
             "endpoint": 0,
             "selected": 0
+        },
+        {
+            "key": "field_68f6a00000001",
+            "label": "Booked by",
+            "name": "sibooking_stay_type",
+            "aria-label": "",
+            "type": "select",
+            "instructions": "Which days a rental with dates (no times) holds. Bookings you already have keep their rule.",
+            "required": 0,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_61d28a385f491",
+                        "operator": "==",
+                        "value": "date"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "choices": {
+                "default": "Store setting",
+                "days": "Days: returned on the last day, entire return day is booked",
+                "days_free": "Days: can go out again on the return day",
+                "nights": "Nights: same-day check-out and check-in"
+            },
+            "default_value": "default",
+            "return_format": "value",
+            "multiple": 0,
+            "allow_null": 0,
+            "ui": 0,
+            "ajax": 0,
+            "placeholder": ""
+        },
+        {
+            "key": "field_68f6a00000002",
+            "label": "Check-in from",
+            "name": "sibooking_check_in_time",
+            "aria-label": "",
+            "type": "text",
+            "instructions": "Shown to the guest, for example \"3:00 pm\". Empty: the store's. Only for products booked by Nights.",
+            "required": 0,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_68f6a00000001",
+                        "operator": "==",
+                        "value": "nights"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "maxlength": 40,
+            "placeholder": "",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_68f6a00000003",
+            "label": "Check-out by",
+            "name": "sibooking_check_out_time",
+            "aria-label": "",
+            "type": "text",
+            "instructions": "Shown to the guest, for example \"11:00 am\". Empty: the store's.",
+            "required": 0,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_68f6a00000001",
+                        "operator": "==",
+                        "value": "nights"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "maxlength": 40,
+            "placeholder": "",
+            "prepend": "",
+            "append": ""
         },
         {
             "key": "field_61f3658c1d13a",
@@ -1352,5 +1386,5 @@
     "description": "",
     "show_in_rest": 0,
     "private": true,
-    "modified": 1790665195
+    "modified": 1791205690
 }

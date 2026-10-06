@@ -39,6 +39,9 @@ final class FieldSlots {
         'settings.emails'         => 'field_sibmail_return_type',
         // Rentals > Settings, Calendar section: after the store's opening hours
         'settings.store_hours'    => 'field_61d2bffe998a2',
+        // Rentals > Settings, Pricing section (the first): after its last field, "Also charge
+        // the return day" (1.0.15; an add-on's store pricing settings follow it)
+        'settings.pricing'        => 'field_68f6a00000032',
     ];
 
     /**
