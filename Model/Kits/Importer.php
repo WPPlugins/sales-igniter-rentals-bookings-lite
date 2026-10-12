@@ -179,7 +179,7 @@ class Importer {
 			'content'      => __( 'Categories and sample products', 'sales-igniter-rentals-bookings-lite' ),
 			'patterns'     => __( 'Block patterns', 'sales-igniter-rentals-bookings-lite' ),
 			'homepage'     => __( 'Homepage', 'sales-igniter-rentals-bookings-lite' ),
-			'astra'        => __( 'Astra colours and fonts', 'sales-igniter-rentals-bookings-lite' ),
+			'astra'        => __( 'Astra colors and fonts', 'sales-igniter-rentals-bookings-lite' ),
 			'styles'       => __( 'Style in Site Editor → Styles', 'sales-igniter-rentals-bookings-lite' ),
 			'styles_apply' => __( 'Apply the style now', 'sales-igniter-rentals-bookings-lite' ),
 		];
@@ -401,7 +401,7 @@ class Importer {
 		}
 		$licence = $kit->licence( $rel );
 		if ( ! $licence ) {
-			$this->report->add( Report::REFUSED, 'image', $rel, __( 'No licence entry for this image in the theme, so it was not imported', 'sales-igniter-rentals-bookings-lite' ) );
+			$this->report->add( Report::REFUSED, 'image', $rel, __( 'No license entry for this image in the theme, so it was not imported', 'sales-igniter-rentals-bookings-lite' ) );
 			return $this->images[ $rel ] = 0;
 		}
 		$md5 = md5_file( $file );
@@ -631,7 +631,7 @@ class Importer {
 			$state['backup']['astra'] = $res['before'];
 		}
 		$state['applied']['astra'] = $res['applied'];
-		$this->report->add( Report::APPLIED, 'theme', 'Astra', __( 'Colours, fonts (served from this site) and button radius', 'sales-igniter-rentals-bookings-lite' ) );
+		$this->report->add( Report::APPLIED, 'theme', 'Astra', __( 'Colors, fonts (served from this site) and button radius', 'sales-igniter-rentals-bookings-lite' ) );
 	}
 
 	private function styles_register() {

@@ -154,7 +154,7 @@ class Defaults {
 			case 'pickup':
 				return __( '[{site_title}]: Your rental is ready for pickup — order #{order_number}', 'sales-igniter-rentals-bookings-lite' );
 			case 'return':
-				return __( '[{site_title}]: Return Reminder for Order #{order_number}', 'sales-igniter-rentals-bookings-lite' );
+				return __( '[{site_title}]: Your rental is due back soon — order #{order_number}', 'sales-igniter-rentals-bookings-lite' );
 		}
 		return self::added( $kind, 'subject' );
 	}
@@ -165,7 +165,7 @@ class Defaults {
 			case 'pickup':
 				return __( 'Your rental is ready for pickup', 'sales-igniter-rentals-bookings-lite' );
 			case 'return':
-				return __( 'Return Reminder', 'sales-igniter-rentals-bookings-lite' );
+				return __( 'Your rental is due back soon', 'sales-igniter-rentals-bookings-lite' );
 		}
 		return self::added( $kind, 'heading' );
 	}
@@ -174,9 +174,9 @@ class Defaults {
 	public static function label( $kind ) {
 		switch ( $kind ) {
 			case 'pickup':
-				return __( 'Pickup Reminder', 'sales-igniter-rentals-bookings-lite' );
+				return __( 'Pickup reminder', 'sales-igniter-rentals-bookings-lite' );
 			case 'return':
-				return __( 'Return Reminder', 'sales-igniter-rentals-bookings-lite' );
+				return __( 'Return reminder', 'sales-igniter-rentals-bookings-lite' );
 		}
 		return self::added( $kind, 'label' );
 	}

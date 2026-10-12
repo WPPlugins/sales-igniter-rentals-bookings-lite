@@ -306,7 +306,14 @@ class CartAvailability {
         return null;
     }
 
-    private static function period( array $line ) {
+    /**
+     * A line's rental dates as the customer reads them ("20 Nov 2026 → 22 Nov 2026"); also the
+     * checkout refusal's (Order::refuseCheckout()) and the pay link's (PayAvailability).
+     *
+     * @param array $line `from` and `to`
+     * @return string
+     */
+    public static function period( array $line ) {
         return \Sibooking\Model\UtilityDate::localizeDate( $line['from'] ) . ' ' . sibooking_onward_arrow() . ' ' . \Sibooking\Model\UtilityDate::localizeDate( $line['to'] );
     }
 

@@ -5,7 +5,7 @@ namespace Sibooking\Model;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Who may do what in the rentals admin: one map of four keys (ADMIN-01), each backed by
+ * Who may do what in the rentals admin: one map of five keys (ADMIN-01), each backed by
  * a WordPress capability, and the one guard every admin AJAX handler uses (DUP-04).
  *
  * | key       | covers                                                        | default            |
@@ -14,6 +14,10 @@ defined( 'ABSPATH' ) || exit;
  * | operate   | the Bookings list, adding / editing / deleting a booking      | manage_woocommerce |
  * | configure | Settings, the calendar styler                                 | manage_woocommerce |
  * | admin     | data removal, developer tools, Setup (industry kits), Upgrade | manage_options     |
+ * | overbook  | "Overbook: save anyway", saving a booking the stock lacks     | sibooking_overbook |
+ *
+ * `sibooking_overbook` is a meta capability: Includes\OverbookAccess maps it from Rentals >
+ * Settings > Calendar > "Who can overbook" (MVP-13).
  *
  * A Dokan vendor (`dokan_view_order`) may also `view`: those screens show a vendor only
  * their own orders (VendorScope). The `sibooking_capability` filter changes a key's
@@ -29,19 +33,21 @@ final class Capabilities {
 	const OPERATE   = 'operate';
 	const CONFIGURE = 'configure';
 	const ADMIN     = 'admin';
+	const OVERBOOK  = 'overbook';
 
 	const DEFAULTS = [
 		self::VIEW      => 'manage_woocommerce',
 		self::OPERATE   => 'manage_woocommerce',
 		self::CONFIGURE => 'manage_woocommerce',
 		self::ADMIN     => 'manage_options',
+		self::OVERBOOK  => 'sibooking_overbook',
 	];
 
 	/**
 	 * The WordPress capability behind a key. Anything that is not a key is taken as a
 	 * capability itself (so a caller can pass `edit_shop_orders` through the same guard).
 	 *
-	 * @param string $key view | operate | configure | admin
+	 * @param string $key view | operate | configure | admin | overbook
 	 * @return string
 	 */
 	public static function cap( $key ) {
@@ -54,8 +60,8 @@ final class Capabilities {
 		 *
 		 * @since 1.0.13
 		 *
-		 * @param string $cap the capability (manage_woocommerce, or manage_options for admin)
-		 * @param string $key view | operate | configure | admin
+		 * @param string $cap the capability (manage_woocommerce; manage_options for admin; sibooking_overbook, mapped from the "Who can overbook" setting, for overbook)
+		 * @param string $key view | operate | configure | admin | overbook
 		 */
 		$filtered = apply_filters( 'sibooking_capability', self::DEFAULTS[ $key ], $key );
 		return is_string( $filtered ) && '' !== $filtered ? $filtered : self::DEFAULTS[ $key ];

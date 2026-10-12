@@ -76,7 +76,9 @@
 .sib-step-v { font-size: 12px; color: var(--sib-muted); min-height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sib-step.is-done .sib-step-v { color: var(--sib-accent); font-weight: 700; }
 .sib-step.is-done.is-reachable:hover .sib-step-v, .sib-step.is-done.is-reachable:focus .sib-step-v { text-decoration: underline; text-underline-offset: 2px; }
-.sib-step.is-reachable:focus { outline: none; }
+.sib-step.is-reachable:focus:not(:focus-visible) { outline: none; }
+/* W-02: the keyboard's place is always visible: the step, a day, the month arrows, Start over, the panel's close */
+.sib-step:focus-visible { outline: 2px solid var(--sib-accent); outline-offset: 2px; border-radius: 4px; }
 .sib-step.is-reachable:focus .sib-step-bar { box-shadow: 0 0 0 2px var(--sib-tint-strong); }
 
 /* -------------------------------------------------------------- stage */
@@ -138,9 +140,13 @@
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0; position: relative;
 }
 .sib-fp .flatpickr-day:hover, .sib-fp .flatpickr-day:focus { background: var(--sib-ground); border-color: var(--sib-ground); }
+.sib-fp .flatpickr-day:focus-visible, .sib-fp .flatpickr-months .flatpickr-prev-month:focus-visible, .sib-fp .flatpickr-months .flatpickr-next-month:focus-visible,
+.sib-cal .sib-reset:focus-visible, .sib-cal--popup .sib-panel-close:focus-visible { outline: 2px solid var(--sib-accent); outline-offset: 1px; z-index: 1; }
+/* W-02: and Reserve, which some themes (Astra) draw no ring on */
+form.cart .single_add_to_cart_button.button:focus-visible { outline: 2px solid var(--sib-accent); outline-offset: 2px; }
 .sib-fp .flatpickr-day.today { border-color: transparent; }
 .sib-fp .flatpickr-day.today::after { content: ""; position: absolute; bottom: 4px; width: 4px; height: 4px; border-radius: 50%; background: var(--sib-accent); }
-.sib-fp .flatpickr-day.today:hover { background: var(--sib-ground); color: var(--sib-ink); }
+.sib-fp .flatpickr-day.today:hover, .sib-fp .flatpickr-day.today:focus { background: var(--sib-ground); color: var(--sib-ink); }
 .sib-fp .flatpickr-day.selected, .sib-fp .flatpickr-day.selected:hover, .sib-fp .flatpickr-day.selected:focus,
 .sib-fp .flatpickr-day.sib-range-start, .sib-fp .flatpickr-day.sib-range-end { background: var(--sib-accent); border-color: var(--sib-accent); color: #fff; }
 .sib-fp .flatpickr-day.selected::after, .sib-fp .flatpickr-day.sib-range-start::after { background: #fff; }
@@ -193,6 +199,8 @@
 .sib-cal .sib-reset { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--sib-line); background: var(--sib-card); color: var(--sib-muted); font-size: 13px; font-weight: 600; cursor: pointer; }
 .sib-cal .sib-reset:hover { border-color: var(--sib-accent); color: var(--sib-accent); }
 .sib-cal .sib-reset .sib-ic { width: 15px; height: 15px; stroke: currentColor; }
+/* the words keep their size whatever a theme's button rules give the button (W-22) */
+.sib-cal .sib-reset > span { font-size: 13px; line-height: 1.4; }
 .sib-style-bold .sib-summary .sib-reset { background: transparent; color: #b9c6d6; border-color: rgba(255, 255, 255, .25); }
 .sib-cal .sib-btn { height: 46px; padding: 0 22px; border-radius: var(--sib-radius); background: var(--sib-accent); color: #fff; font-weight: 700; border: 0; cursor: pointer; }
 
@@ -269,10 +277,14 @@
 .sib-rental-total.is-in { display: flex; opacity: 1; transform: none; }
 .sib-rental-total-label { font-size: 13px; font-weight: 600; color: #5b6b7f; }
 .sib-rental-total-qty { font-weight: 400; }
+/* above the quantity and Reserve (W-18): a theme that lays the add-to-cart form out in a row
+   (flex) still gives the total a line of its own */
+.sib-rental-total { box-sizing: border-box; inline-size: 100%; flex: 1 0 100%; }
+.sib-rental-total-len { display: block; margin-block-start: 2px; font-size: 12.5px; font-weight: 400; }
 .sib-rental-total-amount { font-size: 20px; font-weight: 700; color: var(--sib-accent, #0274be); margin-inline-start: auto; }
 .sib-rental-total-amount .woocommerce-Price-amount { color: inherit; }
 /* notes about that price (Ajax\Price::notes(), sibooking_price_quote_notes): an empty box takes no room */
-.sib-quote-notes { margin: 0; padding: 0; }
+.sib-quote-notes { margin: 0; padding: 0; flex: 1 0 100%; }
 .sib-quote-note { margin: 0 0 14px; font-size: 13.5px; line-height: 1.45; color: var(--sib-muted, #5b6b7f); }
 .sib-rental-total.is-in + .sib-quote-notes .sib-quote-note:first-child { margin-block-start: -6px; }
 .sib-quote-note + .sib-quote-note { margin-block-start: -10px; }

@@ -548,7 +548,7 @@ class BlockStyle {
 					'type'    => 'font',
 					/* translators: %s: font family name */
 					'source'  => sprintf( __( '%s, from this site\'s theme or Font Library', 'sales-igniter-rentals-bookings-lite' ), wp_strip_all_tags( (string) ( $fam['name'] ?? $fam['slug'] ?? '' ) ) ),
-					'license' => __( 'See the font\'s own licence (most web fonts are SIL OFL 1.1).', 'sales-igniter-rentals-bookings-lite' ),
+					'license' => __( 'See the font\'s own license (most web fonts are SIL OFL 1.1).', 'sales-igniter-rentals-bookings-lite' ),
 				];
 			}
 			if ( $src ) {

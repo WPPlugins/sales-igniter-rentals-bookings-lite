@@ -55,7 +55,7 @@ class Remover {
 		if ( ! empty( $state['backup']['astra'] ) ) {
 			$r = AstraStyle::restore( (array) $state['backup']['astra'], (string) ( $state['applied']['astra'] ?? '' ) );
 			if ( true === $r ) {
-				$this->report->add( Report::RESTORED, 'theme', 'Astra', __( 'Colours and fonts put back', 'sales-igniter-rentals-bookings-lite' ) );
+				$this->report->add( Report::RESTORED, 'theme', 'Astra', __( 'Colors and fonts put back', 'sales-igniter-rentals-bookings-lite' ) );
 			} elseif ( false === $r ) {
 				$this->report->add( Report::KEPT, 'theme', 'Astra', __( 'Changed since the import, so left as it is', 'sales-igniter-rentals-bookings-lite' ) );
 			}

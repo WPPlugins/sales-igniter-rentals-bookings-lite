@@ -14,7 +14,7 @@ namespace Sibooking\Model;
  * a single-date picker with its own range highlight, so a disabled day inside
  * the range is simply not clickable.
  *
- * The product page shows the price as a pricing card ("Modern Pricing").
+ * The product page shows the price as a pricing card (layout "Pricing card"; key `pricing`).
  *
  * Both lists are open: another plugin may register a picker of its own
  * (`sibooking_date_pickers`) or a product page layout (`sibooking_product_layouts`),
@@ -66,7 +66,7 @@ class CalendarStyle {
     public static function pickers() {
         $pickers = [
             self::PICKER_POPUP => [
-                'label'   => __( 'Popup Range Picker', 'sales-igniter-rentals-bookings-lite' ),
+                'label'   => __( 'Popup range picker', 'sales-igniter-rentals-bookings-lite' ),
                 'help'    => __( 'The same guided flow, opened from a "Select your dates" field. A floating card on desktop, a bottom sheet on phones.', 'sales-igniter-rentals-bookings-lite' ),
                 // the panel shares the guided picker's layout rules (.sib-cal--inline)
                 'classes' => 'sib-cal--inline sib-cal--popup',
@@ -93,7 +93,7 @@ class CalendarStyle {
     public static function layouts() {
         $layouts = [
             self::LAYOUT_PRICING => [
-                'label' => __( 'Modern Pricing', 'sales-igniter-rentals-bookings-lite' ),
+                'label' => __( 'Pricing card', 'sales-igniter-rentals-bookings-lite' ),
                 'help'  => __( 'Only the price display changes: a "From" pricing card with a rate table under the title. The add-to-cart button, quantity and the rest of the page stay as they are.', 'sales-igniter-rentals-bookings-lite' ),
                 'card'  => true,
             ],

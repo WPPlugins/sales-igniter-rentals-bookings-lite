@@ -106,6 +106,12 @@
 			? moment(cal.siflatpickrstart.selectedDates[0]).format('YYYY-MM-DD')
 			: '';
 
+		// the order screen's "Dates for items you add" box opens on the order's own dates (W-29):
+		// the shop's remembered dates must not replace them
+		if (d.orderDates) {
+			delete fresh.sessionFromDate;
+			delete fresh.sessionToDate;
+		}
 		$.extend(window.sibooking.data, fresh);
 		$(document.body).trigger('sibooking_data_refreshed', [fresh]);
 		if (!cal) { return; }
@@ -119,7 +125,7 @@
 		// nothing is selected, or what is selected is exactly the prefill we now know
 		// is wrong.
 		var staleFill = picked && cachedFrom && picked === moment(cachedFrom).format('YYYY-MM-DD');
-		var changed = (fresh.sessionFromDate || '') !== cachedFrom;
+		var changed = !d.orderDates && (fresh.sessionFromDate || '') !== cachedFrom;
 		if (!picked || (staleFill && changed)) {
 			if (staleFill && typeof cal.clearStartEndDate === 'function') { cal.clearStartEndDate(); }
 			if (typeof cal.setInitialDates === 'function') { cal.setInitialDates(); }

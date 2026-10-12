@@ -93,8 +93,8 @@ class CalendarConfig {
 
     public function getMaxFutureDaysDate($productid=null) {
 
-        $useDefault = \Sibooking\Model\Config::field('sibooking_use_default_maximum_days_future',$productid);
-        if($useDefault == '1' || $productid == null){
+        // a product whose switch was never saved follows the store (W-03, Config::useDefault())
+        if(\Sibooking\Model\Config::useDefault('sibooking_use_default_maximum_days_future',$productid)){
             $maxDaysFuture = \Sibooking\Model\Config::option( 'sibooking_maximum_days_future' );
         } else {
             $maxDaysFuture = \Sibooking\Model\Config::field('sibooking_maximum_future_days',$productid);
@@ -121,11 +121,11 @@ class CalendarConfig {
      */
     public function getStartDatePadding($productid=null,$todayDateTime=null){
 
-        $useDefault = \Sibooking\Model\Config::field('sibooking_use_default_start_date_padding',$productid);
         // no product: the site-wide padding, as getMaxFutureDaysDate() already does
         // (reading the product group of post 0 found nothing, so a catalogue-wide
-        // question such as the date search saw no padding at all)
-        if($useDefault == '1' || $productid == null){
+        // question such as the date search saw no padding at all); a product whose
+        // switch was never saved follows the store too (W-03)
+        if(\Sibooking\Model\Config::useDefault('sibooking_use_default_start_date_padding',$productid)){
             $startDatePadding = \Sibooking\Model\Config::option( $this->startPaddingGroupSettings )['sibooking_start_date_padding'];
             $startDatePaddingType = \Sibooking\Model\Config::option( $this->startPaddingGroupSettings )['sibooking_start_date_padding_type'];
         } else {
@@ -204,8 +204,7 @@ class CalendarConfig {
     }
 
     public function getMinBookingLength($productid=null) {
-        $useDefault = \Sibooking\Model\Config::field('sibooking_use_default_minimum_booking_length',$productid);
-        if($useDefault == '1' || $productid == null){
+        if(\Sibooking\Model\Config::useDefault('sibooking_use_default_minimum_booking_length',$productid)){
             $minBookingLength = \Sibooking\Model\Config::option( $this->minBookingLengthGroupSettings )['sibooking_minimum_booking_length'];
             $minBookingLengthType = \Sibooking\Model\Config::option( $this->minBookingLengthGroupSettings )['sibooking_minimum_booking_length_type'];
         } else {
@@ -230,8 +229,7 @@ class CalendarConfig {
     }
 
     public function getMaxBookingLength($productid) {
-        $useDefault = \Sibooking\Model\Config::field('sibooking_use_default_maximum_booking_length',$productid);
-        if($useDefault == '1' || $productid == null){
+        if(\Sibooking\Model\Config::useDefault('sibooking_use_default_maximum_booking_length',$productid)){
             $maxBookingLength = \Sibooking\Model\Config::option( $this->maxBookingLengthGroupSettings )['sibooking_maximum_booking_length'];
             $maxBookingLengthType = \Sibooking\Model\Config::option( $this->maxBookingLengthGroupSettings )['sibooking_maximum_booking_length_type'];
         } else {

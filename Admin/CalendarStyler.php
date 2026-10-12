@@ -111,6 +111,38 @@ class CalendarStyler {
         echo '</div>';
     }
 
+    /**
+     * The Labels card's rows (W-52): each step's name and what the customer sees while the box
+     * is empty. A store booked by the night by default shows Check-in and Check-out there,
+     * as its product pages and this screen's preview do.
+     *
+     * @return array<string, array{label: string, placeholder: string}>
+     */
+    public static function labelRows() {
+        $nights = \Sibooking\Model\Stay::NIGHTS === \Sibooking\Model\Stay::storeRule();
+        $rows   = [];
+        foreach ( CalendarStyle::labelDefaults() as $k => $default ) {
+            $shown = $default;
+            if ( $nights && 'start' === $k ) {
+                $shown = __( 'Check-in', 'sales-igniter-rentals-bookings-lite' );
+            } elseif ( $nights && 'end' === $k ) {
+                $shown = __( 'Check-out', 'sales-igniter-rentals-bookings-lite' );
+            }
+            $rows[ $k ] = [ 'label' => $shown, 'placeholder' => $shown ];
+        }
+        return $rows;
+    }
+
+    /** Under the Labels card when anything is booked by the night (W-52). */
+    public static function nightsLabelNote() {
+        return sprintf(
+            /* translators: 1: "Check-in", 2: "Check-out" */
+            __( 'Products booked by the night show "%1$s" and "%2$s" while the start and end date labels are empty.', 'sales-igniter-rentals-bookings-lite' ),
+            __( 'Check-in', 'sales-igniter-rentals-bookings-lite' ),
+            __( 'Check-out', 'sales-igniter-rentals-bookings-lite' )
+        );
+    }
+
     /** Registered so ACF stores/reads them as proper option fields; the location never renders in wp-admin. */
     public function register_fields() {
         if ( ! function_exists( 'acf_add_local_field_group' ) ) {
@@ -390,20 +422,20 @@ class CalendarStyler {
                             </section>
 
                             <section class="sib-card" id="sib-colour-card">
-                                <h2><?php esc_html_e( 'Colour', 'sales-igniter-rentals-bookings-lite' ) ?></h2>
+                                <h2><?php esc_html_e( 'Color', 'sales-igniter-rentals-bookings-lite' ) ?></h2>
                                 <div class="sib-row">
-                                    <label for="sib-color"><?php esc_html_e( 'Main colour', 'sales-igniter-rentals-bookings-lite' ) ?></label>
+                                    <label for="sib-color"><?php esc_html_e( 'Main color', 'sales-igniter-rentals-bookings-lite' ) ?></label>
                                     <div class="sib-color-controls">
-                                        <input type="color" id="sib-color-picker" value="<?php echo esc_attr( $cur['color'] ) ?>" aria-label="<?php esc_attr_e( 'Pick a colour', 'sales-igniter-rentals-bookings-lite' ) ?>" />
+                                        <input type="color" id="sib-color-picker" value="<?php echo esc_attr( $cur['color'] ) ?>" aria-label="<?php esc_attr_e( 'Pick a color', 'sales-igniter-rentals-bookings-lite' ) ?>" />
                                         <input type="text" id="sib-color" name="sibooking_calendar_color" value="<?php echo esc_attr( $cur['color'] ) ?>" class="sib-hex" pattern="#[0-9a-fA-F]{6}" maxlength="7" />
-                                        <div class="sib-swatches" aria-label="<?php esc_attr_e( 'Suggested colours', 'sales-igniter-rentals-bookings-lite' ) ?>">
+                                        <div class="sib-swatches" aria-label="<?php esc_attr_e( 'Suggested colors', 'sales-igniter-rentals-bookings-lite' ) ?>">
                                             <?php foreach ( $swatches as $sw ) : ?>
                                                 <button type="button" class="sib-swatch" data-color="<?php echo esc_attr( $sw ) ?>" style="background:<?php echo esc_attr( $sw ) ?>" title="<?php echo esc_attr( $sw ) ?>"></button>
                                             <?php endforeach ?>
                                         </div>
                                     </div>
                                 </div>
-                                <p class="description"><?php esc_html_e( 'Selected days, buttons, the today marker and the progress bar all derive from this one colour; the light tints are computed from it.', 'sales-igniter-rentals-bookings-lite' ) ?></p>
+                                <p class="description"><?php esc_html_e( 'Selected days, buttons, the today marker and the progress bar all derive from this one color; the light tints are computed from it.', 'sales-igniter-rentals-bookings-lite' ) ?></p>
 
                                 <h3 class="sib-subhead"><?php esc_html_e( 'Availability badge', 'sales-igniter-rentals-bookings-lite' ) ?></h3>
                                 <?php foreach ( CalendarStyle::stockColorLabels() as $name => $label ) : $id = 'sib-' . str_replace( 'sibooking_calendar_color_', 'sc-', $name ); ?>
@@ -419,10 +451,10 @@ class CalendarStyler {
                                     <label for="sib-low"><?php esc_html_e( 'Low stock below', 'sales-igniter-rentals-bookings-lite' ) ?></label>
                                     <div>
                                         <input type="number" id="sib-low" name="sibooking_calendar_low_stock" min="1" max="99" step="1" value="<?php echo esc_attr( $cur['low'] ) ?>" class="small-text" />
-                                        <span class="description"><?php esc_html_e( 'Units left at or below which the badge switches to the low-stock colours. The default is 2, so "1 left" and "2 left" are the warning pair and "3 left" is not.', 'sales-igniter-rentals-bookings-lite' ) ?></span>
+                                        <span class="description"><?php esc_html_e( 'Units left at or below which the badge switches to the low-stock colors. The default is 2, so "1 left" and "2 left" are the warning pair and "3 left" is not.', 'sales-igniter-rentals-bookings-lite' ) ?></span>
                                     </div>
                                 </div>
-                                <p class="description"><?php esc_html_e( 'The "3 left" badge under a day number, shown when "Show units left in each day" is on. Only colours you change are written to the page, so leaving them alone keeps the stock green and amber.', 'sales-igniter-rentals-bookings-lite' ) ?></p>
+                                <p class="description"><?php esc_html_e( 'The "3 left" badge under a day number, shown when "Show units left in each day" is on. Only colors you change are written to the page, so leaving them alone keeps the stock green and amber.', 'sales-igniter-rentals-bookings-lite' ) ?></p>
                             </section>
 
                             <section class="sib-card" id="sib-options-card">
@@ -486,17 +518,20 @@ class CalendarStyler {
 
                             <section class="sib-card">
                                 <h2><?php esc_html_e( 'Labels', 'sales-igniter-rentals-bookings-lite' ) ?></h2>
-                                <?php foreach ( CalendarStyle::labelDefaults() as $k => $default ) : $raw = get_field( 'sibooking_calendar_label_' . $k, 'option' ); ?>
+                                <?php foreach ( self::labelRows() as $k => $sibooking_row ) : $raw = get_field( 'sibooking_calendar_label_' . $k, 'option' ); ?>
                                 <div class="sib-row">
-                                    <label for="sib-label-<?php echo esc_attr( $k ) ?>"><?php echo esc_html( $default ) ?></label>
-                                    <div><input type="text" id="sib-label-<?php echo esc_attr( $k ) ?>" name="sibooking_calendar_label_<?php echo esc_attr( $k ) ?>" value="<?php echo esc_attr( is_string( $raw ) ? $raw : '' ) ?>" placeholder="<?php echo esc_attr( $default ) ?>" maxlength="60" class="regular-text" /></div>
+                                    <label for="sib-label-<?php echo esc_attr( $k ) ?>"><?php echo esc_html( $sibooking_row['label'] ) ?></label>
+                                    <div><input type="text" id="sib-label-<?php echo esc_attr( $k ) ?>" name="sibooking_calendar_label_<?php echo esc_attr( $k ) ?>" value="<?php echo esc_attr( is_string( $raw ) ? $raw : '' ) ?>" placeholder="<?php echo esc_attr( $sibooking_row['placeholder'] ) ?>" maxlength="60" class="regular-text" /></div>
                                 </div>
                                 <?php endforeach ?>
                                 <p class="description"><?php esc_html_e( 'Shown on the progress legend, the field labels and the calendar headings. Leave a field empty to keep the default. With WPML String Translation or Polylang the texts are registered under the "sibooking" domain, so they can be translated per language.', 'sales-igniter-rentals-bookings-lite' ) ?></p>
+                                <?php if ( \Sibooking\Model\Stay::storeUsesNights() ) : ?>
+                                <p class="description sib-labels-nights"><?php echo esc_html( self::nightsLabelNote() ) ?></p>
+                                <?php endif ?>
                             </section>
 
                             <div class="sib-styler-actions">
-                                <button type="submit" class="button button-primary button-large"><?php esc_html_e( 'Save Changes', 'sales-igniter-rentals-bookings-lite' ) ?></button>
+                                <button type="submit" class="button button-primary button-large"><?php esc_html_e( 'Save changes', 'sales-igniter-rentals-bookings-lite' ) ?></button>
                                 <button type="button" class="button button-large" id="sib-styler-reset"><?php esc_html_e( 'Reset to defaults', 'sales-igniter-rentals-bookings-lite' ) ?></button>
                             </div>
                         </div>
@@ -514,7 +549,7 @@ class CalendarStyler {
                                 <div class="sib-preview-frame-wrap">
                                     <iframe id="sib-preview" title="<?php esc_attr_e( 'Calendar preview', 'sales-igniter-rentals-bookings-lite' ) ?>" style="width:480px" src="about:blank"></iframe>
                                 </div>
-                                <p class="description"><?php esc_html_e( 'Colour and radius update instantly; changing the picker or style reloads the preview. Nothing is saved until you click Save Changes.', 'sales-igniter-rentals-bookings-lite' ) ?></p>
+                                <p class="description"><?php esc_html_e( 'Color and radius update instantly; changing the picker or style reloads the preview. Nothing is saved until you click Save changes.', 'sales-igniter-rentals-bookings-lite' ) ?></p>
                             </div>
                         </div>
                     </div>

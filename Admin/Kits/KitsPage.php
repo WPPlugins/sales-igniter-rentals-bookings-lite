@@ -19,7 +19,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Rentals → Theme Import / Export (slug `sibooking-setup`), whose first tab is
+ * Theme Import / Export (slug `sibooking-setup`), opened from Rentals > Settings (Advanced),
+ * not listed in the menu since 1.0.16 (a hidden page: its address is unchanged). Its first tab is
  * **Import Theme**: upload a rental theme (a kit zip), choose what to import
  * (one click), see what happened, remove a theme's unedited content; and
  * **Export Theme**, which writes this site's presets, theme styling and chosen
@@ -53,6 +54,10 @@ class KitsPage {
 
 	public function init() {
 		add_action( 'sibooking_admin_menu', [ $this, 'menu' ], 31 );
+		// a page of its own, reached from Rentals > Settings (Advanced): the Settings entry lights up
+		add_filter( 'sibooking_hidden_submenus', [ $this, 'hidden' ] );
+		add_filter( 'sibooking_submenu_highlight', [ $this, 'highlight' ], 10, 2 );
+		add_filter( 'sibooking_settings_links', [ $this, 'settings_link' ] );
 		add_action( 'admin_enqueue_scripts', [ $this, 'assets' ] );
 		foreach ( [ 'upload', 'import', 'remove', 'delete', 'export' ] as $a ) {
 			add_action( 'admin_post_sibooking_kit_' . $a, [ $this, 'handle_' . $a ], 20 );
@@ -60,15 +65,16 @@ class KitsPage {
 	}
 
 	public function menu( $parent ) {
-		if ( self::screen_taken( $parent ) ) {
+		if ( self::screen_taken( $parent ) || self::screen_taken( '' ) ) {
 			self::$owns = false;
 			return;
 		}
-		self::$hook = (string) add_submenu_page( $parent, __( 'Theme Import / Export', 'sales-igniter-rentals-bookings-lite' ), __( 'Theme Import / Export', 'sales-igniter-rentals-bookings-lite' ), \Sibooking\Model\Capabilities::cap( \Sibooking\Model\Capabilities::ADMIN ), self::SLUG, [ $this, 'render' ], 85 );
+		// an empty parent: the page answers by its address and is listed in Rentals > Settings instead
+		self::$hook = (string) add_submenu_page( '', __( 'Theme Import / Export', 'sales-igniter-rentals-bookings-lite' ), __( 'Theme Import / Export', 'sales-igniter-rentals-bookings-lite' ), \Sibooking\Model\Capabilities::cap( \Sibooking\Model\Capabilities::ADMIN ), self::SLUG, [ $this, 'render' ] );
 		self::$owns = true;
 	}
 
-	/** Whether the Rentals menu already has a Theme Import / Export entry (another plugin's). */
+	/** Whether a Theme Import / Export screen (another plugin's) is already registered under $parent. */
 	public static function screen_taken( $parent ) {
 		global $submenu;
 		foreach ( (array) ( $submenu[ $parent ] ?? [] ) as $item ) {
@@ -77,6 +83,35 @@ class KitsPage {
 			}
 		}
 		return false;
+	}
+
+	/** `sibooking_hidden_submenus`: the screen is a hidden page when it is ours. */
+	public function hidden( $pages ) {
+		$pages = (array) $pages;
+		if ( self::$owns ) {
+			$pages[] = self::SLUG;
+		}
+		return $pages;
+	}
+
+	/** `sibooking_submenu_highlight`: on the screen, Rentals > Settings lights up. */
+	public function highlight( $submenu_file, $plugin_page ) {
+		return self::$owns && self::SLUG === $plugin_page ? 'sibooking-settings' : $submenu_file;
+	}
+
+	/** `sibooking_settings_links`: Theme Import / Export under Advanced in the settings column. */
+	public function settings_link( $links ) {
+		$links = (array) $links;
+		if ( self::$owns ) {
+			$links[] = [
+				'slug'  => 'theme-import-export',
+				'label' => __( 'Theme Import / Export', 'sales-igniter-rentals-bookings-lite' ),
+				'url'   => self::url(),
+				'group' => 'advanced',
+				'cap'   => \Sibooking\Model\Capabilities::cap( \Sibooking\Model\Capabilities::ADMIN ),
+			];
+		}
+		return $links;
 	}
 
 	/** Whether this plugin shows the Theme Import / Export screen on this request. */
@@ -218,13 +253,13 @@ class KitsPage {
 		$theme = wp_get_theme();
 		if ( AstraStyle::is_active() ) {
 			/* translators: %s: theme name */
-			$text = sprintf( __( 'Your WordPress theme is %s: an imported theme can also set its colours and fonts (fonts are served from this site, never from Google).', 'sales-igniter-rentals-bookings-lite' ), $theme->get( 'Name' ) );
+			$text = sprintf( __( 'Your WordPress theme is %s: an imported theme can also set its colors and fonts (fonts are served from this site, never from Google).', 'sales-igniter-rentals-bookings-lite' ), $theme->get( 'Name' ) );
 		} elseif ( BlockStyle::is_block_theme() ) {
 			/* translators: %s: theme name */
 			$text = sprintf( __( 'Your WordPress theme is %s, a block theme: an imported theme adds its style to Appearance → Editor → Styles, and can apply it for you.', 'sales-igniter-rentals-bookings-lite' ), $theme->get( 'Name' ) );
 		} else {
 			/* translators: %s: theme name */
-			$text = sprintf( __( 'Your WordPress theme is %s: an imported theme brings its settings, products and page sections; colours and fonts stay your WordPress theme\'s.', 'sales-igniter-rentals-bookings-lite' ), $theme->get( 'Name' ) );
+			$text = sprintf( __( 'Your WordPress theme is %s: an imported theme brings its settings, products and page sections; colors and fonts stay your WordPress theme\'s.', 'sales-igniter-rentals-bookings-lite' ), $theme->get( 'Name' ) );
 		}
 		echo '<p class="sib-kits-theme">' . esc_html( $text ) . '</p>';
 	}
@@ -232,7 +267,7 @@ class KitsPage {
 	/* ---------------------------------------------------------------- list */
 
 	private function render_list() {
-		echo '<div class="sib-kits-intro"><p>' . esc_html__( 'A rental theme starts your shop off for one kind of rental business: calendar settings in its words, sample categories and products with their rental settings, page sections, and colours and fonts for your WordPress theme. You choose what to import, re-importing never duplicates anything, and removing a theme only removes what you have not changed.', 'sales-igniter-rentals-bookings-lite' ) . '</p>';
+		echo '<div class="sib-kits-top"><div class="sib-kits-intro"><p>' . esc_html__( 'A rental theme starts your shop off for one kind of rental business: calendar settings in its words, sample categories and products with their rental settings, page sections, and colors and fonts for your WordPress theme. You choose what to import, re-importing never duplicates anything, and removing a theme only removes what you have not changed.', 'sales-igniter-rentals-bookings-lite' ) . '</p>';
 		$this->theme_line();
 		echo '</div>';
 
@@ -243,7 +278,7 @@ class KitsPage {
 		echo '<label for="sib-kit-zip">' . esc_html__( 'Add a theme (.zip)', 'sales-igniter-rentals-bookings-lite' ) . '</label> ';
 		echo '<input type="file" id="sib-kit-zip" name="kit_zip" accept=".zip,application/zip" required> ';
 		echo '<button type="submit" class="sib-btn sib-primary">' . esc_html__( 'Upload theme', 'sales-igniter-rentals-bookings-lite' ) . '</button>';
-		echo '</form>';
+		echo '</form></div>';
 
 		$kits = Library::all();
 		if ( ! $kits ) {
@@ -332,7 +367,7 @@ class KitsPage {
 		printf( '<input type="hidden" name="action" value="sibooking_kit_import"><input type="hidden" name="kit" value="%s">', esc_attr( $kit->id() ) );
 		echo '<fieldset><legend>' . esc_html__( 'What to import', 'sales-igniter-rentals-bookings-lite' ) . '</legend><ul class="sib-kits-steps">';
 		$help = [
-			'presets'      => __( 'Colours and labels of the date picker, in this industry\'s words.', 'sales-igniter-rentals-bookings-lite' ),
+			'presets'      => __( 'Colors and labels of the date picker, in this industry\'s words.', 'sales-igniter-rentals-bookings-lite' ),
 			'content'      => sprintf(
 				/* translators: 1: "3 categories", 2: "7 sample products" */
 				__( '%1$s and %2$s with prices and rental settings, and their photos.', 'sales-igniter-rentals-bookings-lite' ),
@@ -343,8 +378,8 @@ class KitsPage {
 			),
 			'patterns'     => __( 'Homepage and section patterns in the block inserter, under "Rental theme sections". Works with any WordPress theme.', 'sales-igniter-rentals-bookings-lite' ),
 			'homepage'     => __( 'A page built from the homepage pattern, ready to edit.', 'sales-igniter-rentals-bookings-lite' ),
-			'astra'        => __( 'Astra\'s nine colours, heading and body fonts and button shape. Free Astra settings only.', 'sales-igniter-rentals-bookings-lite' ),
-			'styles'       => __( 'Adds the theme\'s colours and fonts as a style you can pick in Appearance → Editor → Styles.', 'sales-igniter-rentals-bookings-lite' ),
+			'astra'        => __( 'Astra\'s nine colors, heading and body fonts and button shape. Free Astra settings only.', 'sales-igniter-rentals-bookings-lite' ),
+			'styles'       => __( 'Adds the theme\'s colors and fonts as a style you can pick in Appearance → Editor → Styles.', 'sales-igniter-rentals-bookings-lite' ),
 			'styles_apply' => __( 'Switches your site to that style now. You can undo it in Styles → Revisions, or by removing the theme\'s content.', 'sales-igniter-rentals-bookings-lite' ),
 		];
 		foreach ( $steps as $step => $s ) {
@@ -381,7 +416,7 @@ class KitsPage {
 		if ( ! $lic ) {
 			return;
 		}
-		echo '<details class="sib-kits-licences"><summary>' . esc_html__( 'Image and font licences', 'sales-igniter-rentals-bookings-lite' ) . '</summary><ul>';
+		echo '<details class="sib-kits-licences"><summary>' . esc_html__( 'Image and font licenses', 'sales-igniter-rentals-bookings-lite' ) . '</summary><ul>';
 		foreach ( $lic as $file => $e ) {
 			printf( '<li><code>%s</code> — %s <span class="sib-muted">%s</span></li>', esc_html( (string) $file ), esc_html( (string) ( $e['source'] ?? '' ) ), esc_html( (string) ( $e['license'] ?? '' ) ) );
 		}
@@ -428,7 +463,7 @@ class KitsPage {
 	/* ---------------------------------------------------------------- export */
 
 	private function render_export() {
-		echo '<div class="sib-kits-intro"><p>' . esc_html__( 'Save this shop\'s set-up as a theme you can import on another site: the Calendar Styler settings, your WordPress theme\'s colours and fonts, and the products of the categories you choose with their rental settings.', 'sales-igniter-rentals-bookings-lite' ) . '</p>';
+		echo '<div class="sib-kits-intro"><p>' . esc_html__( 'Save this shop\'s set-up as a theme you can import on another site: the Calendar Styler settings, your WordPress theme\'s colors and fonts, and the products of the categories you choose with their rental settings.', 'sales-igniter-rentals-bookings-lite' ) . '</p>';
 		$this->theme_line();
 		echo '</div>';
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="sib-kits-form" id="sib-kits-export">';
@@ -451,7 +486,7 @@ class KitsPage {
 
 		echo '<fieldset><legend>' . esc_html__( 'Include', 'sales-igniter-rentals-bookings-lite' ) . '</legend><ul class="sib-kits-steps">';
 		echo '<li><input type="checkbox" id="sib-exp-presets" name="presets" value="1" checked> <label for="sib-exp-presets"><strong>' . esc_html__( 'Calendar settings', 'sales-igniter-rentals-bookings-lite' ) . '</strong></label></li>';
-		echo '<li><input type="checkbox" id="sib-exp-theme" name="theme" value="1" checked> <label for="sib-exp-theme"><strong>' . esc_html__( 'WordPress theme colours and fonts', 'sales-igniter-rentals-bookings-lite' ) . '</strong> <span>' . esc_html( AstraStyle::is_active() ? __( 'As astra.json.', 'sales-igniter-rentals-bookings-lite' ) : ( BlockStyle::is_block_theme() ? __( 'As a block theme style (style.json).', 'sales-igniter-rentals-bookings-lite' ) : __( 'Nothing to export for this WordPress theme.', 'sales-igniter-rentals-bookings-lite' ) ) ) . '</span></label></li>';
+		echo '<li><input type="checkbox" id="sib-exp-theme" name="theme" value="1" checked> <label for="sib-exp-theme"><strong>' . esc_html__( 'WordPress theme colors and fonts', 'sales-igniter-rentals-bookings-lite' ) . '</strong> <span>' . esc_html( AstraStyle::is_active() ? __( 'As astra.json.', 'sales-igniter-rentals-bookings-lite' ) : ( BlockStyle::is_block_theme() ? __( 'As a block theme style (style.json).', 'sales-igniter-rentals-bookings-lite' ) : __( 'Nothing to export for this WordPress theme.', 'sales-igniter-rentals-bookings-lite' ) ) ) . '</span></label></li>';
 		echo '</ul></fieldset>';
 
 		$cats = get_terms( [ 'taxonomy' => 'product_cat', 'hide_empty' => true ] );
@@ -469,7 +504,7 @@ class KitsPage {
 		echo '<fieldset><legend>' . esc_html__( 'Product photos', 'sales-igniter-rentals-bookings-lite' ) . '</legend>';
 		echo '<p><input type="checkbox" id="sib-exp-images" name="images" value="1"> <label for="sib-exp-images">' . esc_html__( 'Include the product photos', 'sales-igniter-rentals-bookings-lite' ) . '</label></p>';
 		echo '<p class="sib-kits-field"><label for="sib-exp-note">' . esc_html__( 'Where the photos come from, and that you may share them', 'sales-igniter-rentals-bookings-lite' ) . '</label><br><textarea id="sib-exp-note" name="licence_note" rows="2" class="large-text" placeholder="' . esc_attr__( 'e.g. Our own photos, free to reuse', 'sales-igniter-rentals-bookings-lite' ) . '"></textarea></p>';
-		echo '<p class="description">' . esc_html__( 'A theme may only carry images you are allowed to give away. Without this note the products are exported without photos, and an importing site refuses any image that has no licence entry.', 'sales-igniter-rentals-bookings-lite' ) . '</p></fieldset>';
+		echo '<p class="description">' . esc_html__( 'A theme may only carry images you are allowed to give away. Without this note the products are exported without photos, and an importing site refuses any image that has no license entry.', 'sales-igniter-rentals-bookings-lite' ) . '</p></fieldset>';
 
 		$pages = get_pages( [ 'post_status' => 'publish', 'number' => 200 ] );
 		echo '<p class="sib-kits-field"><label for="sib-exp-home">' . esc_html__( 'Homepage pattern from a page (optional)', 'sales-igniter-rentals-bookings-lite' ) . '</label> <select id="sib-exp-home" name="homepage_page"><option value="">' . esc_html__( 'None', 'sales-igniter-rentals-bookings-lite' ) . '</option>';

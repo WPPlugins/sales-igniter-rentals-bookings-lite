@@ -504,7 +504,13 @@ class Diagnostics {
         $out = [];
         foreach ( (array) $ids as $id ) {
             $order = wc_get_order( $id );
-            $out[] = $order ? (string) $order->get_order_number() : (string) $id;
+            $label = $order ? (string) $order->get_order_number() : (string) $id;
+            // staff overbooked it with the editor's "Overbook" (Model\Overbooking): not a race
+            if ( $order && ! \Sibooking\Model\Overbooking::holds( $order->get_meta( Order::CLASH_META ) ) ) {
+                /* translators: %s: order number */
+                $label = sprintf( __( '%s (overbooked on purpose)', 'sales-igniter-rentals-bookings-lite' ), $label );
+            }
+            $out[] = $label;
         }
         return $out;
     }

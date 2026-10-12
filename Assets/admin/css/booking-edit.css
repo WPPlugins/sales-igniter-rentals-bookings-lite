@@ -18,3 +18,18 @@
 .sib-be-cals .sib-fp .flatpickr-time input::selection{background:rgba(var(--sib-accent-rgb,217,102,15),.25)}
 .sib-be-cals .sib-fp .flatpickr-time .numInputWrapper span.arrowUp:after{border-bottom-color:#1c2129}
 .sib-be-cals .sib-fp .flatpickr-time .numInputWrapper span.arrowDown:after{border-top-color:#1c2129}
+/* MVP-10: days other bookings fill, as on the order screen's editor. Red = fully booked (a light
+   red day, a dark red number, a red dot), never struck through or faded: staff can still pick
+   it, and saving asks for one "Overbook" confirm. An amber dot = partly booked. */
+.sib-be-cals .sib-fp .flatpickr-day.sib-be-part{background-image:radial-gradient(circle at 50% 86%,var(--sib-warn,#8B5A05) 0 2px,transparent 2.5px)}
+.sib-be-cals .sib-fp .flatpickr-day.sib-be-full,.sib-be-cals .sib-fp .flatpickr-day.sib-be-full:hover{background:var(--sib-crit-bg,#FBEAE7) radial-gradient(circle at 50% 86%,var(--sib-crit,#A62A1F) 0 2px,transparent 2.5px);border-color:var(--sib-crit-line,#EFB7AE);color:var(--sib-crit,#A62A1F);opacity:1;text-decoration:none;cursor:pointer}
+.sib-be-cals .sib-fp .flatpickr-day.sib-be-full.selected,.sib-be-cals .sib-fp .flatpickr-day.sib-be-full.selected:hover{background:var(--sib-accent,#d9660f);border-color:var(--sib-accent,#d9660f);color:#fff;box-shadow:0 0 0 2px var(--sib-crit,#A62A1F)}
+.sib-be-cals .sib-fp .flatpickr-day.sib-be-closed,.sib-be-cals .sib-fp .flatpickr-day.sib-be-closed:hover{background:repeating-linear-gradient(135deg,#F0EDE7 0 3px,#fff 3px 6px);color:#545B65;opacity:1;cursor:pointer}
+.sib-be-legend{display:flex;flex-wrap:wrap;gap:4px 10px;padding:6px 10px 8px;border-top:1px solid rgba(0,0,0,.09);background:#fff;font-size:11.5px;color:#545B65;line-height:1.4;border-radius:0 0 var(--sib-radius,10px) var(--sib-radius,10px)}
+.sib-be-legend>span{display:inline-flex;align-items:center;gap:5px}
+.sib-be-sw{width:12px;height:12px;border-radius:3px;border:1px solid #CFC8BD;display:inline-block;flex:none;background:#fff}
+.sib-be-sw-part{background:#fff radial-gradient(circle,var(--sib-warn,#8B5A05) 0 2px,transparent 2.5px)}
+.sib-be-sw-full{background:var(--sib-crit-bg,#FBEAE7) radial-gradient(circle,var(--sib-crit,#A62A1F) 0 2px,transparent 2.5px);border-color:var(--sib-crit-line,#EFB7AE)}
+.sib-be-sw-closed{background:repeating-linear-gradient(135deg,#F0EDE7 0 3px,#fff 3px 6px)}
+.sib-be-overbook .sib-be-over-title{color:var(--sib-crit,#A62A1F)}
+.sib-be-overbook .sib-be-over-list{margin:0 0 6px;padding-inline-start:18px;list-style:disc}

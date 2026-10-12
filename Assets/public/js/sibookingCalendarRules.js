@@ -19,6 +19,8 @@
  *   dated               a date calendar for one product (no times, not a stay of nights)
  *   turnoverBeforeMinutes / turnoverAfterMinutes   the NEW rental's own turnover, exact
  *                       minutes (Model\Turnover); add-to-cart widens the rental by it
+ *   buffer_days         [{date, quantity}] fully booked days only a turnover buffer fills,
+ *                       with the units the rentals themselves have out (bufferDay())
  *
  * Behaviour that must not regress: a rental may run THROUGH an admin closed day. Closed days only
  * stop a rental from starting or ending on them. Fully booked days, on the
@@ -321,19 +323,36 @@
         if (data.nightly) return nightlyLists(data, quantity, start, extraStart);
         var booked = bookedDatesForQuantity(data, quantity);
         var both = booked.concat(data.disabled_dates || []);
+        // a date calendar: a day from which no rental the cart accepts can be made (the
+        // new rental's own turnover reaches a reservation even on its shortest length)
+        var noStart = data.dated ? noStartDays(data, quantity) : [];
         var startList = both.concat(extraStart || []).concat(data.disabled_dates_start || [])
             // a time-of-day calendar: a day on which no pick-up time is left (the reservations
             // and the new rental's own turnover cover every slot) cannot start a rental either
             .concat(data.timed ? noPickupDays(data, quantity) : [])
-            // a date calendar: a day from which no rental the cart accepts can be made (the
-            // new rental's own turnover reaches a reservation even on its shortest length)
-            .concat(data.dated ? noStartDays(data, quantity) : []);
+            .concat(noStart);
         // a rental may end on a booked day when the store lets one start on the day another
         // is returned (data.returnDayFree): it holds that day only up to 00:00, and maxDate()
         // stops the end before the first day it would hold that has no unit left
         var endBase = data.dated && data.returnDayFree ? (data.disabled_dates || []) : both;
         var endList = endBase.concat(start ? daysFromStartUntilMinDate(start, data.minLength) : []).concat(data.disabled_dates_end || []);
-        return { booked: booked, both: both, start: startList, end: endList };
+        return { booked: booked, both: both, start: startList, end: endList, noStart: noStart };
+    }
+
+    /**
+     * Is this fully booked day one that only a turnover buffer fills, for the quantity asked
+     * (W-26)? The rentals themselves leave enough units that day; the unit is being got ready
+     * before one or turned round after one. The day stays blocked: only its title differs
+     * ("Preparation day", not "Fully booked").
+     */
+    function bufferDay(data, quantity, dayStr) {
+        var q = normalizeQuantity(quantity);
+        var hit = null;
+        (data.buffer_days || []).some(function (b) {
+            if (b.date === dayStr) { hit = b; return true; }
+            return false;
+        });
+        return !!hit && q <= (Number(data.inventoryQuantity) || 0) - (parseInt(hit.quantity, 10) || 0);
     }
 
     /* ---------------------------------------------------------- stays of nights */
@@ -838,6 +857,7 @@
         DAY: DAY,
         normalizeQuantity: normalizeQuantity,
         bookedDatesForQuantity: bookedDatesForQuantity,
+        bufferDay: bufferDay,
         unitsLeft: unitsLeft,
         unitsCap: unitsCap,
         addLength: addLength,

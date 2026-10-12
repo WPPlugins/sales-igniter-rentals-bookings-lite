@@ -251,6 +251,11 @@ class LoadAssets {
         return $screen && is_string( $screen->id ) && substr( $screen->id, -strlen( '_page_' . $slug ) ) === '_page_' . $slug;
     }
 
+    /** Rentals > Reports on its Inventory tab (another tab is another plugin's report, with its own scripts). */
+    private function is_inventory_report() {
+        return $this->is_page( \Sibooking\Admin\AdminMenu::PARENT ) && 'inventory' === \Sibooking\Admin\AdminMenu::report_tab();
+    }
+
     /** The WooCommerce order edit screen, post type or HPOS. */
     private function is_order_screen() {
         return self::is_order_edit_screen();
@@ -311,19 +316,31 @@ class LoadAssets {
             wp_enqueue_style('fullcalendar');
             wp_enqueue_style('modal');
         }
-        if ( $this->is_page( 'sibooking-inventory-report' ) ) {
+        if ( $this->is_inventory_report() ) {
             wp_enqueue_style('datatable');
             wp_enqueue_style('modal');
         }
 
         if ( $this->is_order_screen() ) {
-            // the "Booking Calendar" box (Includes\AdminOrder): the date picker's skin
+            // the "Dates for items you add" box (Includes\AdminOrder): the date picker's skin
             wp_enqueue_style('flatpickr-css', SIBOOKING_URL . 'Assets/public/css/flatpickr-4.6.13.css', array(), '4.6.13', 'all');
             wp_enqueue_style('sibooking-calendar-ui', SIBOOKING_URL . 'Assets/public/css/sibooking-calendar-ui.css', array('flatpickr-css'), $this->fileVersion('/Assets/public/css/sibooking-calendar-ui.css'), 'all');
             wp_add_inline_style('sibooking-calendar-ui', wp_strip_all_tags((new \Sibooking\Model\CalendarStyle())->getCssVariables()));
+            wp_add_inline_style('sibooking-calendar-ui', self::ORDER_DATES_BOX_CSS);
             self::flatpickr_rtl( 'sibooking-calendar-ui' );
         }
     }
+
+    /**
+     * The order screen's "Dates for items you add" box must not clip its date picker. On
+     * WordPress 7+ WooCommerce rounds the order screen's boxes and clips them
+     * (`.wc-wp-version-gte-70.woocommerce_page_wc-orders .postbox { overflow: hidden }`, the same
+     * on the post-type screen). The box's picker opens as a popup below its trigger, taller and
+     * wider than the box, so it was cut to the box's height, and moving the focus into the
+     * calendar scrolled the box to the middle of the month: no month header, no first week, the
+     * left edge cut, and the rest of the box an empty white area (the owner, 2026-10-12).
+     */
+    const ORDER_DATES_BOX_CSS = '#sibooking_booking_calendar.postbox{overflow:visible}';
 
     /** Admin scripts: registered everywhere, enqueued per screen (see enqueue_admin_styles()). */
     public function enqueue_admin_scripts() {
@@ -338,6 +355,7 @@ class LoadAssets {
             'noChanges'     => __( 'No unsaved changes', 'sales-igniter-rentals-bookings-lite' ),
             /* translators: %d: number of unsaved changes */
             'unsaved'       => __( '%d unsaved change(s)', 'sales-igniter-rentals-bookings-lite' ),
+            'unsavedOther'  => __( 'This button saves only this part of the page. Your other unsaved changes on this page will be lost. Save anyway?', 'sales-igniter-rentals-bookings-lite' ),
         ]);
         wp_register_script('loadingoverlay', SIBOOKING_URL . 'Assets/admin/js/loadingoverlay.js', array('jquery'), $this->fileVersion('/Assets/admin/js/loadingoverlay.js'), false);
         wp_register_script('fullcalendar', SIBOOKING_URL . 'Assets/admin/js/fullcalendar/main.js', array('jquery'), $this->fileVersion('/Assets/admin/js/fullcalendar/main.js'), false);
@@ -377,7 +395,7 @@ class LoadAssets {
             }
             wp_enqueue_script('sibooking-fullcalendar');
         }
-        if ( $this->is_page( 'sibooking-inventory-report' ) ) {
+        if ( $this->is_inventory_report() ) {
             wp_enqueue_script('inventoryreport');
             wp_enqueue_script('modal');
         }
@@ -385,7 +403,7 @@ class LoadAssets {
         if ( $this->is_order_screen() ) {
             wp_enqueue_script('loadingoverlay');
 
-            // the "Booking Calendar" box (Includes\AdminOrder): the date picker, as on the
+            // the "Dates for items you add" box (Includes\AdminOrder): the date picker, as on the
             // storefront -- flatpickr 4.6.13, the rules engine, the picker and its skin
             wp_enqueue_script('sibookingFlatpickrbase', SIBOOKING_URL . 'Assets/public/js/flatpickr-4.6.13.js', [], '4.6.13', false);
             wp_enqueue_script('sibookingCalendarRules', SIBOOKING_URL . 'Assets/public/js/sibookingCalendarRules.js', array('moment'), $this->fileVersion('/Assets/public/js/sibookingCalendarRules.js'), false);

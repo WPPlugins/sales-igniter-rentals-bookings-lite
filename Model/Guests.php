@@ -249,8 +249,7 @@ class Guests {
 	 */
 	public static function types( $productId ) {
 		$id  = self::fieldsId( $productId );
-		$use = $id ? \Sibooking\Model\Config::field( 'sibooking_use_default_guest_types', $id ) : null;
-		if ( null === $use || '' === $use || (bool) $use ) {
+		if ( \Sibooking\Model\Config::useDefault( 'sibooking_use_default_guest_types', $id ) ) {
 			$types = self::storeTypes();
 		} else {
 			$v     = \Sibooking\Model\Config::field( 'sibooking_guest_types', $id );

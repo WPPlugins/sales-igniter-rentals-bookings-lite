@@ -60,7 +60,7 @@
         },
         {
             "key": "field_61d2bfd4998a1",
-            "label": "Store Open Time",
+            "label": "Store open time",
             "name": "sibooking_store_open_time",
             "aria-label": "",
             "type": "time_picker",
@@ -77,7 +77,7 @@
         },
         {
             "key": "field_61d2bffe998a2",
-            "label": "Store Close Time",
+            "label": "Store close time",
             "name": "sibooking_store_close_time",
             "aria-label": "",
             "type": "time_picker",
@@ -94,11 +94,11 @@
         },
         {
             "key": "field_61db9e80c93a5",
-            "label": "Store Closed Days / Holidays",
+            "label": "Store closed days and holidays",
             "name": "sibooking_store_closed_days_holidays",
             "aria-label": "",
             "type": "repeater",
-            "instructions": "",
+            "instructions": "Customers cannot start or end a rental on a closed day. A closed day inside a rental is still charged: the item is out with the customer.",
             "required": 0,
             "conditional_logic": 0,
             "wrapper": {
@@ -182,7 +182,7 @@
                 },
                 {
                     "key": "field_6785f47ff117a",
-                    "label": "Applies To",
+                    "label": "Applies to",
                     "name": "applies_to",
                     "aria-label": "",
                     "type": "select",
@@ -235,7 +235,7 @@
         },
         {
             "key": "field_61d2bf459d8f7",
-            "label": "Start Date Padding",
+            "label": "Start date padding",
             "name": "sibooking_start_date_padding_group",
             "aria-label": "",
             "type": "group",
@@ -251,7 +251,7 @@
             "sub_fields": [
                 {
                     "key": "field_61d2bf769d8f8",
-                    "label": "Start Date Padding",
+                    "label": "How many",
                     "name": "sibooking_start_date_padding",
                     "aria-label": "",
                     "type": "number",
@@ -273,7 +273,7 @@
                 },
                 {
                     "key": "field_61d2bf9b9d8f9",
-                    "label": "Type",
+                    "label": "Unit",
                     "name": "sibooking_start_date_padding_type",
                     "aria-label": "",
                     "type": "select",
@@ -404,7 +404,7 @@
         },
         {
             "key": "field_61d2c0ff81919",
-            "label": "Buffer Before Booking",
+            "label": "Buffer before booking",
             "name": "sibooking_buffer_before_booking_group",
             "aria-label": "",
             "type": "group",
@@ -420,7 +420,7 @@
             "sub_fields": [
                 {
                     "key": "field_61d2c0ff8191a",
-                    "label": "Buffer Before Booking",
+                    "label": "How many",
                     "name": "sibooking_buffer_before_booking",
                     "aria-label": "",
                     "type": "number",
@@ -442,7 +442,7 @@
                 },
                 {
                     "key": "field_61d2c0ff8191b",
-                    "label": "Type",
+                    "label": "Unit",
                     "name": "sibooking_buffer_before_booking_type",
                     "aria-label": "",
                     "type": "select",
@@ -471,7 +471,7 @@
         },
         {
             "key": "field_61d2c0fe81916",
-            "label": "Buffer After Booking",
+            "label": "Buffer after booking",
             "name": "sibooking_buffer_after_booking_group",
             "aria-label": "",
             "type": "group",
@@ -487,7 +487,7 @@
             "sub_fields": [
                 {
                     "key": "field_61d2c0fe81917",
-                    "label": "Buffer After Booking",
+                    "label": "How many",
                     "name": "sibooking_buffer_after_booking",
                     "aria-label": "",
                     "type": "number",
@@ -509,7 +509,7 @@
                 },
                 {
                     "key": "field_61d2c0fe81918",
-                    "label": "Type",
+                    "label": "Unit",
                     "name": "sibooking_buffer_after_booking_type",
                     "aria-label": "",
                     "type": "select",
@@ -538,7 +538,7 @@
         },
         {
             "key": "field_61d2c045ff71f",
-            "label": "Minimum Booking Length",
+            "label": "Minimum booking length",
             "name": "sibooking_minimum_booking_length_group",
             "aria-label": "",
             "type": "group",
@@ -554,7 +554,7 @@
             "sub_fields": [
                 {
                     "key": "field_61d2c05bff720",
-                    "label": "Minimum Booking Length",
+                    "label": "How many",
                     "name": "sibooking_minimum_booking_length",
                     "aria-label": "",
                     "type": "number",
@@ -576,7 +576,7 @@
                 },
                 {
                     "key": "field_61d2c06eff721",
-                    "label": "Type",
+                    "label": "Unit",
                     "name": "sibooking_minimum_booking_length_type",
                     "aria-label": "",
                     "type": "select",
@@ -604,7 +604,7 @@
         },
         {
             "key": "field_61d2c09c9e65c",
-            "label": "Maximum Booking Length",
+            "label": "Maximum booking length",
             "name": "sibooking_maximum_booking_length_group",
             "aria-label": "",
             "type": "group",
@@ -620,7 +620,7 @@
             "sub_fields": [
                 {
                     "key": "field_61d2c09c9e65d",
-                    "label": "Maximum Booking Length",
+                    "label": "How many",
                     "name": "sibooking_maximum_booking_length",
                     "aria-label": "",
                     "type": "number",
@@ -642,7 +642,7 @@
                 },
                 {
                     "key": "field_61d2c09c9e65e",
-                    "label": "Type",
+                    "label": "Unit",
                     "name": "sibooking_maximum_booking_length_type",
                     "aria-label": "",
                     "type": "select",
@@ -670,7 +670,7 @@
         },
         {
             "key": "field_61d2c347fbf09",
-            "label": "Maximum Days In The Future A Booking Is Allowed",
+            "label": "Maximum days in the future a booking is allowed",
             "name": "sibooking_maximum_days_future",
             "aria-label": "",
             "type": "number",
@@ -691,8 +691,35 @@
             "step": ""
         },
         {
+            "key": "field_68f6a00000041",
+            "label": "Who can overbook",
+            "name": "sibooking_who_can_overbook",
+            "aria-label": "",
+            "type": "select",
+            "instructions": "Who may save a booking the stock cannot cover (\"Overbook: save anyway\") on the order screen, in Swap item and in Rentals > Bookings. Everyone else can still book, change dates and swap whenever the stock covers it.",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "choices": {
+                "admins": "Administrators only",
+                "managers": "Administrators and Shop Managers",
+                "nobody": "Nobody"
+            },
+            "default_value": "managers",
+            "return_format": "value",
+            "multiple": 0,
+            "allow_null": 0,
+            "ui": 0,
+            "ajax": 0,
+            "placeholder": ""
+        },
+        {
             "key": "field_62134c6499cb8",
-            "label": "Date Formatting",
+            "label": "Date formatting",
             "name": "",
             "aria-label": "",
             "type": "accordion",
@@ -710,7 +737,7 @@
         },
         {
             "key": "field_62134c7999cb9",
-            "label": "Customer Side Date Field Input",
+            "label": "Customer-side date field",
             "name": "sibooking_customer_side_date_field_input",
             "aria-label": "",
             "type": "select",
@@ -749,7 +776,7 @@
         },
         {
             "key": "field_649a66cb52a71",
-            "label": "Customer Side Time Field",
+            "label": "Customer-side time field",
             "name": "sibooking_customer_side_time_field_input",
             "aria-label": "",
             "type": "select",
@@ -1066,7 +1093,7 @@
         },
         {
             "key": "field_6401b8c35b2d2",
-            "label": "ICS Export Security Keys",
+            "label": "ICS export security keys",
             "name": "sibooking_ics_export_secure_keys",
             "aria-label": "",
             "type": "repeater",
@@ -1129,7 +1156,7 @@
         },
         {
             "key": "field_68cf0a1000001",
-            "label": "Pickup Reminder",
+            "label": "Pickup reminder",
             "name": "sibooking_pickup_reminder",
             "aria-label": "",
             "type": "repeater",
@@ -1274,7 +1301,7 @@
         },
         {
             "key": "field_64ab54d9e8a87",
-            "label": "Return Reminder",
+            "label": "Return reminder",
             "name": "sibooking_return_reminder",
             "aria-label": "",
             "type": "repeater",
@@ -2003,5 +2030,5 @@
     "description": "",
     "show_in_rest": 0,
     "private": true,
-    "modified": 1791205690
+    "modified": 1791525067
 }

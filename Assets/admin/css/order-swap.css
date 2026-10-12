@@ -1,0 +1,62 @@
+/* "Swap item" on the WooCommerce admin order screen (Includes\AdminOrderSwap, order-swap.js).
+   Its own copy of the design tokens, like order-dates.css. Not available = red (--sib-crit*),
+   partly booked = amber, as the date pickers mark them (MVP-10): never struck through or faded,
+   and every entry stays selectable. */
+.sib-sw-backdrop{
+  --sib-surface:#FFFFFF;--sib-surface-2:#FAF8F5;--sib-line:#E6E1D9;--sib-line-strong:#CFC8BD;
+  --sib-ink:#1C2129;--sib-ink-2:#545B65;--sib-ink-3:#837D74;
+  --sib-accent:#D9660F;--sib-accent-ink:#B2520A;--sib-accent-soft:#FBEDE0;--sib-accent-line:#F1BE92;
+  --sib-ok:#1E6B4A;--sib-ok-bg:#E5F2EA;--sib-warn:#8B5A05;--sib-warn-bg:#FAF0D8;
+  --sib-crit:#A62A1F;--sib-crit-bg:#FBEAE7;--sib-crit-line:#EFB7AE;
+  --sib-font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif;
+  position:fixed;inset:0;z-index:100100;background:rgba(28,33,41,.45);display:flex;align-items:flex-start;justify-content:center;
+  padding:48px 16px 16px;box-sizing:border-box;font-family:var(--sib-font);color:var(--sib-ink)
+}
+.sib-sw{background:var(--sib-surface);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.25);width:100%;max-width:600px;max-height:calc(100vh - 64px);display:flex;flex-direction:column;overflow:hidden;font-size:13px}
+.sib-sw *{box-sizing:border-box}
+.sib-sw-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 16px 10px;border-bottom:1px solid var(--sib-line)}
+.sib-sw-head h2{margin:0;font-size:15px;font-weight:700;color:var(--sib-ink)}
+.sib-sw-x{border:0;background:none;font-size:22px;line-height:1;color:var(--sib-ink-2);cursor:pointer;padding:2px 6px;border-radius:6px}
+.sib-sw-x:focus-visible,.sib-sw-opt:focus-visible{outline:2px solid var(--sib-accent-ink);outline-offset:1px}
+.sib-sw-body{padding:12px 16px;overflow:auto;flex:1 1 auto}
+.sib-sw-line{margin:0 0 10px;color:var(--sib-ink-2)}
+.sib-sw-line b{color:var(--sib-ink)}
+.sib-sw-search{width:100%;min-height:34px;padding:4px 10px;border:1px solid var(--sib-line-strong);border-radius:8px;font-size:13px}
+.sib-sw-list{margin:10px 0 0;border:1px solid var(--sib-line);border-radius:10px;max-height:260px;overflow:auto}
+.sib-sw-glabel{position:sticky;top:0;background:var(--sib-surface-2);padding:6px 10px;font-size:11px;font-weight:700;letter-spacing:.02em;text-transform:uppercase;color:var(--sib-ink-2);border-bottom:1px solid var(--sib-line)}
+.sib-sw-opt{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;width:100%;text-align:start;padding:8px 10px;border:0;border-bottom:1px solid var(--sib-line);background:var(--sib-surface);color:var(--sib-ink);font:inherit;cursor:pointer}
+.sib-sw-opt:hover{background:var(--sib-surface-2)}
+.sib-sw-opt[aria-pressed="true"]{background:var(--sib-accent-soft);box-shadow:inset 3px 0 0 var(--sib-accent)}
+.sib-sw-name{font-weight:600;flex:1 1 auto;min-width:0}
+.sib-sw-sku{color:var(--sib-ink-3);font-size:12px}
+.sib-sw-reason{font-size:11px;color:var(--sib-ink-2);background:var(--sib-surface-2);border:1px solid var(--sib-line);border-radius:999px;padding:0 7px}
+.sib-sw-free{font-size:12px;font-weight:600;color:var(--sib-ok);background:var(--sib-ok-bg);border-radius:999px;padding:1px 8px;font-variant-numeric:tabular-nums}
+/* partly booked: an amber dot; fully booked: red, a red dot, still a button */
+.sib-sw-opt--part .sib-sw-free{color:var(--sib-warn);background:var(--sib-warn-bg)}
+.sib-sw-opt--part .sib-sw-free::before,.sib-sw-opt--full .sib-sw-free::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--sib-warn);margin-inline-end:5px;vertical-align:middle}
+.sib-sw-opt--full .sib-sw-free{color:var(--sib-crit);background:var(--sib-crit-bg);border:1px solid var(--sib-crit-line)}
+.sib-sw-opt--full .sib-sw-free::before{background:var(--sib-crit)}
+.sib-sw-empty{padding:12px 10px;color:var(--sib-ink-2)}
+.sib-sw-result{margin:12px 0 0}
+.sib-sw-result:empty{display:none}
+.sib-sw-ok{padding:8px 10px;border-radius:8px;background:var(--sib-ok-bg);color:var(--sib-ok);font-weight:600}
+.sib-sw-warn{padding:10px 12px;border:1px solid #EAD9A9;border-radius:8px;background:var(--sib-warn-bg);color:var(--sib-ink)}
+.sib-sw-warn p{margin:0 0 6px}
+.sib-sw-warn-title{color:var(--sib-crit)}
+.sib-sw-warn-list{margin:0 0 6px;padding-inline-start:18px;list-style:disc}
+.sib-sw-confirm{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.sib-sw-confirm input{margin:0}
+.sib-sw-price{margin:8px 0 0;padding:8px 10px;border:1px solid var(--sib-line);border-radius:8px;background:var(--sib-surface-2)}
+.sib-sw-price .sib-muted{color:var(--sib-ink-3)}
+.sib-sw-opts{display:flex;flex-wrap:wrap;gap:6px 16px;margin:12px 0 0}
+.sib-sw-opts label{display:inline-flex;align-items:center;gap:6px}
+.sib-sw-opts input{margin:0}
+.sib-sw-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 16px 14px;border-top:1px solid var(--sib-line)}
+.sib-sw-status{color:var(--sib-ink-2)}
+.sib-sw-status--err{color:var(--sib-crit);font-weight:600}
+#woocommerce-order-items .sib-od-summary .button.sib-sw-open{height:24px;min-height:0;line-height:22px;padding:0 9px;font-size:12px;border-radius:6px;margin-inline-start:4px}
+@media (max-width:600px){
+  .sib-sw-backdrop{padding:16px}
+  .sib-sw{max-height:calc(100vh - 32px)}
+  .sib-sw-list{max-height:40vh}
+}

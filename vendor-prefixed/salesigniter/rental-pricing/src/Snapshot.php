@@ -116,10 +116,33 @@ final class Snapshot
         return (string) json_encode($this->toArray(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);
     }
 
-    /** The inputs are intact (hash matches) and were priced under this spec's major.minor. */
+    /**
+     * The inputs are intact (hash matches) and were priced under a spec version with the same
+     * prices as `$spec` (`Spec::samePrices`: 2.0 and 2.1 price alike, 2.1 only added late fees),
+     * by rules that still price them the same way. Package 1.1.0 changed unbilled dates with
+     * times (R16): a line priced before it with such a date is not reused for an extension,
+     * so the change itself is never billed (R24 then prices both windows today).
+     */
     public function usableUnder(string $spec): bool
     {
-        return $this->inputs !== [] && hash('sha256', Json::canonical($this->inputs)) === $this->hash && $this->spec === $spec;
+        return $this->inputs !== [] && hash('sha256', Json::canonical($this->inputs)) === $this->hash && Spec::samePrices($this->spec, $spec)
+            && !$this->pricedWithOldTimedUnbilledDates();
+    }
+
+    private function pricedWithOldTimedUnbilledDates(): bool
+    {
+        if ($this->package !== '' && version_compare($this->package, '1.1.0', '>=')) {
+            return false;
+        }
+        $dates = $this->inputs['config']['unbilledDays']['dates'] ?? null;
+        foreach (is_array($dates) ? $dates : [] as $row) {
+            foreach (['from', 'to'] as $k) {
+                if (is_array($row) && is_string($row[$k] ?? null) && preg_match('/\d:\d\d/', $row[$k])) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** The config the line was priced with, or null. */

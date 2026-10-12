@@ -20,12 +20,17 @@ class Order {
     }
 
     public function init( ) {
-        add_action('woocommerce_checkout_order_processed', [$this, 'save_booking_after_order'], 10, 1);
+        add_action('woocommerce_checkout_order_processed', [$this, 'save_booking_after_checkout'], 10, 3);
         add_action('woocommerce_store_api_checkout_order_processed', [$this, 'save_booking_after_order'], 10, 1);
         // orders written through the WooCommerce REST API (POST/PUT /wc/v3/orders) fire
         // neither checkout hook; a line item carrying sibooking-from / sibooking-to meta
         // is booked (or its booking row updated) the same way a checkout would
         add_action('woocommerce_rest_insert_shop_order_object', [$this, 'save_booking_after_rest_order'], 10, 3);
+        // an order an express payment button builds from the cart and pays at once ("pay now"
+        // from the product or cart page) fires no checkout hook: it is booked on its save, before
+        // the gateway runs (MVP-14, book_cart_order())
+        add_action('woocommerce_checkout_create_order_line_item', [$this, 'note_cart_order'], 30, 4);
+        add_action('woocommerce_after_order_object_save', [$this, 'book_cart_order'], 20, 1);
         add_filter( 'woocommerce_can_reduce_order_stock',[$this,'can_reduce_stock'], 10, 2 );
         // an order whose rentals clashed with another order's at the moment of writing (a
         // true race, CHK-01 step 3) goes on hold instead of processing when it is paid
@@ -34,8 +39,9 @@ class Order {
         // Hooked on the save, not only on woocommerce_order_status_changed: WooCommerce runs the
         // transition emails first and abandons the remaining transition hooks if one of them
         // throws, which would leave the reservation out of step with the order.
+        add_action('woocommerce_before_order_object_save', [$this, 'note_status_left'], 10, 1);
         add_action('woocommerce_after_order_object_save', [$this, 'sync_bookings_with_saved_order'], 10, 1);
-        add_action('woocommerce_order_status_changed', [$this, 'sync_bookings_with_order_status'], 10, 3);
+        add_action('woocommerce_order_status_changed', [$this, 'sync_bookings_with_order_status'], 10, 4);
         add_action('woocommerce_before_trash_order', [$this, 'release_bookings_for_order'], 10, 1);
         add_action('woocommerce_untrash_order', [$this, 'restore_bookings_for_order'], 10, 1);
         add_action('woocommerce_before_delete_order', [$this, 'delete_bookings_for_order'], 10, 1);
@@ -58,9 +64,18 @@ class Order {
      * The admin order screen shows a line's meta keys raw unless they are hidden here, and
      * what they mean is already on that screen: the rental editor under each line counts
      * the nights of a stay. Under unified pricing a line also carries the engine's snapshot of
-     * its price (`_sibooking_price`, Model\Pricing\Unified::SNAPSHOT_META).
+     * its price (`_sibooking_price`, Model\Pricing\Unified::SNAPSHOT_META). A line added on the
+     * order screen with dates the stock could not cover keeps them aside (Model\Overbooking::
+     * PROPOSED_*), shown by the rental editor.
      */
-    const HIDDEN_LINE_META = [ self::NIGHTLY_META, self::RETURN_DAY_META, \Sibooking\Model\Pricing\Unified::SNAPSHOT_META ];
+    const HIDDEN_LINE_META = [
+        self::NIGHTLY_META,
+        self::RETURN_DAY_META,
+        \Sibooking\Model\Pricing\Unified::SNAPSHOT_META,
+        \Sibooking\Model\Overbooking::PROPOSED_FROM,
+        \Sibooking\Model\Overbooking::PROPOSED_TO,
+        \Sibooking\Model\Overbooking::PROPOSED_WHY,
+    ];
 
     /**
      * woocommerce_hidden_order_itemmeta: read by the admin order screen and the orders
@@ -99,17 +114,115 @@ class Order {
     }
 
     /**
+     * The status each order being saved had before this save, when the save changes it: set on
+     * woocommerce_before_order_object_save, read once by the after-save sync (rebook()).
+     *
+     * @var array<int,string>
+     */
+    private static $statusLeft = [];
+
+    /**
+     * Orders whose lines this request built from the cart with rental dates (note_cart_order()),
+     * waiting for the save that books them when no checkout does (book_cart_order()).
+     *
+     * @var \WeakMap<\WC_Order, true>|null
+     */
+    private static $cartOrders = null;
+
+    /**
+     * woocommerce_checkout_create_order_line_item, 30: remember an order whose line got a
+     * cart item's rental dates (DatesCart::add_booking_meta_to_order_item(), 10). The checkout
+     * fires it, and so does code that builds an order from the cart without the checkout.
+     *
+     * @param \WC_Order_Item_Product $item
+     * @param string                 $cartItemKey
+     * @param array                  $values the cart item
+     * @param \WC_Order|null         $order
+     */
+    public function note_cart_order( $item, $cartItemKey, $values, $order = null ) {
+        if ( ! $order instanceof \WC_Order || ! is_array( $values ) || empty( $values['sibooking-from'] ) ) {
+            return;
+        }
+        if ( null === self::$cartOrders ) {
+            self::$cartOrders = new \WeakMap();
+        }
+        self::$cartOrders[ $order ] = true;
+    }
+
+    /**
+     * woocommerce_after_order_object_save, 20: book an order built from the cart that no checkout
+     * books (MVP-14). An express payment button's "pay now" (a wallet button on the product or cart
+     * page with no review step) creates the order from the cart, copies the lines (their rental
+     * dates included) and calls the gateway at once: no checkout hook runs, so the order
+     * had no booking row and its units stayed free for everyone else. Its first save with its
+     * lines writes the rows here, before the gateway, the way a checkout does
+     * (save_booking_after_order(): the products' locks, the post-write clash check). Nothing is
+     * refused here (WooCommerce logs and swallows an error thrown from a save hook, and the
+     * button pays the order whatever it is told): a clash is recorded as for any write outside a
+     * checkout (checkForClash(): order note, admin alert, email, WooCommerce > Status) and the
+     * order goes on hold, not processing, when it is paid (hold_clashed_order()).
+     *
+     * A classic or Store API checkout (created via "checkout" / "store-api") is left to its own
+     * hooks: they book it once it is placed, and refuse a lost last unit before payment (MVP-11).
+     *
+     * @param \WC_Order $order
+     */
+    public function book_cart_order( $order ) {
+        if ( null === self::$cartOrders || ! $order instanceof \WC_Order || ! isset( self::$cartOrders[ $order ] ) ) {
+            return;
+        }
+        if ( in_array( $order->get_created_via(), [ 'checkout', 'store-api' ], true ) ) {
+            unset( self::$cartOrders[ $order ] );
+            return;
+        }
+        if ( ! $order->get_id() || ! $order->get_items( 'line_item' ) ) {
+            return; // not filled yet: the save that adds the lines comes later
+        }
+        unset( self::$cartOrders[ $order ] );
+        Log::info( 'Booking an order built from the cart outside the checkout', [ 'order' => (int) $order->get_id(), 'payment_method' => $order->get_payment_method() ] );
+        $this->save_booking_after_order( $order );
+    }
+
+    /**
      * A booking row is the reservation; is_booked says whether it currently counts.
      * Cancelling / refunding / failing an order clears the flag so the units are free
      * again but the row (and its send / return history) is kept; moving the order back
-     * to a live status sets it again.
+     * to a live status sets it again. Bookings that come back that way are checked against
+     * the stock (rebook(), MVP-04): other orders may have booked the units meanwhile.
+     *
+     * @param int            $order_id
+     * @param string         $from  the status it left ('' when not known)
+     * @param string         $to
+     * @param \WC_Order|null $order
      */
-    public function sync_bookings_with_order_status($order_id, $from = '', $to = '') {
-        $to = str_replace('wc-', '', (string) $to);
+    public function sync_bookings_with_order_status($order_id, $from = '', $to = '', $order = null) {
+        $to   = str_replace('wc-', '', (string) $to);
+        $from = str_replace('wc-', '', (string) $from);
         if (in_array($to, $this->released_statuses(), true)) {
             $this->bookings->setBookedByOrderId($order_id, 0);
+        } elseif ($this->mayHaveReleased($from)) {
+            // WooCommerce restores a trashed order's status and then checks that it did: no hold
+            $this->rebook($order_id, $order, 'trash' !== $from);
         } else {
             $this->bookings->setBookedByOrderId($order_id, 1);
+        }
+    }
+
+    /**
+     * woocommerce_before_order_object_save: the status the order leaves, when this save changes
+     * it. WooCommerce fires woocommerce_order_status_changed only after the save, so the
+     * after-save sync below would otherwise restore a cancelled order's bookings unchecked.
+     *
+     * @param \WC_Order $order
+     */
+    public function note_status_left($order) {
+        if (!$order instanceof \WC_Order || !$order->get_id()) {
+            return;
+        }
+        $changes = $order->get_changes();
+        if (array_key_exists('status', $changes)) {
+            $data = $order->get_data();
+            self::$statusLeft[(int) $order->get_id()] = (string) ($data['status'] ?? '');
         }
     }
 
@@ -118,7 +231,10 @@ class Order {
         if (!$order instanceof \WC_Order || !$order->get_id()) {
             return;
         }
-        $this->sync_bookings_with_order_status($order->get_id(), '', $order->get_status());
+        $id   = (int) $order->get_id();
+        $from = self::$statusLeft[$id] ?? '';
+        unset(self::$statusLeft[$id]);
+        $this->sync_bookings_with_order_status($id, $from, $order->get_status(), $order);
     }
 
     public function release_bookings_for_order($order_id) {
@@ -128,7 +244,59 @@ class Order {
     public function restore_bookings_for_order($order_id) {
         $order = wc_get_order($order_id);
         if ($order && !in_array($order->get_status(), $this->released_statuses(), true)) {
-            $this->bookings->setBookedByOrderId($order_id, 1);
+            $this->rebook($order_id, $order, false);
+        }
+    }
+
+    /**
+     * Statuses an order's units may have been released in: the released statuses, and an unpaid
+     * order whose hold ran out (Includes\PendingHold, off by default).
+     */
+    private function mayHaveReleased($status) {
+        return $status !== '' && in_array($status, array_merge($this->released_statuses(), PendingHold::RELEASABLE), true);
+    }
+
+    /**
+     * Book an order's rows again after it went live (MVP-04). Until then this was a plain
+     * is_booked = 1: a cancelled or failed order that came back took its units over whatever
+     * other orders had booked meanwhile, and nothing told anyone. The rows still come back
+     * (the order and its bookings are kept), but those that are now over the stock are
+     * reported as Model\Overbooking::REOPENED: entries in CLASH_META (WooCommerce > Status),
+     * a private order note, an admin alert and a log line; with $hold a paid order goes on hold,
+     * as one that clashed at checkout does (hold_clashed_order()), and an unpaid one is held
+     * when it is paid. A rental that has ended is not checked: there is nothing left to change.
+     *
+     * @param int            $orderId
+     * @param \WC_Order|null $order
+     * @param bool           $hold   put a paid order on hold (not for one restored from the trash)
+     */
+    private function rebook($orderId, $order = null, $hold = true) {
+        $back = [];
+        foreach ((array) $this->bookings->getBookingByOrderId((int) $orderId) as $row) {
+            if ((int) $row->is_booked === 0 && (int) $row->delete_status === 0) {
+                $back[] = $row;
+            }
+        }
+        $this->bookings->setBookedByOrderId($orderId, 1);
+        if (!$back) {
+            return;
+        }
+        $order = $order instanceof \WC_Order ? $order : wc_get_order($orderId);
+        if (!$order) {
+            return;
+        }
+        $now  = \Sibooking\Model\Clock::nowString();
+        $back = array_values(array_filter($back, static function ($row) use ($now) {
+            return (string) $row->end_with_buffer_datetime > $now;
+        }));
+        $shorts = $back ? \Sibooking\Model\Overbooking::overRows($order, $back) : [];
+        if (!$shorts) {
+            return;
+        }
+        \Sibooking\Model\Overbooking::record($order, \Sibooking\Model\Overbooking::REOPENED, $shorts, get_current_user_id());
+        if ($hold && $order->is_paid()) {
+            // the nested save sees no released rows, so it does not come back here
+            $order->update_status('on-hold', __('Put on hold: its rentals are over the stock since it went live again.', 'sales-igniter-rentals-bookings-lite'));
         }
     }
 
@@ -163,12 +331,38 @@ class Order {
      * @param \WP_REST_Request $request
      * @param bool             $creating
      */
+    /**
+     * The classic checkout's hook. A refused checkout is cancelled on WooCommerce's own order
+     * object: WooCommerce saves that object again after the hook, also after a refusal, and while
+     * it still held the old status that save booked the rows again (sync_bookings_with_saved_order()).
+     *
+     * @param int            $order_id
+     * @param array          $posted_data
+     * @param \WC_Order|null $order
+     */
+    public function save_booking_after_checkout($order_id, $posted_data = [], $order = null){
+        $this->save_booking_after_order( $order instanceof \WC_Order && (int) $order->get_id() === (int) $order_id ? $order : $order_id );
+    }
+
     public function save_booking_after_rest_order($order, $request, $creating){
         $this->save_booking_after_order($order->get_id(), $creating ? 'new' : 'update');
     }
 
+    /**
+     * Write the booking rows of an order's rental lines (a checkout, a REST order, an admin save).
+     *
+     * A checkout that took a unit another checkout took at the same moment is refused before its
+     * payment (MVP-11, refuseCheckout()). The rows are read from a fresh copy of the order; a refusal
+     * cancels the checkout's own object when one is handed in (the Store API's, the classic
+     * checkout's), the one WooCommerce saves again afterwards.
+     *
+     * @param int|\WC_Order $order_id
+     * @param string        $newOrUpdate 'new' | 'update'
+     * @throws \Exception when a checkout is refused (a RouteException in the Store API)
+     */
     public function save_booking_after_order($order_id,$newOrUpdate = 'new'){
 
+        $own   = $order_id instanceof \WC_Order ? $order_id : null;
         $order = wc_get_order( $order_id );
         if ( ! $order ) {
             return;
@@ -213,7 +407,9 @@ class Order {
         $productIds = array_values( array_unique( array_map( static function ( $item ) {
             return \Sibooking\Model\StockPool::forItem( $item );
         }, $lines ) ) );
-        $locks = self::lockProducts( $productIds );
+        $locks   = self::lockProducts( $productIds );
+        $written = 0;
+        $refused = [];
         try {
             foreach ( $lines as $order_item ) {
                 // check for existing booking for this order line
@@ -246,17 +442,116 @@ class Order {
                 $endDateWithBuffer = $this->buffer->calculateBufferAfterEndDate($order_item->get_product_id(),$endDate, $stayContext + [ 'start' => $order_item->get_meta('sibooking-from') ]);
 
                 $this->saveOrUpdateBookings($order_item,$startDateWithBuffer,$endDateWithBuffer,$newOrUpdate);
+                $written++;
 
                 // The bookings row saved above is the reservation. Availability is built
                 // from the bookings table on read (InventoryArray::getInventoryArrayForProductId),
                 // so there is no cached array to maintain any more.
             }
             if ( 'new' === $newOrUpdate ) {
-                $this->checkForClash( $order, $productIds );
+                $clashes = $this->clashes( $order, $productIds );
+                if ( $clashes && $written > 0 && $this->refusesCheckout( $order, $productIds ) ) {
+                    // MVP-11: this checkout took units that are no longer there; its rows let go of
+                    // them under the same lock (released, not deleted, as a failed order's are)
+                    $this->bookings->setBookedByOrderId( $order->get_id(), 0 );
+                    $refused = $clashes;
+                } elseif ( $clashes ) {
+                    $this->checkForClash( $order, $clashes );
+                }
             }
         } finally {
             self::unlockProducts( $locks );
         }
+        if ( $refused ) {
+            $this->refuseCheckout( $order, $refused, $own );
+        }
+    }
+
+    /**
+     * Whether a clash found after the write stops this checkout before its payment (MVP-11): the
+     * write is a checkout's (classic or Store API), of an order nobody has paid, the whole-cart check
+     * is on and refuses (not log-only), and the clash is not only with the customer's own other unpaid
+     * order (Validation::ownPendingOrderIds(), which the cart check leaves out too: a changed cart that
+     * starts a new order while the earlier one still holds the unit is flagged, not refused). Any other
+     * clash is flagged as before (checkForClash()): a REST or admin write, a paid order.
+     *
+     * @param \WC_Order $order
+     * @param int[]     $productIds
+     * @return bool
+     */
+    private function refusesCheckout( \WC_Order $order, array $productIds ) {
+        if ( ! doing_action( 'woocommerce_checkout_order_processed' ) && ! doing_action( 'woocommerce_store_api_checkout_order_processed' ) ) {
+            return false;
+        }
+        if ( ! $order->has_status( [ 'pending', 'checkout-draft', 'failed' ] ) ) {
+            return false;
+        }
+        // documented in Includes/CartAvailability.php
+        if ( ! apply_filters( 'sibooking_validate_cart_availability', true ) ) {
+            return false;
+        }
+        // documented in Includes/CartAvailability.php
+        if ( (bool) apply_filters( 'sibooking_cart_availability_log_only', false ) ) {
+            return false;
+        }
+        $own = array_values( array_diff( Validation::ownPendingOrderIds(), [ (int) $order->get_id() ] ) );
+        // without the customer's own unpaid orders: still over? (an add-on's own clashes are not
+        // recounted this way, so with an own unpaid order around they are flagged, never refused)
+        return ! $own || (bool) $this->clashes( $order, $productIds, $own );
+    }
+
+    /**
+     * Stop a checkout that lost its units to another checkout at the same moment (MVP-11). Called
+     * after the write, its rows already released: the order is cancelled with a private note, so it
+     * can never be paid (a failed order keeps a pay link; a retry starts a new order, which the cart
+     * check refuses), and the checkout ends here with "<item> is no longer available for <dates>.
+     * Choose other dates.", before any gateway: the classic checkout prints it as an error notice,
+     * the Store API answers 400 (card gateways take the money in process_payment(), or in the
+     * browser after it answered, so none of them is reached).
+     *
+     * @param \WC_Order      $order
+     * @param array[]        $clashes clashes()
+     * @param \WC_Order|null $own     the checkout's own order object, cancelled in place of $order
+     * @throws \Exception always
+     */
+    private function refuseCheckout( \WC_Order $order, array $clashes, $own = null ) {
+        $parts = [];
+        foreach ( $clashes as $clash ) {
+            $found = false;
+            foreach ( $order->get_items( 'line_item' ) as $item ) {
+                if ( ! $item instanceof \WC_Order_Item_Product || '' === (string) $item->get_meta( 'sibooking-from' ) || (int) \Sibooking\Model\StockPool::forItem( $item ) !== (int) $clash['product'] ) {
+                    continue;
+                }
+                $found   = true;
+                $parts[] = sprintf(
+                    /* translators: 1: product name, 2: rental dates */
+                    __( '%1$s is no longer available for %2$s. Choose other dates.', 'sales-igniter-rentals-bookings-lite' ),
+                    $item->get_name(),
+                    CartAvailability::period( [ 'from' => (string) $item->get_meta( 'sibooking-from' ), 'to' => (string) $item->get_meta( 'sibooking-to' ) ] )
+                );
+            }
+            if ( ! $found ) {
+                $product = wc_get_product( (int) $clash['product'] );
+                $parts[] = sprintf(
+                    /* translators: 1: product name, 2: rental dates */
+                    __( '%1$s is no longer available for %2$s. Choose other dates.', 'sales-igniter-rentals-bookings-lite' ),
+                    $product ? $product->get_name() : '#' . (int) $clash['product'],
+                    CartAvailability::period( [ 'from' => (string) $clash['start'], 'to' => (string) $clash['end'] ] )
+                );
+            }
+        }
+        $message = implode( ' ', array_values( array_unique( $parts ) ) );
+        $target = $own instanceof \WC_Order && (int) $own->get_id() === (int) $order->get_id() ? $own : $order;
+        $target->update_status( 'cancelled', sprintf(
+            /* translators: %s: what is no longer available, e.g. "Kayak is no longer available for 20 Nov → 22 Nov. Choose other dates." */
+            __( 'Checkout stopped before payment: %s Another order booked the last units at the same moment. The order is cancelled so it can never be paid; the customer was asked to choose other dates.', 'sales-igniter-rentals-bookings-lite' ),
+            $message
+        ) );
+        Log::warning( 'A checkout was refused before payment: another order booked the same units at the same moment', [ 'order' => (int) $order->get_id(), 'clashes' => $clashes ] );
+        if ( doing_action( 'woocommerce_store_api_checkout_order_processed' ) && class_exists( '\\Automattic\\WooCommerce\\StoreApi\\Exceptions\\RouteException' ) ) {
+            throw new \Automattic\WooCommerce\StoreApi\Exceptions\RouteException( 'sibooking_unavailable', esc_html( $message ), 400 );
+        }
+        throw new \Exception( esc_html( $message ) );
     }
 
     /**
@@ -370,7 +665,14 @@ class Order {
     /** Seconds a checkout waits for another checkout of the same product to finish writing. */
     const LOCK_WAIT = 5;
 
-    /** Order meta that marks an order whose rentals clashed with another order's (a race). */
+    /**
+     * Order meta that marks an order whose rentals are booked beyond the stock: a list of
+     * { product, start, end, booked, capacity }. A race at checkout (checkForClash()) writes
+     * entries without a `source`; Model\Overbooking adds 'override' (staff overbooked on
+     * purpose), 'admin-save' (an order save went over without that) and 'reopened' (a failed or
+     * cancelled order came back over the stock), with who and which line. Diagnostics lists
+     * every order that has it.
+     */
     const CLASH_META = '_sibooking_booking_clash';
 
     /** @return string the server-wide lock name of one product on this site */
@@ -422,15 +724,16 @@ class Order {
 
     /**
      * After the write: does any product of this order now hold more units than it has,
-     * anywhere this order's rows reach? Only a true race gets here (the cart was checked
-     * before payment), so the order is kept -- the customer may already have paid -- and
-     * flagged: an order note, an admin email, and on-hold instead of processing when the
-     * payment completes (the owner's default for §7 Q1).
+     * anywhere this order's rows reach? Each clash: product (the pool), start, end, booked,
+     * capacity.
      *
      * @param \WC_Order $order
      * @param int[]     $productIds
+     * @param int[]     $exclude orders whose rows are not counted (refusesCheckout()); add-ons
+     *                           are only asked when nothing is left out
+     * @return array[]
      */
-    private function checkForClash( $order, array $productIds ) {
+    private function clashes( $order, array $productIds, array $exclude = [] ) {
         global $wpdb;
         $clashes   = [];
         $inventory = new \Sibooking\Model\Inventory();
@@ -453,7 +756,7 @@ class Order {
             $capacity = (int) $inventory->getMaxQty( $pid );
             $from     = min( array_column( $rows, 's' ) );
             $to       = max( array_column( $rows, 'e' ) );
-            $array    = $this->inventoryArray->getInventoryArrayForProductId( $pid, $from, $to );
+            $array    = $this->inventoryArray->getInventoryArrayForProductId( $pid, $from, $to, $exclude );
             foreach ( $rows as $row ) {
                 $booked = (int) $inventory->getBookedQty( $pid, $row->s, $row->e, [], $array );
                 if ( $booked > $capacity ) {
@@ -471,10 +774,19 @@ class Order {
          * @param array[]   $clashes
          * @param \WC_Order $order
          */
-        $clashes = (array) apply_filters( 'sibooking_order_booking_clashes', $clashes, $order );
-        if ( ! $clashes ) {
-            return;
-        }
+        return $exclude ? $clashes : (array) apply_filters( 'sibooking_order_booking_clashes', $clashes, $order );
+    }
+
+    /**
+     * A clash that is not refused (refusesCheckout()): a write outside a checkout, a paid order,
+     * the customer's own earlier unpaid order. The order is kept -- the customer may already have
+     * paid -- and flagged: an order note, an admin email, and on-hold instead of processing when
+     * the payment completes (the owner's default for §7 Q1).
+     *
+     * @param \WC_Order $order
+     * @param array[]   $clashes clashes()
+     */
+    private function checkForClash( $order, array $clashes ) {
         $order->update_meta_data( self::CLASH_META, $clashes );
         $order->save_meta_data();
         $names = [];
@@ -502,7 +814,9 @@ class Order {
     }
 
     /**
-     * A paid order that clashed goes on hold instead of processing (see checkForClash()).
+     * A paid order that clashed goes on hold instead of processing (see checkForClash()). An
+     * order whose only record is a staff override is not held: staff chose it on purpose
+     * (Model\Overbooking::holds()).
      *
      * @param string         $status
      * @param int            $order_id
@@ -511,7 +825,7 @@ class Order {
      */
     public function hold_clashed_order( $status, $order_id, $order = null ) {
         $order = $order instanceof \WC_Order ? $order : wc_get_order( $order_id );
-        return ( $order && $order->get_meta( self::CLASH_META ) ) ? 'on-hold' : $status;
+        return ( $order && \Sibooking\Model\Overbooking::holds( $order->get_meta( self::CLASH_META ) ) ) ? 'on-hold' : $status;
     }
 
     /**

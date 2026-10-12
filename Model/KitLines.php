@@ -243,6 +243,26 @@ final class KitLines {
     }
 
     /**
+     * The products a composite's component offers for a part (the component's options, the
+     * part's own among them), from the live composite; [] for a bundle's part (a bundled item is
+     * one product) or when the composite or its component is gone. The swap dialog suggests
+     * them first (Model\ItemSwap, MVP-08).
+     *
+     * @param \WC_Order_Item_Product $part
+     * @return int[] product ids
+     */
+    public function componentOptions( \WC_Order_Item_Product $part ) {
+        if ( '' === (string) $part->get_meta( self::KEYS[ self::COMPOSITE ]['id'], true ) ) {
+            return [];
+        }
+        $config = $this->partConfig( $part );
+        if ( ! $config || ! is_callable( [ $config, 'get_options' ] ) ) {
+            return [];
+        }
+        return array_values( array_unique( array_filter( array_map( 'intval', (array) $config->get_options() ) ) ) );
+    }
+
+    /**
      * The line names of the rented parts with their quantities: "Kayak × 2, Paddle set × 2".
      *
      * @param \WC_Order_Item_Product[]|null $parts default the rented parts

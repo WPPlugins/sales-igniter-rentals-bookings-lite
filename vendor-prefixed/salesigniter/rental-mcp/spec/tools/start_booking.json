@@ -1,0 +1,116 @@
+{
+  "name": "start_booking",
+  "title": "Start a booking",
+  "description": "A booking link for these dates: it opens the shop with the product, dates and quantity filled in, where the shopper checks extras and pays. Where the shop holds dates, they are held until `hold_expires_at`. Takes no payment and books nothing until the shopper checks out.",
+  "audience": "storefront",
+  "scopes": [
+    "rentals:read"
+  ],
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "title": "Start a booking"
+  },
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "product_id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "description": "The product id, as returned by search_rentals."
+      },
+      "start": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2})?$",
+        "description": "Start in the shop's time zone: YYYY-MM-DD, or YYYY-MM-DDTHH:MM when the product takes times."
+      },
+      "end": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2})?$",
+        "description": "End in the shop's time zone (the return day for date rentals, the check-out day for nights): YYYY-MM-DD, or YYYY-MM-DDTHH:MM."
+      },
+      "quantity": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 999,
+        "default": 1,
+        "description": "How many units (default 1)."
+      },
+      "location": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100,
+        "description": "Optional pick-up location id from list_rental_locations."
+      },
+      "guests": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 999,
+        "description": "Optional party size, for products priced or limited by guests."
+      }
+    },
+    "required": [
+      "product_id",
+      "start",
+      "end"
+    ],
+    "additionalProperties": false
+  },
+  "outputSchema": {
+    "type": "object",
+    "properties": {
+      "product_id": {
+        "type": "string"
+      },
+      "start": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2})?$"
+      },
+      "end": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2})?$"
+      },
+      "quantity": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "booking_url": {
+        "type": "string",
+        "format": "uri"
+      },
+      "held": {
+        "type": "boolean"
+      },
+      "hold_expires_at": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "format": "date-time"
+      },
+      "instructions": {
+        "type": "string",
+        "maxLength": 300
+      }
+    },
+    "required": [
+      "product_id",
+      "start",
+      "end",
+      "quantity",
+      "booking_url",
+      "held",
+      "hold_expires_at",
+      "instructions"
+    ],
+    "additionalProperties": false
+  },
+  "x-rental-mcp": {
+    "contract": 1,
+    "rate_cost": 2,
+    "write": false
+  }
+}

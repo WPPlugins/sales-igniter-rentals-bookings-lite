@@ -22,6 +22,7 @@ $sibooking_booking_data['i18n'] = [
     'loadFailed' => __( 'Could not load this day', 'sales-igniter-rentals-bookings-lite' ),
     'copied'     => __( 'ICS link copied', 'sales-igniter-rentals-bookings-lite' ),
     'copy'       => __( 'Copy', 'sales-igniter-rentals-bookings-lite' ),
+    'resetAsk'   => __( 'Make a new ICS feed link? The current link stops working: calendars subscribed to it stop updating until they are given the new one.', 'sales-igniter-rentals-bookings-lite' ),
     'manual'     => __( 'Manual booking', 'sales-igniter-rentals-bookings-lite' ),
     'due'        => __( 'due', 'sales-igniter-rentals-bookings-lite' ),
     'close'      => __( 'Close', 'sales-igniter-rentals-bookings-lite' ),
@@ -49,10 +50,20 @@ $sibooking_ics_url = add_query_arg(
     ],
     get_site_url()
 );
+$sibooking_ics_reset = \Sibooking\Includes\CsvIcsExport::can_reset();
 ?>
 <div class="wrap sib-wrap">
     <h1 class="wp-heading-inline"><?php esc_html_e('Bookings Calendar','sales-igniter-rentals-bookings-lite') ?></h1>
     <hr class="wp-header-end">
+    <?php if ( \Sibooking\Includes\CsvIcsExport::just_reset() ) : ?>
+    <div class="notice notice-success"><p><?php esc_html_e( 'The ICS feed has a new link. The old one no longer works: give the new link to the calendars that should keep showing your bookings.', 'sales-igniter-rentals-bookings-lite' ); ?></p></div>
+    <?php endif; ?>
+    <?php if ( $sibooking_ics_reset ) : ?>
+    <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" id="sib-ics-reset" hidden>
+        <input type="hidden" name="action" value="<?php echo esc_attr( \Sibooking\Includes\CsvIcsExport::RESET_ACTION ); ?>">
+        <?php wp_nonce_field( \Sibooking\Includes\CsvIcsExport::RESET_ACTION ); ?>
+    </form>
+    <?php endif; ?>
 
     <?php wp_print_inline_script_tag( 'var sibooking = {}; sibooking.data = ' . wp_json_encode( $sibooking_booking_data ) . ';' ); ?>
 
@@ -84,6 +95,9 @@ $sibooking_ics_url = add_query_arg(
                     <span class="sib-lbl"><?php esc_html_e('ICS feed','sales-igniter-rentals-bookings-lite') ?></span>
                     <input id="icsurl" type="text" dir="ltr" readonly value="<?php echo esc_url( $sibooking_ics_url ); ?>" aria-label="<?php esc_attr_e('ICS subscription URL', 'sales-igniter-rentals-bookings-lite') ?>">
                     <button type="button" class="icsurlbtn" data-clipboard-target="#icsurl"><?php esc_html_e('Copy','sales-igniter-rentals-bookings-lite') ?></button>
+                    <?php if ( $sibooking_ics_reset ) : ?>
+                    <button type="submit" form="sib-ics-reset" data-sib-ics-reset><?php esc_html_e( 'Reset link', 'sales-igniter-rentals-bookings-lite' ); ?></button>
+                    <?php endif; ?>
                 </span>
             </div>
 
@@ -115,6 +129,7 @@ $sibooking_ics_url = add_query_arg(
                 <?php endforeach; ?>
                 <span><?php esc_html_e('Click a day to list the orders','sales-igniter-rentals-bookings-lite') ?></span>
             </div>
+            <p class="sib-ics-help"><?php esc_html_e( 'ICS feed: subscribe to it in Google Calendar, Outlook or Apple Calendar. Anyone with the link can read your bookings; Reset link makes a new one.', 'sales-igniter-rentals-bookings-lite' ); ?></p>
         </div>
     </div>
 </div>

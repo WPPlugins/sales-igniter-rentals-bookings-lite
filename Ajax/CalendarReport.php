@@ -99,6 +99,10 @@ class CalendarReport {
             $customername = '';
             // a booking whose product post has since gone still has to render
             $productTitle = isset($booking->post_title) ? (string) $booking->post_title : '';
+            if ( '' === $productTitle && ! empty( $booking->product_id ) ) {
+                // ... and is named by its order line, "(deleted)" (W-13)
+                $productTitle = \Sibooking\Admin\Ui\Format::productName( $booking->product_id, (int) $booking->order_id, (int) ( $booking->item_id ?? 0 ) );
+            }
             $labelPrefix = '';
             $title = $booking->quantity . ' x ' . $productTitle;
 
@@ -346,7 +350,7 @@ class CalendarReport {
                 'order_id' => $b->order_id ? (int) $b->order_id : null,
                 'order_url'=> $url,
                 'customer' => $customer,
-                'product'  => $b->product_name ?: sprintf( /* translators: %d: product id */ __( 'Product #%d', 'sales-igniter-rentals-bookings-lite' ), $b->product_id ),
+                'product'  => $b->product_name ?: \Sibooking\Admin\Ui\Format::productName( $b->product_id, (int) $b->order_id, (int) ( $b->item_id ?? 0 ) ),
                 'quantity' => (int) $b->quantity,
                 'due'      => date_i18n( wc_date_format(), strtotime( $b->end_datetime ) ),
             ];
@@ -446,7 +450,11 @@ class CalendarReport {
             $to   = $item->get_meta( 'sibooking-to' );
             $period = $from ? '<span class="sib-om-when">' . esc_html( date_i18n( wc_date_format(), strtotime( $from ) ) ) . ' <span class="sib-muted">' . esc_html( date_i18n( wc_time_format(), strtotime( $from ) ) ) . '</span><br>→ ' . esc_html( date_i18n( wc_date_format(), strtotime( $to ) ) ) . ' <span class="sib-muted">' . esc_html( date_i18n( wc_time_format(), strtotime( $to ) ) ) . '</span></span>' : '<span class="sib-muted">—</span>';
             $edit = $item->get_product_id() ? get_edit_post_link( $item->get_product_id(), 'raw' ) : '';
-            $html .= '<tr><td>' . ( $edit ? '<a href="' . esc_url( $edit ) . '">' . esc_html( $item->get_name() ) . '</a>' : esc_html( $item->get_name() ) ) . ( $from ? '' : '<span class="sib-om-tag">' . esc_html__( 'not a rental', 'sales-igniter-rentals-bookings-lite' ) . '</span>' ) . '</td><td>' . $period . '</td><td class="sib-r sib-mono">×' . (int) $item->get_quantity() . '</td><td class="sib-r sib-mono">' . wp_kses_post( wc_price( $item->get_total(), [ 'currency' => $order->get_currency() ] ) ) . '</td></tr>';
+            // another product for the same dates (MVP-08): the order screen opens its swap dialog on this line
+            $swap = $from && $item instanceof \WC_Order_Item_Product && true === \Sibooking\Model\ItemSwap::swappable( $order, $item )
+                ? ' <a class="sib-om-swap" href="' . esc_url( \Sibooking\Includes\AdminOrderSwap::url( $order, $item->get_id() ) ) . '">' . esc_html__( 'Swap item', 'sales-igniter-rentals-bookings-lite' ) . '</a>'
+                : '';
+            $html .= '<tr><td>' . ( $edit ? '<a href="' . esc_url( $edit ) . '">' . esc_html( $item->get_name() ) . '</a>' : esc_html( $item->get_name() ) ) . ( $from ? '' : '<span class="sib-om-tag">' . esc_html__( 'not a rental', 'sales-igniter-rentals-bookings-lite' ) . '</span>' ) . $swap . '</td><td>' . $period . '</td><td class="sib-r sib-mono">×' . (int) $item->get_quantity() . '</td><td class="sib-r sib-mono">' . wp_kses_post( wc_price( $item->get_total(), [ 'currency' => $order->get_currency() ] ) ) . '</td></tr>';
         }
         $html  .= '</tbody></table>';
         $html  .= '<footer class="sib-om-foot"><div class="sib-om-total">' . esc_html__( 'Order total', 'sales-igniter-rentals-bookings-lite' ) . ' <strong>' . wp_kses_post( $order->get_formatted_order_total() ) . '</strong>' . ( $order->get_payment_method_title() ? ' <span class="sib-muted">· ' . esc_html( $order->get_payment_method_title() ) . '</span>' : '' ) . '</div>';

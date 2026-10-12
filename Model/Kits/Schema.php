@@ -107,7 +107,7 @@ class Schema {
 		foreach ( (array) ( $data['palette'] ?? [] ) as $role => $hex ) {
 			if ( ! is_string( $hex ) || ! preg_match( '/^#[0-9a-fA-F]{6}$/', $hex ) ) {
 				/* translators: %s: a palette role such as "primary" */
-				$e[] = sprintf( __( 'Palette colour "%s" must be a #rrggbb value.', 'sales-igniter-rentals-bookings-lite' ), $role );
+				$e[] = sprintf( __( 'Palette color "%s" must be a #rrggbb value.', 'sales-igniter-rentals-bookings-lite' ), $role );
 			}
 		}
 		return $e;

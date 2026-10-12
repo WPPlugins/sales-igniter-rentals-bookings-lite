@@ -70,6 +70,27 @@ final class Config {
     }
 
     /**
+     * Whether a product follows the store's setting behind one of its "Use the store's ..."
+     * switches (`sibooking_use_default_*`, `use_default_store_closed_days__holidays`): yes
+     * unless the switch was saved off. A product whose switch was never saved -- made by a
+     * script, an import, the REST API or Theme Import / Export -- follows the store, as its
+     * editor shows it (the switches default to on). Only an explicit off means the product's
+     * own values (W-03: such products ignored the store's calendar limits). No product (a
+     * catalogue-wide question) is the store's.
+     *
+     * @param string   $name   the switch's field name
+     * @param int|null $postId the product whose fields hold the switch
+     * @return bool
+     */
+    public static function useDefault( $name, $postId ) {
+        if ( ! $postId ) {
+            return true;
+        }
+        $value = self::field( $name, $postId );
+        return null === $value || '' === $value || (bool) $value;
+    }
+
+    /**
      * PERF-06: the first setting read of a request loads every Rentals > Settings value and
      * its ACF field reference (`options_<name>`, `_options_<name>`, a group's sub fields) in
      * one query. ACF stores settings as options that are not autoloaded, so without an

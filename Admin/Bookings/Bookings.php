@@ -169,7 +169,14 @@ class Bookings extends \WP_List_Table {
         $actions           = array();
         $actions['edit']   = sprintf( '<a href="%s" data-id="%d" title="%s">%s</a>', admin_url( 'admin.php?page=sibooking-bookings-edit&action=edit&id=' . $item->booking_id ), $item->booking_id, __( 'Edit this booking', 'sales-igniter-rentals-bookings-lite' ), __( 'Edit', 'sales-igniter-rentals-bookings-lite' ) );
         $actions['delete'] = sprintf( '<a href="%s" class="submitdelete" data-id="%d" title="%s">%s</a>', admin_url( 'admin.php?page=sibooking-bookings&action=delete&booking_id=' . $item->booking_id ), $item->booking_id, __( 'Delete this booking', 'sales-igniter-rentals-bookings-lite' ), __( 'Delete', 'sales-igniter-rentals-bookings-lite' ) );
-        return Format::when( $item->start_datetime ) . '<span class="sib-sub sib-mono">#' . (int) $item->booking_id . '</span>' . $this->row_actions( $actions );
+        // on a phone the other columns are hidden: what, how many, its state and until when (W-19)
+        $until = ! empty( $item->end_datetime ) && '0000-00-00 00:00:00' !== $item->end_datetime
+            ? '<span class="sib-mono">' . esc_html( sibooking_onward_arrow() . ' ' . date_i18n( wc_date_format(), strtotime( $item->end_datetime ) ) ) . '</span>'
+            : '';
+        $line  = Format::booking_state_pill( $item )
+            . '<span>' . Format::product( $item->product_id, (int) $item->order_id, (int) ( $item->item_id ?? 0 ) ) . ' <span class="sib-mono">&times;' . (int) $item->quantity . '</span></span>'
+            . $until;
+        return Format::when( $item->start_datetime ) . '<span class="sib-sub sib-mono">#' . (int) $item->booking_id . '</span>' . $this->shell_phone_line( $line ) . $this->row_actions( $actions );
     }
 
 
@@ -190,7 +197,7 @@ class Bookings extends \WP_List_Table {
     }
 
     function column_product_id( $item ) {
-        return Format::product( $item->product_id );
+        return Format::product( $item->product_id, (int) $item->order_id, (int) ( $item->item_id ?? 0 ) );
     }
 
     function column_order_id( $item ) {

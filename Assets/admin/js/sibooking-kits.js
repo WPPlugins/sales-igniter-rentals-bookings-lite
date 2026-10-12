@@ -1,4 +1,4 @@
-/* Rentals > Theme Import / Export: confirm a package delete, keep the "front page" option tied to the homepage step,
+/* Theme Import / Export (Rentals > Settings > Advanced): confirm a package delete, keep the "front page" option tied to the homepage step,
    and ask for a licence note before exporting photos. No dependencies. */
 ( function () {
 	'use strict';

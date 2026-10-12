@@ -1,0 +1,247 @@
+{
+  "name": "quote_rental_price",
+  "title": "Quote a rental price",
+  "description": "The exact price the cart will charge for these dates and this quantity, from the shop's pricing engine: the total, its lines (rates, fees, discounts), any deposit and what was billed (e.g. 3 days). Prices only; it does not check stock (use check_availability).",
+  "audience": "storefront",
+  "scopes": [
+    "rentals:read"
+  ],
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false,
+    "title": "Quote a rental price"
+  },
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "product_id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "description": "The product id, as returned by search_rentals."
+      },
+      "start": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2})?$",
+        "description": "Start in the shop's time zone: YYYY-MM-DD, or YYYY-MM-DDTHH:MM when the product takes times."
+      },
+      "end": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2})?$",
+        "description": "End in the shop's time zone (the return day for date rentals, the check-out day for nights): YYYY-MM-DD, or YYYY-MM-DDTHH:MM."
+      },
+      "quantity": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 999,
+        "default": 1,
+        "description": "How many units (default 1)."
+      },
+      "location": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100,
+        "description": "Optional pick-up location id from list_rental_locations."
+      },
+      "guests": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 999,
+        "description": "Optional party size, for products priced or limited by guests."
+      }
+    },
+    "required": [
+      "product_id",
+      "start",
+      "end"
+    ],
+    "additionalProperties": false
+  },
+  "outputSchema": {
+    "type": "object",
+    "properties": {
+      "product_id": {
+        "type": "string"
+      },
+      "start": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2})?$"
+      },
+      "end": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2})?$"
+      },
+      "quantity": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "total": {
+        "type": "object",
+        "description": "An amount of money: a decimal string, the ISO 4217 currency and the amount in minor units.",
+        "properties": {
+          "amount": {
+            "type": "string",
+            "pattern": "^-?\\d+(\\.\\d+)?$"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "minor": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "amount",
+          "currency",
+          "minor"
+        ],
+        "additionalProperties": false
+      },
+      "lines": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "rate",
+                "fee",
+                "discount",
+                "tax",
+                "deposit",
+                "other"
+              ]
+            },
+            "label": {
+              "type": "string",
+              "maxLength": 120
+            },
+            "amount": {
+              "type": "object",
+              "description": "An amount of money: a decimal string, the ISO 4217 currency and the amount in minor units.",
+              "properties": {
+                "amount": {
+                  "type": "string",
+                  "pattern": "^-?\\d+(\\.\\d+)?$"
+                },
+                "currency": {
+                  "type": "string",
+                  "pattern": "^[A-Z]{3}$"
+                },
+                "minor": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "amount",
+                "currency",
+                "minor"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "kind",
+            "label",
+            "amount"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "deposit": {
+        "anyOf": [
+          {
+            "type": "object",
+            "description": "An amount of money: a decimal string, the ISO 4217 currency and the amount in minor units.",
+            "properties": {
+              "amount": {
+                "type": "string",
+                "pattern": "^-?\\d+(\\.\\d+)?$"
+              },
+              "currency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              },
+              "minor": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "amount",
+              "currency",
+              "minor"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "billable": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "unit": {
+                "enum": [
+                  "minute",
+                  "hour",
+                  "day",
+                  "night",
+                  "week",
+                  "month"
+                ]
+              }
+            },
+            "required": [
+              "value",
+              "unit"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "tax_included": {
+        "type": [
+          "boolean",
+          "null"
+        ]
+      },
+      "location": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "product_id",
+      "start",
+      "end",
+      "quantity",
+      "total",
+      "lines",
+      "deposit",
+      "billable",
+      "tax_included",
+      "location"
+    ],
+    "additionalProperties": false
+  },
+  "x-rental-mcp": {
+    "contract": 1,
+    "rate_cost": 2,
+    "write": false
+  }
+}

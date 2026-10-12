@@ -36,10 +36,13 @@
 .sib-od-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding-bottom:10px;border-bottom:1px solid var(--sib-line);font-size:13px}
 .sib-od-head strong{font-weight:600}
 .sib-od-hint{color:var(--sib-accent-ink);font-size:12px;font-weight:500}
-.sib-od-legend{margin-inline-start:auto;display:inline-flex;align-items:center;gap:5px 6px;font-size:11.5px;color:var(--sib-ink-3)}
-.sib-od-sw{width:11px;height:11px;border-radius:3px;border:1px solid var(--sib-line-strong);display:inline-block;margin-inline-start:8px}
+.sib-od-legend{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin:4px 2px 2px;font-size:11.5px;color:var(--sib-ink-2)}
+.sib-od-legend>span{display:inline-flex;align-items:center;gap:5px;margin-inline-end:10px}
+.sib-od-sw{width:12px;height:12px;border-radius:3px;border:1px solid var(--sib-line-strong);display:inline-block;flex:none}
+.sib-od-sw-avail{background:var(--sib-surface)}
+.sib-od-sw-part{background:var(--sib-surface) radial-gradient(circle,var(--sib-warn) 0 2px,transparent 2.5px)}
+.sib-od-sw-full{background:var(--sib-crit-bg) radial-gradient(circle,var(--sib-crit) 0 2px,transparent 2.5px);border-color:var(--sib-crit-line)}
 .sib-od-sw-cur{background:var(--sib-accent-soft);border-color:var(--sib-accent-line)}
-.sib-od-sw-full{background:var(--sib-util-1);border-color:var(--sib-util-2)}
 .sib-od-sw-closed{background:repeating-linear-gradient(135deg,var(--sib-closed) 0 3px,#fff 3px 6px)}
 
 .sib-od-cals{display:flex;flex-wrap:wrap;gap:16px 22px;padding:12px 0 4px}
@@ -65,8 +68,13 @@
 .sib-od-cal .flatpickr-day.sib-od-inrange{background:var(--sib-accent-soft);border-color:var(--sib-accent-soft);color:var(--sib-accent-ink)}
 .sib-od-cal .flatpickr-day.selected,.sib-od-cal .flatpickr-day.selected:hover{background:var(--sib-accent);border-color:var(--sib-accent);color:#fff;font-weight:600}
 .sib-od-cal .flatpickr-day.flatpickr-disabled,.sib-od-cal .flatpickr-day.flatpickr-disabled:hover{color:var(--sib-ink-3);opacity:.55}
-.sib-od-cal .flatpickr-day.sib-od-full,.sib-od-cal .flatpickr-day.sib-od-full:hover{background:var(--sib-util-1);border-color:var(--sib-util-1);color:var(--sib-util-3);opacity:1;text-decoration:line-through;cursor:not-allowed}
-.sib-od-cal .flatpickr-day.sib-od-closed,.sib-od-cal .flatpickr-day.sib-od-closed:hover{background:repeating-linear-gradient(135deg,var(--sib-closed) 0 3px,#fff 3px 6px);border-color:var(--sib-line);color:var(--sib-ink-3);opacity:1;cursor:not-allowed}
+/* MVP-10: "not available" is red (a light red day, a dark red number, a red dot) and never struck
+   through, greyed or faded, which read as disabled: it is an ordinary day staff can pick. A day
+   other orders have partly booked (a product with several units) has an amber dot. */
+.sib-od-cal .flatpickr-day.sib-od-part{background-image:radial-gradient(circle at 50% 86%,var(--sib-warn) 0 2px,transparent 2.5px)}
+.sib-od-cal .flatpickr-day.sib-od-full,.sib-od-cal .flatpickr-day.sib-od-full:hover{background:var(--sib-crit-bg) radial-gradient(circle at 50% 86%,var(--sib-crit) 0 2px,transparent 2.5px);border-color:var(--sib-crit-line);color:var(--sib-crit);opacity:1;text-decoration:none;cursor:pointer}
+.sib-od-cal .flatpickr-day:focus-visible{outline:2px solid var(--sib-accent-ink);outline-offset:1px}
+.sib-od-cal .flatpickr-day.sib-od-closed,.sib-od-cal .flatpickr-day.sib-od-closed:hover{background:repeating-linear-gradient(135deg,var(--sib-closed) 0 3px,#fff 3px 6px);border-color:var(--sib-line);color:var(--sib-ink-3);opacity:1;cursor:pointer}
 .sib-od-cal .flatpickr-day.prevMonthDay,.sib-od-cal .flatpickr-day.nextMonthDay{color:var(--sib-ink-3);opacity:.5}
 
 /* result + actions */
@@ -101,6 +109,36 @@
 .sib-od-kit{margin:10px 0 0;font-size:12.5px;color:var(--sib-ink-2)}
 .sib-od-kit-drift{margin:8px 0 0;padding:6px 10px;border-radius:7px;background:var(--sib-warn-bg);border:1px solid #EAD9A9;color:var(--sib-warn);font-size:12.5px}
 .sib-od-kit-prices{margin-top:4px;font-size:12px}
+
+/* MVP-03: the order screen informs, it never blocks. Sold-out days and busy times stay
+   selectable; a range the stock cannot cover gets a warning and one confirm. */
+.sib-od-cal .flatpickr-day.sib-od-full.selected,.sib-od-cal .flatpickr-day.sib-od-full.selected:hover{background:var(--sib-accent);border-color:var(--sib-accent);color:#fff;text-decoration:none;box-shadow:0 0 0 2px var(--sib-crit)}
+.sib-od-cal .flatpickr-day.sib-od-closed.selected,.sib-od-cal .flatpickr-day.sib-od-closed.selected:hover{background:var(--sib-accent);border-color:var(--sib-accent);color:#fff;text-decoration:none}
+.sib-od-clash{font-size:11.5px;color:var(--sib-crit);background:var(--sib-crit-bg);border:1px solid var(--sib-crit-line);border-radius:7px;padding:2px 8px}
+.sib-od-warn{margin:0 0 8px;padding:8px 12px;border-radius:7px;background:var(--sib-warn-bg);border:1px solid #EAD9A9;color:var(--sib-warn)}
+.sib-od-warn p{margin:0 0 6px}
+.sib-od-warn b{color:var(--sib-crit)}
+.sib-od-warn-list{margin:0 0 6px;padding-inline-start:18px;list-style:disc;color:var(--sib-ink)}
+.sib-od-warn-list li{margin:0 0 2px}
+.sib-od-state{font-size:11px;font-weight:600;border-radius:999px;padding-block:1px;padding-inline:8px;background:var(--sib-surface-2);color:var(--sib-ink-3);border:1px solid var(--sib-line)}
+.sib-od-state--up{background:var(--sib-util-1);color:var(--sib-util-3);border-color:transparent}
+.sib-od-state--out{background:var(--sib-warn-bg);color:var(--sib-warn);border-color:transparent}
+.sib-od-state--bad{background:var(--sib-crit-bg);color:var(--sib-crit);border-color:transparent}
+.sib-od-state--ok{background:var(--sib-ok-bg);color:var(--sib-ok);border-color:transparent}
+.sib-od-over{font-size:11px;font-weight:600;color:#fff;background:var(--sib-crit);border-radius:999px;padding:1px 8px}
+.sib-od-override{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--sib-ink)}
+.sib-od-override input{margin:0}
+.sib-od-quote{display:inline-block;padding:6px 10px;border-radius:7px;background:var(--sib-surface-2);border:1px solid var(--sib-line);color:var(--sib-ink)}
+.sib-od-slots{display:flex;flex-wrap:wrap;gap:4px;margin:6px 2px 0;max-width:308px}
+.sib-od-slot{min-width:60px;padding:3px 6px;border:1px solid var(--sib-line-strong);border-radius:6px;background:var(--sib-surface);color:var(--sib-ink);font:inherit;font-size:11.5px;cursor:pointer}
+.sib-od-slot:hover{border-color:var(--sib-accent)}
+.sib-od-slot:focus-visible{outline:2px solid var(--sib-accent);outline-offset:1px}
+.sib-od-slot--busy{background:var(--sib-crit-bg);border-color:var(--sib-crit-line);color:var(--sib-crit)}
+.sib-od-slot--busy::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--sib-crit);margin-inline-end:4px;vertical-align:middle}
+.sib-od-slot.is-picked{background:var(--sib-accent);border-color:var(--sib-accent);color:#fff}
+.sib-od-slot--busy.is-picked{border-color:var(--sib-accent);box-shadow:0 0 0 2px var(--sib-crit)}
+.sib-od-slot--busy.is-picked::before{background:#fff}
+.sib-od-slot[disabled]{opacity:.45;cursor:default}
 
 /* a phone: WooCommerce's items table is wider than the screen and scrolls sideways
    (.woocommerce_order_items_wrapper); the editor keeps to the screen's width and stays in view */

@@ -14,10 +14,15 @@ namespace Sibooking\Admin\Ui;
  *   shell_filters(): array                      optional, [ ['label','url','current'=>bool,'count'=>int], ... ]
  *   shell_primary(): array|null                 optional, ['label','url'] rendered as the orange button
  *   shell_bulk_labels(): array                  optional, action => button label overrides
+ *   shell_bulk_primary(): string                optional, the bulk action shown as the orange
+ *                                               button of the selection bar (the screen's main job)
  *   shell_footer(): string                      optional HTML below the table (hints, submit)
  *   shell_footer_script(): string               optional JavaScript printed after the footer
  *   shell_title_help(): string                  optional HTML beside the title (a help tooltip)
  *   shell_extra_toolbar(): string               optional HTML appended to the toolbar
+ *
+ * shell_phone_line( $html ) wraps a short line (product, state, dates) that a screen prints in
+ * its primary column: shown on narrow screens only, where WordPress hides every other column.
  *
  * Every HTML fragment a screen hands over (those four, shell_selbar_extra() and the
  * $hidden fields) is printed through wp_kses() with shell_allowed_html(): form
@@ -33,10 +38,24 @@ trait ListShell {
     protected function shell_filters() { return []; }
     protected function shell_primary() { return null; }
     protected function shell_bulk_labels() { return []; }
+    /** The bulk action that is this screen's main job ("send" on the Send screen), styled primary. */
+    protected function shell_bulk_primary() { return ''; }
     protected function shell_footer() { return ''; }
     /** Optional HTML rendered inside the <h1>, after the title. Escaped by the caller. */
     protected function shell_title_help() { return ''; }
     protected function shell_extra_toolbar() { return ''; }
+
+    /**
+     * A row's line for narrow screens, printed in the primary column (W-19: below 783px
+     * WordPress hides the other columns, and a row said only "8146" or a date). Hidden on
+     * wider screens (sibooking-admin.css).
+     *
+     * @param string $html escaped HTML: pills, names, dates
+     * @return string
+     */
+    protected function shell_phone_line( $html ) {
+        return '' === $html ? '' : '<div class="sib-phone-line">' . $html . '</div>';
+    }
     /** Optional JavaScript (no <script> tag) printed after the footer with wp_print_inline_script_tag(). */
     protected function shell_footer_script() { return ''; }
     protected function shell_search_placeholder() { return __( 'Search', 'sales-igniter-rentals-bookings-lite' ); }
@@ -63,6 +82,7 @@ trait ListShell {
         $labels  = $this->shell_bulk_labels();
         $extra   = $this->shell_extra_toolbar();
         $footer  = $this->shell_footer();
+        $kept    = $this->shell_kept_fields();
         ?>
         <div class="wrap sib-wrap">
             <h1 class="wp-heading-inline"><?php echo esc_html( $this->shell_title() ); ?></h1>
@@ -76,17 +96,11 @@ trait ListShell {
             do_action( 'sibooking_admin_shell_notices' );
             ?>
             <div class="sib-panel">
+                <?php // the search has its own GET form (W-07): Enter searches and never submits the list's bulk action ?>
+                <form method="get" id="sib-search-form" role="search" hidden><?php echo wp_kses( $kept, self::shell_allowed_html() ); ?></form>
                 <form method="<?php echo esc_attr( $method ); ?>" id="sib-list-form">
                     <?php echo wp_kses( $hidden, self::shell_allowed_html() ); ?>
-                    <?php // Read-only: the current list filters (sanitised) are carried over into the form; nothing is saved. ?>
-                    <?php // phpcs:disable WordPress.Security.NonceVerification.Recommended -- the current list filters are carried over into the form, read-only ?>
-                    <input type="hidden" name="page" value="<?php echo esc_attr( isset( $_REQUEST['page'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['page'] ) ) : '' ); ?>">
-                    <?php foreach ( [ 'orderby', 'order', 'product_filter', 'sib_state', 'sib_when', 'sib_status' ] as $keep ) :
-                        if ( isset( $_REQUEST[ $keep ] ) && $_REQUEST[ $keep ] !== '' ) : ?>
-                            <input type="hidden" name="<?php echo esc_attr( $keep ); ?>" value="<?php echo esc_attr( sanitize_text_field( wp_unslash( $_REQUEST[ $keep ] ) ) ); ?>">
-                        <?php endif;
-                    endforeach; ?>
-                    <?php // phpcs:enable WordPress.Security.NonceVerification.Recommended ?>
+                    <?php echo wp_kses( $kept, self::shell_allowed_html() ); ?>
 
                     <div class="sib-titlerow">
                         <h1><?php echo esc_html( $this->shell_title() ); ?></h1>
@@ -102,8 +116,9 @@ trait ListShell {
                     <div class="sib-toolbar">
                         <label class="sib-field">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-                            <input type="search" name="s" value="<?php echo esc_attr( $search ); ?>" placeholder="<?php echo esc_attr( $this->shell_search_placeholder() ); ?>" aria-label="<?php esc_attr_e( 'Search', 'sales-igniter-rentals-bookings-lite' ); ?>">
+                            <input type="search" name="s" form="sib-search-form" value="<?php echo esc_attr( $search ); ?>" placeholder="<?php echo esc_attr( $this->shell_search_placeholder() ); ?>" aria-label="<?php esc_attr_e( 'Search', 'sales-igniter-rentals-bookings-lite' ); ?>" data-sib-search>
                         </label>
+                        <button type="submit" form="sib-search-form" class="sib-btn sib-quiet"><?php esc_html_e( 'Search', 'sales-igniter-rentals-bookings-lite' ); ?></button>
                         <?php if ( $filters ) : ?>
                             <div class="sib-seg" role="group" aria-label="<?php esc_attr_e( 'Filter', 'sales-igniter-rentals-bookings-lite' ); ?>">
                                 <?php foreach ( $filters as $f ) : ?>
@@ -124,9 +139,11 @@ trait ListShell {
                     <?php if ( $bulk ) : ?>
                         <div class="sib-selbar" data-label="<?php echo esc_attr( $this->shell_selection_label() ); ?>" hidden>
                             <span class="sib-n"></span>
-                            <?php foreach ( $bulk as $action => $label ) :
-                                $is_delete = $action === 'delete'; ?>
-                                <button type="button" class="sib-btn<?php echo $is_delete ? ' sib-danger' : ''; ?>" data-sib-bulk="<?php echo esc_attr( $action ); ?>"<?php if ( $is_delete ) : ?> data-sib-confirm="<?php esc_attr_e( 'Delete the selected items? This cannot be undone.', 'sales-igniter-rentals-bookings-lite' ); ?>"<?php endif; ?>><?php echo esc_html( isset( $labels[ $action ] ) ? $labels[ $action ] : $label ); ?></button>
+                            <?php $main = (string) $this->shell_bulk_primary();
+                            foreach ( $bulk as $action => $label ) :
+                                $is_delete = $action === 'delete';
+                                $btn_class = $is_delete ? 'sib-btn sib-danger' : ( '' !== $main && $main === (string) $action ? 'sib-btn sib-primary' : 'sib-btn' ); ?>
+                                <button type="button" class="<?php echo esc_attr( $btn_class ); ?>" data-sib-bulk="<?php echo esc_attr( $action ); ?>"<?php if ( $is_delete ) : ?> data-sib-confirm="<?php esc_attr_e( 'Delete the selected items? This cannot be undone.', 'sales-igniter-rentals-bookings-lite' ); ?>"<?php endif; ?>><?php echo esc_html( isset( $labels[ $action ] ) ? $labels[ $action ] : $label ); ?></button>
                             <?php endforeach; ?>
                             <?php echo wp_kses( $this->shell_selbar_extra(), self::shell_allowed_html() ); ?>
                         </div>
@@ -160,24 +177,40 @@ trait ListShell {
                     <?php endforeach; ?>
                 </ul>
             <?php endif; ?>
+            <?php $kept = $this->shell_kept_fields(); ?>
+            <?php // the search box in its own GET form (W-07), so Enter searches and never submits a bulk action ?>
+            <form method="get" id="sib-search-form" role="search">
+                <?php echo wp_kses( $kept, self::shell_allowed_html() ); ?>
+                <?php $this->search_box( __( 'Search', 'sales-igniter-rentals-bookings-lite' ), 'sib-search' ); ?>
+            </form>
             <form method="<?php echo esc_attr( $method ); ?>" id="sib-list-form">
                 <?php echo wp_kses( $hidden, self::shell_allowed_html() ); ?>
-                <?php // Read-only: the current list filters (sanitised) are carried over into the form; nothing is saved. ?>
-                <?php // phpcs:disable WordPress.Security.NonceVerification.Recommended -- the current list filters are carried over into the form, read-only ?>
-                <input type="hidden" name="page" value="<?php echo esc_attr( isset( $_REQUEST['page'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['page'] ) ) : '' ); ?>">
-                <?php foreach ( [ 'orderby', 'order', 'product_filter', 'sib_state', 'sib_when', 'sib_status' ] as $keep ) :
-                    if ( isset( $_REQUEST[ $keep ] ) && $_REQUEST[ $keep ] !== '' ) : ?>
-                        <input type="hidden" name="<?php echo esc_attr( $keep ); ?>" value="<?php echo esc_attr( sanitize_text_field( wp_unslash( $_REQUEST[ $keep ] ) ) ); ?>">
-                    <?php endif;
-                endforeach; ?>
-                <?php // phpcs:enable WordPress.Security.NonceVerification.Recommended ?>
+                <?php echo wp_kses( $kept, self::shell_allowed_html() ); ?>
                 <?php $extra = $this->shell_extra_toolbar(); if ( $extra ) : ?><div class="alignleft actions" style="margin:6px 0"><?php echo wp_kses( $extra, self::shell_allowed_html() ); ?></div><?php endif; ?>
-                <?php $this->search_box( __( 'Search', 'sales-igniter-rentals-bookings-lite' ), 'sib-search' ); ?>
                 <?php $this->display(); ?>
                 <?php $this->shell_print_footer( $this->shell_footer() ); ?>
             </form>
         </div>
         <?php
+    }
+
+    /**
+     * The hidden fields that carry the current list filters (the screen, its sort, product,
+     * state, tab and day) into a form: the list's own form and the search form.
+     *
+     * @return string escaped HTML
+     */
+    protected function shell_kept_fields() {
+        // Read-only: the current list filters (sanitised) are carried over into the forms; nothing is saved.
+        // phpcs:disable WordPress.Security.NonceVerification.Recommended -- the current list filters are carried over into the form, read-only
+        $html = '<input type="hidden" name="page" value="' . esc_attr( isset( $_REQUEST['page'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['page'] ) ) : '' ) . '">';
+        foreach ( [ 'orderby', 'order', 'product_filter', 'sib_state', 'sib_when', 'sib_status', 'sib_date' ] as $keep ) {
+            if ( isset( $_REQUEST[ $keep ] ) && is_string( $_REQUEST[ $keep ] ) && '' !== $_REQUEST[ $keep ] ) {
+                $html .= '<input type="hidden" name="' . esc_attr( $keep ) . '" value="' . esc_attr( sanitize_text_field( wp_unslash( $_REQUEST[ $keep ] ) ) ) . '">';
+            }
+        }
+        // phpcs:enable WordPress.Security.NonceVerification.Recommended
+        return $html;
     }
 
     /** Extra controls inside the selection bar (e.g. a checkbox option). */

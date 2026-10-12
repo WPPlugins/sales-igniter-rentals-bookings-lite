@@ -287,11 +287,7 @@ class FieldGroups {
         if (is_array($keys) && !empty($keys[0]['sibooking_key'])) {
             return (string) $keys[0]['sibooking_key'];
         }
-        // not time-derived: this key is the only thing standing between the
-        // export URL and the shop's bookings
-        $key = wp_generate_password(32, false);
-        update_field('sibooking_ics_export_secure_keys', [ [ 'sibooking_key' => $key ] ], 'option');
-        return $key;
+        return CsvIcsExport::new_key();
     }
 
     /**

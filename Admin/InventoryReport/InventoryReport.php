@@ -21,6 +21,7 @@ $sibooking_booking_data = (new Sibooking\Ajax\InventoryReport())->getInitialData
             <h1><?php esc_html_e('Inventory Report','sales-igniter-rentals-bookings-lite') ?></h1>
             <span class="sib-count" id="sib-inv-count"></span>
         </div>
+        <?php \Sibooking\Admin\AdminMenu::report_nav( 'inventory' ); // Rentals > Reports' tabs, when another report is there ?>
 
         <form id="filters" class="sib-inv-form">
             <div class="sib-toolbar">

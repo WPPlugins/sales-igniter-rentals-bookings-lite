@@ -38,9 +38,57 @@ class DatesCart {
         add_filter( 'woocommerce_order_item_get_formatted_meta_data', [$this, 'localize_dates'], 20, 3 );
         add_filter( 'woocommerce_hidden_order_itemmeta', [$this, 'hide_booking_fields'], 20, 1 );
         add_action('woocommerce_ajax_add_order_item_meta', [$this, 'add_booking_to_admin_order'], 20, 3);
+        add_action('wp_enqueue_scripts', [$this, 'cart_styles']);
     }
 
-    public function add_booking_to_admin_order($itemid, $item, $order){
+    /** The cart and checkout style of a cart with a rental line (cart_styles()). */
+    const CART_CSS = 'dl.variation dd > p:first-child { margin-block-start: 0; }';
+
+    /**
+     * W-22: a line's details in the cart and checkout ("Start Date: November 11, 2026", the end,
+     * the length, the pick-up place) are WooCommerce's floated label beside its value
+     * (dl.variation); a theme that puts space above every paragraph (Twenty Twenty-Five: 1em)
+     * pushed each value a line down, indented under the label. That space goes, on the cart and
+     * checkout pages of a cart that holds a rental (no file: a few bytes inline).
+     */
+    public function cart_styles() {
+        if (!function_exists('is_cart') || !(is_cart() || is_checkout()) || !self::cartHasRental()) {
+            return;
+        }
+        wp_register_style('sibooking-cart-lines', false, [], SIBOOKING_VERSION);
+        wp_enqueue_style('sibooking-cart-lines');
+        wp_add_inline_style('sibooking-cart-lines', self::CART_CSS);
+    }
+
+    /** Whether the shopper's cart holds a line with rental dates. */
+    public static function cartHasRental() {
+        if (!function_exists('WC') || !WC()->cart) {
+            return false;
+        }
+        foreach (WC()->cart->get_cart() as $item) {
+            if (!empty($item['sibooking-from'])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Order screen > Add item(s): a rental line takes the dates of the "Dates for items you add"
+     * box (the WC session's shop-wide dates), and its booking row is written when the order's
+     * items are saved (Includes\AdminOrder).
+     *
+     * When the stock cannot cover those dates (MVP-03), the line is added WITHOUT dates: they are
+     * kept aside on the line (Model\Overbooking::PROPOSED_*, hidden meta) with what the stock
+     * lacks, the line says so, and "Set dates" opens the rental editor on them with the warning,
+     * where staff pick other dates or confirm the overbooking. Nothing is reserved until then, and
+     * nothing is booked over the stock without that confirmation.
+     *
+     * @param int                         $itemid
+     * @param \WC_Order_Item_Product|mixed $item
+     * @param \WC_Order|null               $order
+     */
+    public function add_booking_to_admin_order($itemid, $item, $order = null){
         // another woocommerce_ajax_order_item filter may hand on something else
         if (!$item instanceof \WC_Order_Item_Product) {
             return;
@@ -52,6 +100,14 @@ class DatesCart {
             $fromDateTime = $dates[0] ?? '';
             $toDateTime   = $dates[1] ?? '';
             if(!empty($fromDateTime) && !empty($toDateTime)){
+                $order = $order instanceof \WC_Order ? $order : $item->get_order();
+                $short = $order instanceof \WC_Order ? (new AdminOrderDates())->add_shortfall($order, $item, $fromDateTime, $toDateTime) : null;
+                if ($short) {
+                    wc_add_order_item_meta($itemid, \Sibooking\Model\Overbooking::PROPOSED_FROM, $fromDateTime);
+                    wc_add_order_item_meta($itemid, \Sibooking\Model\Overbooking::PROPOSED_TO, $toDateTime);
+                    wc_add_order_item_meta($itemid, \Sibooking\Model\Overbooking::PROPOSED_WHY, $short['text']);
+                    return;
+                }
                 wc_add_order_item_meta($itemid, 'sibooking-from', $fromDateTime);
                 wc_add_order_item_meta($itemid, 'sibooking-to', $toDateTime);
             }
@@ -495,16 +551,17 @@ class DatesCart {
 
         // key is just for display only, the real key is already added (value)
         if(!$partOfComposite && !$partOfBundle){
+            // the store's date format, as the product page's date pickers word it (W-47)
             $item_data[] = array(
                 'key'     => __( 'Start Date', 'sales-igniter-rentals-bookings-lite' ),
                 'value'   => wc_clean($cart_item['sibooking-from']),
-                'display' => UtilityDate::localizeDate($cart_item['sibooking-from']),
+                'display' => UtilityDate::customerDate($cart_item['sibooking-from']),
             );
 
             $item_data[] = array(
                 'key'     => __( 'End Date', 'sales-igniter-rentals-bookings-lite' ),
                 'value'   => wc_clean($cart_item['sibooking-to']),
-                'display' => UtilityDate::localizeDate( $cart_item['sibooking-to'] )
+                'display' => UtilityDate::customerDate( $cart_item['sibooking-to'] )
             );
 
             /**
@@ -518,6 +575,16 @@ class DatesCart {
             $startEndItemData = apply_filters('sibooking_adjust_startendmeta', array_slice($item_data, -2),$cart_item);
 
             $item_data = array_merge(array_slice($item_data, 0, -2), $startEndItemData);
+
+            // "Length: 2 days" -- what the booking bar said on the product page (W-47)
+            $length = $this->cartLengthText($cart_item);
+            if ('' !== $length) {
+                $item_data[] = [
+                    'key'     => __( 'Length', 'sales-igniter-rentals-bookings-lite' ),
+                    'value'   => $length,
+                    'display' => esc_html($length),
+                ];
+            }
 
             // "Guests: 2 adults, 1 child" -- after the dates, so the filter above still
             // gets exactly the start / end pair it always did
@@ -533,6 +600,35 @@ class DatesCart {
         }
 
         return $item_data;
+    }
+
+    /**
+     * A cart line's rental length ("2 days", "3 nights", "5 hours"), '' when it has none to show.
+     *
+     * @param array $cart_item
+     * @return string
+     */
+    public function cartLengthText($cart_item) {
+        $from = (string) ($cart_item['sibooking-from'] ?? '');
+        $to   = (string) ($cart_item['sibooking-to'] ?? '');
+        if ('' === $from || '' === $to) {
+            return '';
+        }
+        $productId = (int) ($cart_item['product_id'] ?? 0);
+        $pid       = !empty($cart_item['variation_id']) ? (int) $cart_item['variation_id'] : $productId;
+        $useTime   = $productId && \Sibooking\Model\RentalTypes::usesTime(\Sibooking\Model\RentalTypes::of($productId));
+        // a stay of nights has its own "Nights" row (Includes\Stays::cart_dates())
+        $length    = $pid && \Sibooking\Model\Stay::nightly($pid) ? '' : AdminOrderDates::lengthText($from, $to, $useTime, $productId);
+        /**
+         * The "Length" row under a rental's cart and checkout line ("2 days", "3 nights").
+         * '' leaves the row out (a recurring line, whose end date is not a return date).
+         *
+         * @since 1.0.16
+         *
+         * @param string $length
+         * @param array  $cart_item
+         */
+        return (string) apply_filters('sibooking_cart_rental_length', $length, $cart_item);
     }
 
     /**

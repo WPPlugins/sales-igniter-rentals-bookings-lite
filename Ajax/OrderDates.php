@@ -9,7 +9,7 @@ use Sibooking\Includes\AdminOrderDates;
  *
  *   sibooking_order_dates_calendar  order_id, item_id            -> calendar data for the line
  *   sibooking_order_dates_check     + from, to, from_time, to_time (+ guests_*) -> validation + price for a range
- *   sibooking_order_dates_apply     + reprice (0/1)               -> writes the change
+ *   sibooking_order_dates_apply     + reprice (0/1), override (0/1) -> writes the change
  *
  * All three: nonce `sibooking_order_dates` (field `nonce`), capability edit_shop_orders.
  */
@@ -47,6 +47,8 @@ class OrderDates {
             'from_time' => isset( $_POST['from_time'] ) ? sanitize_text_field( wp_unslash( $_POST['from_time'] ) ) : '',
             'to_time'   => isset( $_POST['to_time'] ) ? sanitize_text_field( wp_unslash( $_POST['to_time'] ) ) : '',
             'reprice'   => ! empty( $_POST['reprice'] ),
+            // "Overbook: save anyway" (MVP-03): only a shortfall of stock is overridden
+            'override'  => ! empty( $_POST['override'] ),
         ];
         // the party the order editor posts (guests_guests, guests_adults, ...): a count
         // each, or empty to keep the line's
@@ -102,7 +104,7 @@ class OrderDates {
     public function apply() {
         list( $order, $item, $posted ) = $this->verifiedRequest();
         list( $from, $to )             = $this->range( $item, $posted );
-        $result  = $this->editor->apply( $order, $item, $from, $to, $posted['reprice'], get_current_user_id(), $this->guests( $posted ) );
+        $result  = $this->editor->apply( $order, $item, $from, $to, $posted['reprice'], get_current_user_id(), $this->guests( $posted ), $posted['override'] );
         if ( is_wp_error( $result ) ) {
             $data = (array) $result->get_error_data();
             wp_send_json_error( [ 'message' => $result->get_error_message(), 'errors' => $data['errors'] ?? [ $result->get_error_message() ] ] );

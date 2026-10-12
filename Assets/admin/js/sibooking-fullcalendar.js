@@ -42,6 +42,10 @@
 				this.addEventHandlers();
 				$('#sib-cal-view button').attr('aria-pressed', 'false').filter('[data-view="' + this.view + '"]').attr('aria-pressed', 'true');
 				$('#sib-calendar-panel').toggleClass('sib-view-counts', this.view === 'counts');
+				// a new feed link stops the old one: ask first (W-58)
+				$('[data-sib-ics-reset]').on('click', (e) => {
+					if (!window.confirm(t.resetAsk)) { e.preventDefault(); }
+				});
 				if (window.ClipboardJS) {
 					const cb = new ClipboardJS('.icsurlbtn');
 					cb.on('success', (e) => {

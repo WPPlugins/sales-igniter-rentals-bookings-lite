@@ -99,17 +99,109 @@ class Format {
         return $link;
     }
 
-    /** Product name linked to its edit screen, "(deleted)" when it no longer exists. */
-    public static function product( $product_id ) {
+    /**
+     * Product name linked to its edit screen. A product deleted since is named by the order
+     * line it was booked as ("Harbour kayak (deleted)", W-13), not by its id: pass the row's
+     * order and line when the list has them (see productName()).
+     *
+     * @param int $product_id
+     * @param int $order_id the booking's order, when known
+     * @param int $item_id  the booking's order line, when known
+     */
+    public static function product( $product_id, $order_id = 0, $item_id = 0 ) {
         if ( empty( $product_id ) ) {
             return '<span class="sib-muted">—</span>';
         }
         $product = wc_get_product( $product_id );
         if ( ! $product ) {
-            return '<span class="sib-muted">' . esc_html( sprintf( /* translators: %d: product id */ __( 'Product #%d (deleted)', 'sales-igniter-rentals-bookings-lite' ), $product_id ) ) . '</span>';
+            return '<span class="sib-muted">' . esc_html( self::productName( $product_id, $order_id, $item_id ) ) . '</span>';
         }
         $edit_id = $product->is_type( 'variation' ) ? $product->get_parent_id() : $product->get_id();
         return sprintf( '<a href="%s">%s</a>', esc_url( get_edit_post_link( $edit_id, 'raw' ) ), esc_html( $product->get_name() ) );
+    }
+
+    /** @var string[] product id => the order line name a deleted product was last booked as */
+    private static $deletedNames = [];
+
+    /**
+     * A product's name as plain text: its own name, or for a product deleted since, the name
+     * of the order line it was sold as plus "(deleted)", or "Product #12 (deleted)" when no
+     * order line names it (W-13: the lists showed "Product #99871" and bare ids).
+     *
+     * The line is the booking's own ($item_id), else the order's line of that product
+     * ($order_id), else the line of that product's latest booking (remembered for the request).
+     *
+     * @param int $product_id
+     * @param int $order_id
+     * @param int $item_id
+     * @return string
+     */
+    public static function productName( $product_id, $order_id = 0, $item_id = 0 ) {
+        $product_id = (int) $product_id;
+        $product    = $product_id ? wc_get_product( $product_id ) : false;
+        if ( $product ) {
+            return (string) $product->get_name();
+        }
+        $name = self::lineName( $product_id, (int) $order_id, (int) $item_id );
+        return '' !== $name
+            /* translators: %s: the product's name as the order line recorded it */
+            ? sprintf( __( '%s (deleted)', 'sales-igniter-rentals-bookings-lite' ), $name )
+            /* translators: %d: product id */
+            : sprintf( __( 'Product #%d (deleted)', 'sales-igniter-rentals-bookings-lite' ), $product_id );
+    }
+
+    /**
+     * The order line name a (deleted) product was booked as, '' when none. @see productName()
+     *
+     * @param bool $latest without a line of this order: the line of the product's latest bookings
+     */
+    private static function lineName( $product_id, $order_id, $item_id, $latest = true ) {
+        if ( $item_id ) {
+            $line = \WC_Order_Factory::get_order_item( $item_id );
+            if ( $line && '' !== (string) $line->get_name() ) {
+                return (string) $line->get_name();
+            }
+        }
+        $order = $order_id ? ( self::$orders[ $order_id ] ?? wc_get_order( $order_id ) ) : false;
+        if ( $order && $product_id ) {
+            foreach ( $order->get_items() as $line ) {
+                if ( $line instanceof \WC_Order_Item_Product && in_array( $product_id, self::lineProductIds( $line ), true ) ) {
+                    return (string) $line->get_name();
+                }
+            }
+        }
+        if ( ! $product_id || ! $latest ) {
+            return '';
+        }
+        if ( ! isset( self::$deletedNames[ $product_id ] ) ) {
+            // the product's latest bookings name it: their own line, or their order's line of it
+            $found = '';
+            $rows  = ( new \Sibooking\Model\Bookings() )->query( [ 'product_id' => $product_id, 'number' => 5, 'orderby' => 'booking_id', 'order' => 'DESC' ] );
+            foreach ( (array) $rows['items'] as $row ) {
+                $found = self::lineName( $product_id, (int) $row->order_id, (int) ( $row->item_id ?? 0 ), false );
+                if ( '' !== $found ) {
+                    break;
+                }
+            }
+            self::$deletedNames[ $product_id ] = $found;
+        }
+        return self::$deletedNames[ $product_id ];
+    }
+
+    /**
+     * The product and variation ids an order line was sold as. A line read back after its
+     * product was deleted says 0 (WooCommerce refuses to set the id of a post that is gone),
+     * so the ids it stored are read too.
+     *
+     * @return int[]
+     */
+    public static function lineProductIds( \WC_Order_Item_Product $line ) {
+        $ids = [ (int) $line->get_product_id(), (int) $line->get_variation_id() ];
+        if ( $line->get_id() ) {
+            $ids[] = (int) wc_get_order_item_meta( $line->get_id(), '_product_id', true );
+            $ids[] = (int) wc_get_order_item_meta( $line->get_id(), '_variation_id', true );
+        }
+        return array_values( array_unique( array_filter( $ids ) ) );
     }
 
     /** Date on the first line, time small on the second, in the store's formats. */

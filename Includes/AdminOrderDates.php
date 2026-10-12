@@ -14,6 +14,7 @@ use Sibooking\Model\InventoryArray;
 use Sibooking\Model\KitLines;
 use Sibooking\Model\Log;
 use Sibooking\Model\OrderLinePrice;
+use Sibooking\Model\Overbooking;
 use Sibooking\Model\PriceCalculation;
 use Sibooking\Model\Guests;
 use Sibooking\Model\StockPool;
@@ -104,18 +105,21 @@ class AdminOrderDates {
         wp_enqueue_style( 'sib-flatpickr-413', SIBOOKING_URL . 'Assets/public/css/flatpickr-4.6.13.css', [], '4.6.13' );
         wp_enqueue_style( 'sibooking-order-dates', SIBOOKING_URL . 'Assets/admin/css/order-dates.css', [ 'sib-flatpickr-413' ], $ver( 'Assets/admin/css/order-dates.css' ) );
         LoadAssets::flatpickr_rtl( 'sibooking-order-dates' );
-        // The "Booking Calendar" box loads flatpickr in the <head>. This editor's copy goes
+        // The "Dates for items you add" box loads flatpickr in the <head>. This editor's copy goes
         // in the footer, is captured as window.sibookingFlatpickr413 and the earlier global is
         // put back, so each keeps the instance it was set up with.
         wp_enqueue_script( 'sib-flatpickr-413', SIBOOKING_URL . 'Assets/public/js/flatpickr-4.6.13.js', [], '4.6.13', true );
         wp_add_inline_script( 'sib-flatpickr-413', 'window.sibookingFlatpickrPrev = window.flatpickr;', 'before' );
         wp_add_inline_script( 'sib-flatpickr-413', 'window.sibookingFlatpickr413 = window.flatpickr; if ( window.sibookingFlatpickrPrev ) { window.flatpickr = window.sibookingFlatpickrPrev; }', 'after' );
         wp_enqueue_script( 'sibooking-order-dates', SIBOOKING_URL . 'Assets/admin/js/order-dates.js', [ 'jquery', 'sib-flatpickr-413' ], $ver( 'Assets/admin/js/order-dates.js' ), true );
+        // who may confirm an overbooking (MVP-13): everyone else sees the banner without the confirm
+        $may = OverbookAccess::allowed();
         wp_localize_script( 'sibooking-order-dates', 'sibookingOrderDates', [
-            'ajax_url' => admin_url( 'admin-ajax.php' ),
-            'nonce'    => wp_create_nonce( self::NONCE ),
-            'field'    => self::FIELD,
-            'i18n'     => [
+            'ajax_url'    => admin_url( 'admin-ajax.php' ),
+            'nonce'       => wp_create_nonce( self::NONCE ),
+            'field'       => self::FIELD,
+            'mayOverbook' => $may,
+            'i18n'        => [
                 'loading'     => __( 'Loading calendar…', 'sales-igniter-rentals-bookings-lite' ),
                 'checking'    => __( 'Checking availability…', 'sales-igniter-rentals-bookings-lite' ),
                 'saving'      => __( 'Saving…', 'sales-igniter-rentals-bookings-lite' ),
@@ -135,10 +139,12 @@ class AdminOrderDates {
                 'current'     => __( 'currently', 'sales-igniter-rentals-bookings-lite' ),
                 'reprice'     => __( 'Update the line total', 'sales-igniter-rentals-bookings-lite' ),
                 'paidNote'    => __( 'The order is paid — totals are left unchanged unless you tick this.', 'sales-igniter-rentals-bookings-lite' ),
-                'legendFull'  => __( 'Fully booked by other orders', 'sales-igniter-rentals-bookings-lite' ),
+                // the legend under the calendars (MVP-10)
+                'legendAvail' => __( 'Available', 'sales-igniter-rentals-bookings-lite' ),
+                'legendPart'  => __( 'Partly booked', 'sales-igniter-rentals-bookings-lite' ),
+                'legendFull'  => $may ? __( 'Fully booked: staff can still book', 'sales-igniter-rentals-bookings-lite' ) : __( 'Fully booked', 'sales-igniter-rentals-bookings-lite' ),
                 'legendClosed'=> __( 'Closed', 'sales-igniter-rentals-bookings-lite' ),
                 'legendOwn'   => __( 'Current dates', 'sales-igniter-rentals-bookings-lite' ),
-                'full'        => __( 'Fully booked by other orders', 'sales-igniter-rentals-bookings-lite' ),
                 'closed'      => __( 'Closed', 'sales-igniter-rentals-bookings-lite' ),
                 'pending'     => __( 'Will be saved with Update', 'sales-igniter-rentals-bookings-lite' ),
                 'unavailable' => __( 'Not available', 'sales-igniter-rentals-bookings-lite' ),
@@ -147,6 +153,32 @@ class AdminOrderDates {
                 'sameDay'     => __( 'Same day', 'sales-igniter-rentals-bookings-lite' ),
                 // a part of a composite or bundle priced individually: its own price for the dates
                 'pricedOwn'   => __( 'priced on its own', 'sales-igniter-rentals-bookings-lite' ),
+                // dates the stock cannot cover: shown like the storefront, but staff may overbook (MVP-03),
+                // when they may (MVP-13)
+                'fullPick'    => $may ? __( 'Fully booked. You can still book it: it will overbook.', 'sales-igniter-rentals-bookings-lite' ) : __( 'Fully booked.', 'sales-igniter-rentals-bookings-lite' ),
+                'fullCount'   => $may
+                    /* translators: 1: units free, 2: units in stock */
+                    ? __( 'Fully booked (%1$s of %2$s free). You can still book it: it will overbook.', 'sales-igniter-rentals-bookings-lite' )
+                    /* translators: 1: units free, 2: units in stock */
+                    : __( 'Fully booked (%1$s of %2$s free).', 'sales-igniter-rentals-bookings-lite' ),
+                /* translators: 1: units free, 2: units in stock */
+                'partCount'   => __( 'Partly booked: %1$s of %2$s free', 'sales-igniter-rentals-bookings-lite' ),
+                'overTitle'   => __( 'Not available: saving this will overbook.', 'sales-igniter-rentals-bookings-lite' ),
+                'overExplain' => __( 'Saving them books more units than you have. The order is then listed with the double bookings, and an order note records who overbooked.', 'sales-igniter-rentals-bookings-lite' ),
+                'overConfirm' => __( 'Overbook: save anyway', 'sales-igniter-rentals-bookings-lite' ),
+                'overbooked'  => __( 'Overbooked', 'sales-igniter-rentals-bookings-lite' ),
+                'overbookedTip' => __( 'Booked over the stock: see the order note.', 'sales-igniter-rentals-bookings-lite' ),
+                'applyOver'   => __( 'Apply and overbook', 'sales-igniter-rentals-bookings-lite' ),
+                // in place of the confirm, for someone who may not overbook (MVP-13)
+                'denied'      => OverbookAccess::denied(),
+                // a rule the dates break (a closed day, the rental length): warned, never blocked
+                'ruleTitle'   => __( 'These dates break the rental rules:', 'sales-igniter-rentals-bookings-lite' ),
+                'ruleConfirm' => __( 'Save these dates anyway', 'sales-igniter-rentals-bookings-lite' ),
+                'applyAnyway' => __( 'Apply anyway', 'sales-igniter-rentals-bookings-lite' ),
+                'times'       => __( 'Times', 'sales-igniter-rentals-bookings-lite' ),
+                'slotBusy'    => $may ? __( 'Booked. You can still book it: it will overbook.', 'sales-igniter-rentals-bookings-lite' ) : __( 'Booked.', 'sales-igniter-rentals-bookings-lite' ),
+                'slotBooked'  => $may ? __( 'booked, picking it overbooks', 'sales-igniter-rentals-bookings-lite' ) : __( 'booked', 'sales-igniter-rentals-bookings-lite' ),
+                'slotOff'     => __( 'Not after the start', 'sales-igniter-rentals-bookings-lite' ),
             ],
         ] );
     }
@@ -188,7 +220,8 @@ class AdminOrderDates {
                 return;
             }
             $words = self::kit_words( $kit->type );
-            echo wp_kses( $this->editor_html( $item, $from, $to, $this->uses_time( $item->get_product_id() ), false, $words['follows'] ), self::editor_allowed_html() );
+            // each included item can be swapped for another (MVP-08), the package line cannot
+            echo wp_kses( $this->editor_html( $item, $from, $to, $this->uses_time( $item->get_product_id() ), false, $words['follows'], '', '', $from !== '' && AdminOrderSwap::can() ), self::editor_allowed_html() );
             return;
         }
         if ( $kit ) {
@@ -209,7 +242,28 @@ class AdminOrderDates {
         $parent   = $product && ( $product->is_type( 'composite' ) || $product->is_type( 'bundle' ) );
         $editable = $bookable && ! $parent && current_user_can( 'edit_shop_orders' );
         $useTime  = $this->uses_time( $item->get_product_id() );
-        echo wp_kses( $this->editor_html( $item, $from, $to, $useTime, $editable ), self::editor_allowed_html() );
+        echo wp_kses( $this->editor_html( $item, $from, $to, $useTime, $editable, '', '', $from === '' ? $this->proposed_why( $item, $useTime ) : '', $editable && $from !== '' && AdminOrderSwap::can() ), self::editor_allowed_html() );
+    }
+
+    /**
+     * Why a line added on this screen has no dates yet: the dates it was added with (the "Dates
+     * for items you add" box) were short of stock, so they were kept aside (Includes\DatesCart).
+     * '' for any other line.
+     *
+     * @return string "Not available on Fri 20 Nov → Sun 22 Nov. Kayak: 1 needed, 0 free. ..."
+     */
+    public function proposed_why( \WC_Order_Item_Product $item, $useTime ) {
+        $from = (string) $item->get_meta( Overbooking::PROPOSED_FROM );
+        $to   = (string) $item->get_meta( Overbooking::PROPOSED_TO );
+        if ( '' === $from || '' === $to ) {
+            return '';
+        }
+        $text = OverbookAccess::allowed()
+            /* translators: 1: the dates the line was added with, 2: what the stock lacks, e.g. "Kayak: 1 needed, 0 free." */
+            ? __( 'Not available on %1$s. %2$s Set dates to pick other dates, or to overbook.', 'sales-igniter-rentals-bookings-lite' )
+            /* translators: 1: the dates the line was added with, 2: what the stock lacks, e.g. "Kayak: 1 needed, 0 free." */
+            : __( 'Not available on %1$s. %2$s Set dates to pick other dates.', 'sales-igniter-rentals-bookings-lite' );
+        return sprintf( $text, $this->short_date( $from, $useTime ) . ' ' . sibooking_onward_arrow() . ' ' . $this->short_date( $to, $useTime ), (string) $item->get_meta( Overbooking::PROPOSED_WHY ) );
     }
 
     /**
@@ -252,8 +306,8 @@ class AdminOrderDates {
     /** What editor_html() builds; the panel inside it is filled in by order-dates.js. */
     public static function editor_allowed_html() {
         return [
-            'div'    => [ 'class' => true, 'hidden' => true, 'data-item' => true, 'data-order' => true, 'data-product' => true, 'data-editable' => true, 'data-kit' => true ],
-            'span'   => [ 'class' => true ],
+            'div'    => [ 'class' => true, 'hidden' => true, 'data-item' => true, 'data-order' => true, 'data-product' => true, 'data-editable' => true, 'data-kit' => true, 'data-proposed' => true ],
+            'span'   => [ 'class' => true, 'title' => true ],
             'strong' => [],
             'button' => [ 'type' => true, 'class' => true ],
             'svg'    => [ 'width' => true, 'height' => true, 'viewbox' => true, 'fill' => true, 'stroke' => true, 'stroke-width' => true, 'stroke-linecap' => true, 'stroke-linejoin' => true, 'aria-hidden' => true ],
@@ -265,11 +319,12 @@ class AdminOrderDates {
     /**
      * @param string $follows a part of a composite or bundle: "follows the composite", shown after its dates
      * @param string $kit     the composite's or bundle's own line: its type (KitLines), for the script
+     * @param string $why     a line added without dates because the stock was short (proposed_why())
      * @return string
      */
-    public function editor_html( \WC_Order_Item_Product $item, $from, $to, $useTime, $editable, $follows = '', $kit = '' ) {
+    public function editor_html( \WC_Order_Item_Product $item, $from, $to, $useTime, $editable, $follows = '', $kit = '', $why = '', $swap = false ) {
         $icon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>';
-        $html  = '<div class="sib-od' . ( $from === '' ? ' sib-od--empty' : '' ) . ( $follows !== '' ? ' sib-od--follows' : '' ) . '" data-item="' . (int) $item->get_id() . '" data-order="' . (int) $item->get_order_id() . '" data-product="' . (int) $item->get_product_id() . '" data-editable="' . ( $editable ? '1' : '0' ) . '"' . ( $kit !== '' ? ' data-kit="' . esc_attr( $kit ) . '"' : '' ) . '>';
+        $html  = '<div class="sib-od' . ( $from === '' ? ' sib-od--empty' : '' ) . ( $follows !== '' ? ' sib-od--follows' : '' ) . '" data-item="' . (int) $item->get_id() . '" data-order="' . (int) $item->get_order_id() . '" data-product="' . (int) $item->get_product_id() . '" data-editable="' . ( $editable ? '1' : '0' ) . '"' . ( $kit !== '' ? ' data-kit="' . esc_attr( $kit ) . '"' : '' ) . ( $why !== '' && $editable ? ' data-proposed="1"' : '' ) . '>';
         $html .= '<div class="sib-od-summary">' . $icon . '<span class="sib-od-text">' . $this->summary_html( $from, $to, $useTime, $item->get_product_id() ) . '</span>';
         // "· 3 guests": the party is part of what was booked (guest mode, Guests tab)
         $guests = \Sibooking\Model\Guests::fromOrderItem( $item );
@@ -279,9 +334,27 @@ class AdminOrderDates {
         if ( $follows !== '' ) {
             $html .= ' <span class="sib-od-follows">' . esc_html( $follows ) . '</span>';
         }
+        if ( $why !== '' ) {
+            $html .= ' <span class="sib-od-clash">' . esc_html( $why ) . '</span>';
+        }
+        // what has happened to the rental since (W-31): Upcoming, In progress, or another
+        // plugin's Out, Overdue, Returned (Model\BookingStates, as on Rentals > Bookings)
+        if ( $from !== '' ) {
+            foreach ( LineStates::of( $item ) as $state ) {
+                $html .= ' <span class="sib-od-state sib-od-state--' . esc_attr( $state[0] ) . '">' . esc_html( $state[1] ) . '</span>';
+            }
+        }
+        // saved over the stock for these dates (MVP-10): a red badge on the line
+        if ( $from !== '' && $follows === '' && Overbooking::lineFlagged( $item ) ) {
+            $html .= ' <span class="sib-od-over" title="' . esc_attr__( 'Booked over the stock: see the order note.', 'sales-igniter-rentals-bookings-lite' ) . '">' . esc_html__( 'Overbooked', 'sales-igniter-rentals-bookings-lite' ) . '</span>';
+        }
         if ( $editable ) {
             $label = $from === '' ? __( 'Set dates', 'sales-igniter-rentals-bookings-lite' ) : __( 'Edit dates', 'sales-igniter-rentals-bookings-lite' );
             $html .= '<button type="button" class="button sib-od-edit">' . esc_html( $label ) . '</button>';
+        }
+        // another product for the same dates (MVP-08, Includes\AdminOrderSwap)
+        if ( $swap ) {
+            $html .= '<button type="button" class="button sib-sw-open">' . esc_html__( 'Swap item', 'sales-igniter-rentals-bookings-lite' ) . '</button>';
         }
         $html .= '</div><div class="sib-od-panel" hidden></div></div>';
         return $html;
@@ -317,6 +390,20 @@ class AdminOrderDates {
 
     /** "2 days", "1 day", "4 hours"; "3 nights" when the product is priced per night (Price::lengthUnit()). */
     public function length_label( $from, $to, $useTime, $productId = 0 ) {
+        return self::lengthText( $from, $to, $useTime, $productId );
+    }
+
+    /**
+     * The rental's length in the storefront's words: the order screen's summary and the
+     * cart's "Length" row (Includes\DatesCart).
+     *
+     * @param string $from     "Y-m-d H:i:s"
+     * @param string $to       "Y-m-d H:i:s" (a date-only end: 00:00 of the return day, or 23:59 of a one-day rental)
+     * @param bool   $useTime  a rental with times of day
+     * @param int    $productId
+     * @return string
+     */
+    public static function lengthText( $from, $to, $useTime, $productId = 0 ) {
         $unit    = $productId ? Price::lengthUnit( $productId ) : 'day';
         $seconds = strtotime( $to ) - strtotime( $from );
         if ( $seconds <= 0 ) {
@@ -408,10 +495,30 @@ class AdminOrderDates {
      * listens; the end action fires however the read ends.
      */
     private function for_line( \WC_Order $order, \WC_Order_Item_Product $item, callable $fn ) {
+        /**
+         * An availability read for one order line begins: the order screen's rental editor, a
+         * line added there, the check after an order save, a reopened order. An add-on that
+         * splits stock (by location, say) answers the reads that follow for the line's own
+         * share, until `sibooking_order_line_end`. Nothing in this plugin listens.
+         *
+         * @since 1.0.9
+         *
+         * @param \WC_Order_Item_Product $item
+         * @param \WC_Order              $order
+         */
         do_action( 'sibooking_order_line_begin', $item, $order );
         try {
             return $fn();
         } finally {
+            /**
+             * The availability read for one order line is over (see `sibooking_order_line_begin`);
+             * fires however the read ended.
+             *
+             * @since 1.0.9
+             *
+             * @param \WC_Order_Item_Product $item
+             * @param \WC_Order              $order
+             */
             do_action( 'sibooking_order_line_end', $item, $order );
         }
     }
@@ -441,6 +548,8 @@ class AdminOrderDates {
             'quantity'        => $qty,
             'stock'           => (int) $data['inventoryQuantity'],
             'full'            => $fullDays,
+            // units other orders hold on each day they book whole (MVP-10: "2 of 3 free", the amber dot)
+            'booked'          => self::booked_days( (array) $data['fullybooked_dates'] ),
             'closed'          => array_values( (array) $data['disabled_dates'] ),
             'closed_start'    => array_values( (array) $data['disabled_dates_start'] ),
             'closed_end'      => array_values( (array) $data['disabled_dates_end'] ),
@@ -458,6 +567,34 @@ class AdminOrderDates {
             'reprice_default' => ! $order->is_paid(),
             'summary'         => $this->summary_html( $from, $to, $useTime, $pid ),
             'guests'          => $this->guest_editor_data( $item ),
+            // a line added with dates the stock could not cover: the editor opens on them
+            'proposed_from'   => $from === '' ? (string) $item->get_meta( Overbooking::PROPOSED_FROM ) : '',
+            'proposed_to'     => $from === '' ? (string) $item->get_meta( Overbooking::PROPOSED_TO ) : '',
+            // a rental with times: the reservations in the way, for the times the script marks
+            // busy as the storefront's slot grid does (sibookingCalendarRules.js slotsFor())
+            'rules'           => $useTime ? [ [ 'qty' => $qty, 'data' => self::slot_rules( $data, (array) $data['inventoryArray'], (int) $data['inventoryQuantity'], (int) ( $data['turnoverBeforeMinutes'] ?? 0 ), (int) ( $data['turnoverAfterMinutes'] ?? 0 ) ) ] ] : [],
+        ];
+    }
+
+    /**
+     * What sibookingCalendarRules.js slotsFor() reads to mark a time busy for one pool of stock:
+     * its reservations (this order left out, each widened by its own turnover when it was
+     * written), its stock, the store's hours and slot step, and the new rental's own turnover.
+     * No earliest start: staff may book before it.
+     *
+     * @param array $data      the line's calendar data (Ajax\Calendar::getCalendarData())
+     * @param array $intervals the pool's inventory array
+     * @return array
+     */
+    private static function slot_rules( array $data, array $intervals, $stock, $before, $after ) {
+        return [
+            'inventoryArray'        => array_values( $intervals ),
+            'inventoryQuantity'     => (int) $stock,
+            'storeopen'             => $data['storeopen'] ?? ( $data['store_open'] ?? '' ),
+            'storeclose'            => $data['storeclose'] ?? ( $data['store_close'] ?? '' ),
+            'ui'                    => [ 'slotInterval' => (int) ( new CalendarStyle() )->getSlotInterval() ],
+            'turnoverBeforeMinutes' => (int) $before,
+            'turnoverAfterMinutes'  => (int) $after,
         ];
     }
 
@@ -516,7 +653,11 @@ class AdminOrderDates {
      * its own turnover; `kit`, and the line by line prices in `lines`); one of its parts is
      * refused, as it follows the kit.
      *
-     * @return array{ok:bool,errors:string[],from:string,to:string,available:int,price:array|null}
+     * The result always has `ok`, `errors` (string[]), `from`, `to`, `available` (int) and `price`
+     * (array|null); a line's check adds `unchanged`, `guests`, `quantity`, `summary`, and when the
+     * stock or the store's rules stand in the way `shortfall`, `rules` and `override` (MVP-03/10).
+     *
+     * @return array<string,mixed>
      */
     public function check( \WC_Order $order, \WC_Order_Item_Product $item, $from, $to, $guests = null ) {
         $kit = KitLines::of( $order, $item );
@@ -530,6 +671,37 @@ class AdminOrderDates {
         }
         return $this->for_line( $order, $item, function () use ( $order, $item, $from, $to, $guests ) {
             return $this->line_check( $order, $item, $from, $to, $guests );
+        } );
+    }
+
+    /**
+     * What the stock lacks for a rental line added on this screen with the dates of the "Dates
+     * for items you add" box (Includes\DatesCart): every live booking counts, this order's other
+     * lines too, since the new line holds none yet. Null when the units are free, and for a
+     * composite or bundle (its parts arrive as lines of their own, undated: "Set dates" checks
+     * the whole kit).
+     *
+     * @param string $from as the line would store it
+     * @param string $to
+     * @return array|null Model\Overbooking::shortfall()
+     */
+    public function add_shortfall( \WC_Order $order, \WC_Order_Item_Product $item, $from, $to ) {
+        $product = $item->get_product();
+        if ( ! $product || $product->is_type( 'composite' ) || $product->is_type( 'bundle' ) ) {
+            return null;
+        }
+        return $this->for_line( $order, $item, function () use ( $item, $from, $to ) {
+            $pid = $item->get_product_id();
+            $qty = max( 1, (int) $item->get_quantity() );
+            // sibooking_end_datetime_for_buffer is documented in Includes/Order.php
+            $endForBuffer = apply_filters( 'sibooking_end_datetime_for_buffer', $to, $item );
+            // the window the booking row will hold, buffered as Includes\Order writes it
+            $stay = [ 'line' => $item, 'parent' => Order::kitParentId( $item ), 'nightly' => Order::lineNightly( $item ), 'returnDayFree' => Order::lineReturnDayFree( $item ) ];
+            $sb   = $this->buffer->calculateBufferBeforeStartDate( $pid, $from, $stay );
+            $eb   = $this->buffer->calculateBufferAfterEndDate( $pid, $endForBuffer, $stay + [ 'start' => $from ] );
+            $pool = StockPool::forItem( $item );
+            $free = (int) $this->inventory->getAvailableQuantity( $pool, $sb, $eb, [] );
+            return $free < $qty ? Overbooking::shortfall( $pool, $sb, $eb, $qty, $free, [], $item->get_name(), $this->uses_time( $pid ) ) : null;
         } );
     }
 
@@ -573,6 +745,9 @@ class AdminOrderDates {
                 $errors[] = $message;
             }
         }
+        // what the rules say: staff are warned and may save anyway, as for a shortfall of stock
+        // (the owner, MVP-03: the admin check informs, it never blocks; only unreadable dates refuse)
+        $rules = $errors;
 
         // units free for the buffered range, this order's own rows left out
         $endForBuffer = apply_filters( 'sibooking_end_datetime_for_buffer', $to, $item );
@@ -584,12 +759,15 @@ class AdminOrderDates {
         // the line's pool of stock: its variation's (own or the parent's), else the product's (DATA-03)
         $stockId   = (int) $item->get_variation_id() > 0 ? (int) $item->get_variation_id() : $pid;
         $available = (int) $this->inventory->getAvailableQuantity( $stockId, $sb, $eb, [ $order->get_id() ] );
+        $shortfall = [];
         if ( $available < $qty ) {
             $errors[] = sprintf(
                 /* translators: 1: units available, 2: units needed */
                 _n( 'Only %1$d of the %2$d units needed is free for these dates', 'Only %1$d of the %2$d units needed are free for these dates', max( 0, $available ), 'sales-igniter-rentals-bookings-lite' ),
                 max( 0, $available ), $qty
             );
+            // who is in the way, for the warning and the override's note
+            $shortfall[] = Overbooking::shortfall( $stockId, $sb, $eb, $qty, $available, [ $order->get_id() ], $item->get_name(), $this->uses_time( $pid ) );
         }
 
         $price = null;
@@ -635,29 +813,53 @@ class AdminOrderDates {
                 && ( ! $party || Guests::toMeta( $party ) === Guests::toMeta( Guests::fromOrderItem( $item ) ) ),
             'guests'    => $party ? Guests::normalize( $party ) : null,
             'quantity'  => $qty,
+            // staff may save the dates anyway (apply()'s $override): a shortfall of stock is an
+            // overbooking, only for those who may overbook (MVP-13); a rule (closed day, length,
+            // party) is noted
+            'override'  => ! empty( $errors ) && ( ! $shortfall || OverbookAccess::allowed() ),
+            'denied'    => $shortfall && ! OverbookAccess::allowed() ? OverbookAccess::denied() : '',
+            'shortfall' => $shortfall,
+            'rules'     => $rules,
         ];
     }
 
     /**
      * Change a line's rental dates: item meta, booking row in place (buffers
      * recalculated; a line without a row yet gets one), optional re-pricing, order
-     * note. Nothing is written when check() refuses.
+     * note. Nothing is written when check() refuses, unless staff confirmed it ($override,
+     * MVP-03: the order screen informs, it never blocks; only dates that cannot be read refuse).
+     * Then the dates are written and recorded: a shortfall of stock as an overbooking
+     * (Model\Overbooking::record(): a private order note naming who and what, the order's
+     * double-booking record, an admin alert), a rule they break (a closed day, the rental
+     * length, the party) in a private order note (Model\Overbooking::recordRules()).
+     * A shortfall of stock is confirmed only by someone who may overbook (MVP-13,
+     * Includes\OverbookAccess): anyone else's $override is refused (`sibooking_overbook_denied`)
+     * and nothing is written; a broken rule alone stays theirs to confirm.
      *
      * @param  bool     $reprice  set the line total to the price for the new dates
      * @param  int|null $user_id  who is changing them (defaults to the current user)
+     * @param  bool     $override save the dates although the stock cannot cover them
      * @return array|\WP_Error
      */
-    public function apply( \WC_Order $order, \WC_Order_Item_Product $item, $from, $to, $reprice = true, $user_id = null, $guests = null ) {
+    public function apply( \WC_Order $order, \WC_Order_Item_Product $item, $from, $to, $reprice = true, $user_id = null, $guests = null, $override = false ) {
         $kit = KitLines::of( $order, $item );
         if ( $kit ) {
             if ( ! $kit->isParent( $item ) ) {
                 $message = self::kit_words( $kit->type )['refuse'];
                 return new \WP_Error( 'sibooking_dates', $message, [ 'errors' => [ $message ] ] );
             }
-            return $this->kit_apply( $order, $kit, $from, $to, $reprice, $user_id );
+            return $this->kit_apply( $order, $kit, $from, $to, $reprice, $user_id, $override );
         }
-        $result = $this->check( $order, $item, $from, $to, $guests );
-        if ( ! $result['ok'] ) {
+        $result   = $this->check( $order, $item, $from, $to, $guests );
+        if ( ! $result['ok'] && $override && ! empty( $result['shortfall'] ) ) {
+            // an overbooking needs the capability (MVP-13): refused, nothing written
+            if ( ! OverbookAccess::allowed( $user_id ) ) {
+                return OverbookAccess::refuse( $result );
+            }
+            $result['override'] = true;
+        }
+        $overridden = ! $result['ok'] && $override && ! empty( $result['override'] );
+        if ( ! $result['ok'] && ! $overridden ) {
             return new \WP_Error( 'sibooking_dates', implode( ' ', $result['errors'] ), $result );
         }
         $from = $result['from'];
@@ -686,7 +888,10 @@ class AdminOrderDates {
             return [ 'changed' => false, 'from' => $from, 'to' => $to, 'summary' => $result['summary'], 'booking_id' => $this->booking_row( $order, $item )->booking_id ?? 0 ];
         }
 
-        // 1. item meta
+        // 1. item meta (dates kept aside when the line was added short of stock are now settled)
+        foreach ( [ Overbooking::PROPOSED_FROM, Overbooking::PROPOSED_TO, Overbooking::PROPOSED_WHY ] as $key ) {
+            $item->delete_meta_data( $key );
+        }
         $this->order->update_order_item_dates( $item, $from, $to );
 
         // 2. booking row -- in place, so the booking id and its send / return progress survive
@@ -768,10 +973,17 @@ class AdminOrderDates {
             $note .= ' ' . sprintf( /* translators: 1: current total, 2: price for the new dates */ __( 'Line total left at %1$s (price for the new dates would be %2$s).', 'sales-igniter-rentals-bookings-lite' ), wc_price( $oldTotal ), wc_price( $result['price']['total'] ) );
         }
         $order->add_order_note( wp_strip_all_tags( html_entity_decode( $note, ENT_QUOTES, 'UTF-8' ) ), 0, (bool) ( $user && $user->exists() ) );
+        if ( $overridden ) {
+            $uid = $user && $user->exists() ? (int) $user->ID : 0;
+            Overbooking::recordRules( $order, $item->get_name(), $result['rules'], $uid );
+            Overbooking::record( $order, Overbooking::OVERRIDE, $result['shortfall'], $uid, (int) $item->get_id() );
+        }
 
         do_action( 'sibooking_admin_order_dates_changed', $order, $item, $from, $to, $oldFrom, $oldTo );
 
         return [
+            'overridden'  => $overridden,
+            'overbooked'  => $overridden && ! empty( $result['shortfall'] ),
             'changed'     => true,
             'from'        => $from,
             'to'          => $to,
@@ -782,6 +994,27 @@ class AdminOrderDates {
             'summary'     => $this->summary_html( $from, $to, $useTime, $item->get_product_id() ),
             'guests'      => $result['guests'],
         ];
+    }
+
+    /**
+     * The most units other orders hold on each day they book whole: [ 'Y-m-d' => units ], from
+     * the calendar's fully booked days (Model\Inventory::getFullyBookedDays(), one entry per day
+     * and booking run).
+     *
+     * @param array $days [ [ 'date' => 'Y-m-d', 'quantity' => int ], ... ]
+     * @return array<string,int>
+     */
+    public static function booked_days( array $days ) {
+        $out = [];
+        foreach ( $days as $d ) {
+            $day = substr( (string) ( $d['date'] ?? '' ), 0, 10 );
+            if ( $day === '' ) {
+                continue;
+            }
+            $out[ $day ] = max( $out[ $day ] ?? 0, (int) ( $d['quantity'] ?? 0 ) );
+        }
+        ksort( $out );
+        return $out;
     }
 
     /* ------------------------------------------------- composites and bundles */
@@ -797,21 +1030,33 @@ class AdminOrderDates {
         $data   = $this->for_line( $order, $parent, function () use ( $order, $parent ) {
             return $this->line_calendar_data( $order, $parent );
         } );
-        $full = array_fill_keys( (array) $data['full'], true );
+        $full  = array_fill_keys( (array) $data['full'], true );
+        $rules = [];
         foreach ( $this->kit_pools( $kit ) as $pool => $p ) {
             // the part's own pool of stock for every unit of it the kit holds, at the part's own location
-            $days = $this->for_line( $order, $p['parts'][0], function () use ( $order, $pool, $p ) {
+            list( $days, $rule ) = $this->for_line( $order, $p['parts'][0], function () use ( $order, $pool, $p, $data ) {
                 $intervals = ( new InventoryArray() )->getUpcomingInventoryArrayForProductId( (int) $pool, [ $order->get_id() ] );
                 $booked    = $this->inventory->getFullyBookedDays( (int) $pool, $intervals );
-                return $this->inventory->removeQuantityBelow( $booked, (int) $this->inventory->getMaxQty( (int) $pool ), (int) $p['qty'] );
+                $stock     = (int) $this->inventory->getMaxQty( (int) $pool );
+                // with times: the part's reservations and its own turnover, for the busy times
+                $turnover  = Calendar::turnoverMinutes( (int) $p['parts'][0]->get_product_id(), true );
+                $rule      = $data['use_time'] ? [ 'qty' => (int) $p['qty'], 'data' => self::slot_rules( $data, $intervals, $stock, $turnover['turnoverBeforeMinutes'], $turnover['turnoverAfterMinutes'] ) ] : null;
+                return [ $this->inventory->removeQuantityBelow( $booked, $stock, (int) $p['qty'] ), $rule ];
             } );
             foreach ( $days as $day ) {
                 $full[ $day['date'] ] = true;
             }
+            if ( $rule ) {
+                $rules[] = $rule;
+            }
         }
+        // a kit's times are busy where any part is short; the container itself holds no stock
+        $data['rules'] = $rules;
         $full = array_keys( $full );
         sort( $full );
         $data['full'] = $full;
+        // no free count for a kit: its days are short when any part is (the container holds no stock)
+        $data['booked'] = [];
         // a part's own closed days: the checkout refuses a part that starts or ends on one
         $disabled = new DisabledDates();
         $seen     = [ (int) $parent->get_product_id() => true ];
@@ -913,8 +1158,12 @@ class AdminOrderDates {
             }
         }
 
+        // what the rules say: staff are warned and may save anyway (MVP-03), as for the stock
+        $rules = $errors;
+
         // 2. stock: every rented part, all at once
         $available = null;
+        $shortfall = [];
         foreach ( $this->kit_pools( $kit ) as $pool => $p ) {
             $starts = [];
             $ends   = [];
@@ -943,6 +1192,13 @@ class AdminOrderDates {
                         $p['qty']
                     )
                 );
+                // who is in the way, at the part's own location
+                $shortfall[] = $this->for_line( $order, $p['parts'][0], function () use ( $order, $pool, $sb, $eb, $p, $free, $useTime ) {
+                    $names = implode( ', ', array_map( static function ( $part ) {
+                        return $part->get_name();
+                    }, $p['parts'] ) );
+                    return Overbooking::shortfall( (int) $pool, $sb, $eb, (int) $p['qty'], $free, [ $order->get_id() ], $names, $useTime );
+                } );
             }
         }
 
@@ -976,6 +1232,12 @@ class AdminOrderDates {
                 }, $kit->rentedParts() ) ),
             ],
             'lines'     => $lines,
+            // staff may save the dates anyway (kit_apply()'s $override); a shortfall only those who
+            // may overbook (MVP-13)
+            'override'  => ! empty( $errors ) && ( ! $shortfall || OverbookAccess::allowed() ),
+            'denied'    => $shortfall && ! OverbookAccess::allowed() ? OverbookAccess::denied() : '',
+            'shortfall' => $shortfall,
+            'rules'     => $rules,
         ];
     }
 
@@ -988,7 +1250,7 @@ class AdminOrderDates {
      *
      * @return array|\WP_Error
      */
-    private function kit_apply( \WC_Order $order, KitLines $kit, $from, $to, $reprice, $user_id ) {
+    private function kit_apply( \WC_Order $order, KitLines $kit, $from, $to, $reprice, $user_id, $override = false ) {
         $parent = $kit->parent;
         list( $oldFrom, $oldTo ) = $kit->dates();
         $drifted = $kit->driftedParts();
@@ -996,8 +1258,16 @@ class AdminOrderDates {
         // them around its booking write (Includes\Order): a checkout in the same moment waits
         $locks = Order::lockProducts( array_keys( $this->kit_pools( $kit ) ) );
         try {
-            $result = $this->kit_check( $order, $kit, $from, $to );
-            if ( ! $result['ok'] ) {
+            $result   = $this->kit_check( $order, $kit, $from, $to );
+            if ( ! $result['ok'] && $override && ! empty( $result['shortfall'] ) ) {
+                // an overbooking needs the capability (MVP-13): refused, nothing written
+                if ( ! OverbookAccess::allowed( $user_id ) ) {
+                    return OverbookAccess::refuse( $result );
+                }
+                $result['override'] = true;
+            }
+            $overridden = ! $result['ok'] && $override && ! empty( $result['override'] );
+            if ( ! $result['ok'] && ! $overridden ) {
                 return new \WP_Error( 'sibooking_dates', implode( ' ', $result['errors'] ), $result );
             }
             $from = $result['from'];
@@ -1077,12 +1347,19 @@ class AdminOrderDates {
             $note .= ' ' . sprintf( /* translators: 1: current total, 2: price for the new dates */ __( 'Line total left at %1$s (price for the new dates would be %2$s).', 'sales-igniter-rentals-bookings-lite' ), wc_price( $oldTotal ), wc_price( $newTotal ) );
         }
         $order->add_order_note( wp_strip_all_tags( html_entity_decode( $note, ENT_QUOTES, 'UTF-8' ) ), 0, (bool) ( $user && $user->exists() ) );
+        if ( $overridden ) {
+            $uid = $user && $user->exists() ? (int) $user->ID : 0;
+            Overbooking::recordRules( $order, $parent->get_name(), $result['rules'], $uid );
+            Overbooking::record( $order, Overbooking::OVERRIDE, $result['shortfall'], $uid, (int) $parent->get_id() );
+        }
 
         // the kit moved as one rental: once, for its container's line
         do_action( 'sibooking_admin_order_dates_changed', $order, $parent, $from, $to, $oldFrom, $oldTo );
 
         $order = wc_get_order( $order->get_id() );
         return [
+            'overridden'  => $overridden,
+            'overbooked'  => $overridden && ! empty( $result['shortfall'] ),
             'changed'     => true,
             'from'        => $from,
             'to'          => $to,
@@ -1404,7 +1681,7 @@ class AdminOrderDates {
 
     /**
      * Dates picked in the editor and left for the order's Update button:
-     * sibooking_od[item_id] = [ from, to, from_time, to_time, reprice ].
+     * sibooking_od[item_id] = [ from, to, from_time, to_time, reprice, override ].
      */
     public function save_posted_dates( $order_id, $order = null ) {
         if ( empty( $_POST[ self::FIELD ] ) || ! is_array( $_POST[ self::FIELD ] ) ) {
@@ -1441,7 +1718,8 @@ class AdminOrderDates {
                 $errors[] = $item->get_name() . ': ' . $range->get_error_message();
                 continue;
             }
-            $result = $this->apply( $order, $item, $range[0], $range[1], ! empty( $fields['reprice'] ), null, self::posted_guests( array_map( 'sanitize_text_field', $fields ) ) );
+            // "Overbook: save anyway" ticked in the editor (MVP-03)
+            $result = $this->apply( $order, $item, $range[0], $range[1], ! empty( $fields['reprice'] ), null, self::posted_guests( array_map( 'sanitize_text_field', $fields ) ), ! empty( $fields['override'] ) );
             if ( is_wp_error( $result ) ) {
                 $errors[] = $item->get_name() . ': ' . $result->get_error_message();
             } elseif ( ! empty( $result['changed'] ) ) {

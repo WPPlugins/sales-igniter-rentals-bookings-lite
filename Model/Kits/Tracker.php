@@ -42,7 +42,7 @@ class Tracker {
 			'post_status'      => 'any' === $post_type ? 'any' : [ 'publish', 'draft', 'pending', 'private', 'future', 'trash', 'inherit' ],
 			'numberposts'      => 1,
 			'fields'           => 'ids',
-			'meta_query'       => [ // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- the kit tags, read on Rentals > Theme Import / Export and in WP-CLI only
+			'meta_query'       => [ // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- the kit tags, read on the Theme Import / Export page and in WP-CLI only
 				[ 'key' => self::KIT, 'value' => $kit_id ],
 				[ 'key' => self::KEY, 'value' => $key ],
 			],
@@ -61,7 +61,7 @@ class Tracker {
 			'post_status'      => [ 'publish', 'draft', 'pending', 'private', 'future', 'trash', 'inherit' ],
 			'numberposts'      => -1,
 			'fields'           => 'ids',
-			'meta_query'       => [ [ 'key' => self::KIT, 'value' => $kit_id ] ], // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- the kit tags, read on Rentals > Theme Import / Export and in WP-CLI only
+			'meta_query'       => [ [ 'key' => self::KIT, 'value' => $kit_id ] ], // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- the kit tags, read on the Theme Import / Export page and in WP-CLI only
 		] ) );
 	}
 
@@ -71,7 +71,7 @@ class Tracker {
 			'taxonomy'   => $taxonomy,
 			'hide_empty' => false,
 			'number'     => 1,
-			'meta_query' => [ // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- the kit tags, read on Rentals > Theme Import / Export and in WP-CLI only
+			'meta_query' => [ // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- the kit tags, read on the Theme Import / Export page and in WP-CLI only
 				[ 'key' => self::KIT, 'value' => $kit_id ],
 				[ 'key' => self::KEY, 'value' => $slug ],
 			],
@@ -85,7 +85,7 @@ class Tracker {
 			'taxonomy'   => $taxonomy,
 			'hide_empty' => false,
 			'fields'     => 'ids',
-			'meta_query' => [ [ 'key' => self::KIT, 'value' => $kit_id ] ], // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- the kit tags, read on Rentals > Theme Import / Export and in WP-CLI only
+			'meta_query' => [ [ 'key' => self::KIT, 'value' => $kit_id ] ], // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- the kit tags, read on the Theme Import / Export page and in WP-CLI only
 		] );
 		return is_array( $terms ) ? array_map( 'intval', $terms ) : [];
 	}

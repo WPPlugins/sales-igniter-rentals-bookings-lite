@@ -400,6 +400,8 @@
                 }));
                 this.siflatpickrstart.calendarContainer.classList.add('sib-fp', 'sib-fp--start');
                 this.siflatpickrend.calendarContainer.classList.add('sib-fp', 'sib-fp--end');
+                this.keyboardDays(this.siflatpickrstart);
+                this.keyboardDays(this.siflatpickrend);
                 // for add-ons that dress the calendars (data-sib-day-state, see onDayCreate)
                 $(document).trigger('sibooking:calendars', [this.siflatpickrstart, this.siflatpickrend]);
                 // A hovered day previews the range on the end calendar. This must
@@ -412,6 +414,87 @@
                     self.hoverEnd = this.dateObj; self.paintRange();
                 }).on('mouseleave', function () { self.hoverEnd = null; self.paintRange(); });
                 this.applyDisable();
+            }
+
+            /**
+             * W-02: a calendar without a mouse. One day per calendar is in the tab order (a
+             * roving tabindex: the focused day, else the picked one, else today, else the
+             * month's first free day); from it flatpickr's own keys work (the arrows move a
+             * day or a week, across months, Enter picks, Ctrl + arrow changes the month), and
+             * the month arrows are buttons.
+             */
+            keyboardDays(fp) {
+                var self = this;
+                $(fp.calendarContainer).on('focusin', '.flatpickr-day', function () { self.rove(fp, this); });
+                // flatpickr picks on its calendar's keydown and moves the focus to its own input
+                // before the pick reaches goTo(): remember (capturing, so before flatpickr) that
+                // the keyboard picked
+                fp.calendarContainer.addEventListener('keydown', function (e) {
+                    if (e.key !== 'Enter' || !e.target.classList || !e.target.classList.contains('flatpickr-day')) return;
+                    self._kbPick = true;
+                    setTimeout(function () { self._kbPick = false; }, 0);
+                }, true);
+                $(fp.calendarContainer).find('.flatpickr-prev-month, .flatpickr-next-month').each(function () {
+                    var prev = $(this).hasClass('flatpickr-prev-month');
+                    $(this).attr({ role: 'button', tabindex: '0', 'aria-label': prev ? __('Previous month', 'sales-igniter-rentals-bookings-lite') : __('Next month', 'sales-igniter-rentals-bookings-lite') });
+                }).on('keydown', function (e) {
+                    if (e.key !== 'Enter' && e.key !== ' ') return;
+                    e.preventDefault();
+                    fp.changeMonth($(this).hasClass('flatpickr-prev-month') ? -1 : 1);
+                });
+                this.rove(fp);
+            }
+
+            /** flatpickr (re)drew a calendar's days (onDayCreate, one call per day): rove once, after the batch. */
+            queueRove(fp) {
+                var self = this;
+                if (!fp || fp._sibRove) return;
+                fp._sibRove = setTimeout(function () { fp._sibRove = 0; self.rove(fp); }, 0);
+            }
+
+            /** Make `day` (or the best day: see keyboardDays()) the one day of the calendar Tab stops on. */
+            rove(fp, day) {
+                if (!fp || !fp.daysContainer) return;
+                var days = [].slice.call(fp.daysContainer.querySelectorAll('.flatpickr-day'));
+                if (!days.length) return;
+                var inMonth = function (el) { return !el.classList.contains('prevMonthDay') && !el.classList.contains('nextMonthDay'); };
+                var free = function (el) { return inMonth(el) && !el.classList.contains('flatpickr-disabled'); };
+                var first = function (test) { return days.filter(test)[0]; };
+                var active = document.activeElement;
+                var pick = day || (active && days.indexOf(active) !== -1 ? active : null)
+                    || first(function (el) { return el.classList.contains('selected') && inMonth(el); })
+                    || first(function (el) { return el.classList.contains('today') && free(el); })
+                    || first(free) || first(inMonth);
+                days.forEach(function (el) {
+                    if (el === pick) el.tabIndex = 0;
+                    else if (el.classList.contains('flatpickr-disabled')) el.removeAttribute('tabindex');
+                    else el.tabIndex = -1;
+                });
+            }
+
+            /**
+             * A day was picked with Enter, or the focus is on a time of this calendar and was put
+             * there from the keyboard (`:focus-visible`): a mouse pick moves nothing, nor scrolls
+             * the page.
+             */
+            keyboardPick() {
+                if (this._kbPick) return true;
+                var el = document.activeElement;
+                if (!el || !this.$root[0].contains(el) || !$(el).is('.flatpickr-day, .sib-slot')) return false;
+                try {
+                    return el.matches(':focus-visible');
+                } catch (e) {
+                    return true;
+                }
+            }
+
+            /** The keyboard goes to the shown calendar's tab-order day (the popup opened, the start was picked). */
+            focusDay() {
+                var fp = [this.siflatpickrend, this.siflatpickrstart].filter(function (f) { return f && $(f.calendarContainer).is(':visible'); })[0];
+                if (!fp) return;
+                this.rove(fp);
+                var el = fp.daysContainer && fp.daysContainer.querySelector('.flatpickr-day[tabindex="0"]');
+                if (el) el.focus();
             }
 
             addEventHandlers() {
@@ -454,7 +537,7 @@
                 if (this.$root.find('.sib-panel').length) {
                     this.$root.on('click', '.sib-trigger', function () { self.togglePanel(); });
                     this.$root.on('click', '.sib-panel-close, .sib-backdrop', function () { self.closePanel(); });
-                    $(document).on('keydown.sibpanel', function (e) { if (e.key === 'Escape') self.closePanel(); });
+                    $(document).on('keydown.sibpanel', function (e) { if (e.key === 'Escape' && self.$root.hasClass('is-open')) self.closePanel(); });
                     // mousedown, not click: a slot button or calendar day is re-rendered
                     // by its own click handler, so by the time the click bubbles to the
                     // document the target is detached and no longer "inside" the panel
@@ -468,7 +551,10 @@
                     if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
                     e.preventDefault();
                     var idx = parseInt($(this).attr('data-index'), 10);
-                    if (!isNaN(idx) && idx <= self.furthestStep()) self.changeStep(idx);
+                    if (isNaN(idx) || idx > self.furthestStep()) return;
+                    self.changeStep(idx);
+                    // W-02: chosen with the keyboard, the keyboard goes to that step's calendar or times
+                    if (e.type === 'keydown') self.focusAfterStep(self.steps[idx]);
                 });
 
                 // "Start over" in the summary bar
@@ -626,7 +712,14 @@
                 // booked vs closed styling
                 if (d.nightly ? (dayState === 'booked' || dayState === 'turnover') : this.lists.booked.indexOf(dayStr) !== -1) {
                     dayElem.classList.add('sib-booked');
-                    dayElem.title = __('Fully booked', 'sales-igniter-rentals-bookings-lite');
+                    // W-26: a day only a turnover buffer fills is not "fully booked": the unit
+                    // is being got ready before a rental or turned round after one
+                    if (!d.nightly && R.bufferDay(d, this.inputQuantity, dayStr)) {
+                        dayElem.classList.add('sib-buffer-day');
+                        dayElem.title = __('Preparation day', 'sales-igniter-rentals-bookings-lite');
+                    } else {
+                        dayElem.title = __('Fully booked', 'sales-igniter-rentals-bookings-lite');
+                    }
                 } else {
                     var hit = R.disabledBy(dayStr, which === 'start' ? (this._closedStart || []) : (this._closedEnd || []));
                     if (hit.length) {
@@ -636,6 +729,11 @@
                         // no reason given: the customer just sees "Disabled"
                         dayElem.title = reasons.length ? reasons.join(' · ') : __('Disabled', 'sales-igniter-rentals-bookings-lite');
                         dayElem.setAttribute('data-sib-reason', dayElem.title);
+                    } else if (which === 'start' && (this.lists.noStart || []).indexOf(dayStr) !== -1) {
+                        // free, but a rental from it would need its own preparation time where
+                        // the next booking already is (W-26: it was grey with no word)
+                        dayElem.classList.add('sib-no-start');
+                        dayElem.title = __('Too close to the next booking to start', 'sales-igniter-rentals-bookings-lite');
                     }
                 }
                 // price per day badge
@@ -657,6 +755,7 @@
                 }
                 // range highlight (the end calendar also previews the hovered end)
                 this.paintDay(dayElem, which === 'end');
+                this.queueRove(fp);
                 $(document).trigger('sibooking:daycreate', [dayElem, dayStr, which, dayState]);
             }
 
@@ -915,6 +1014,8 @@
 
             /** Show step `index` (steps.length = the summary / done state). */
             goTo(index) {
+                // W-02: a day or a time picked with the keyboard: the keyboard follows the step
+                var onDay = this.keyboardPick();
                 this.stepIndex = Math.max(0, Math.min(index, this.steps.length));
                 var step = this.steps[this.stepIndex];
                 var $stage = this.$root.find('.sib-stage');
@@ -954,7 +1055,29 @@
                     }
                 }
                 this.renderSummary();
+                if (onDay) this.focusAfterStep(step);
                 $(document).trigger('sibooking:step', [step || 'done', this.$root]);
+            }
+
+            /**
+             * W-02: where the keyboard goes after a day was picked: the next calendar shown
+             * (the end, or the start again), or once the dates are chosen, Reserve.
+             */
+            focusAfterStep(step) {
+                if (step === 'start' || step === 'end') {
+                    this.focusDay();
+                    return;
+                }
+                if (step === 'starttime' || step === 'endtime') {
+                    var $slot = this.$root.find('.sib-pane--time .sib-slot:not([disabled])').filter(':visible');
+                    var $sel = $slot.filter('.is-sel');
+                    ($sel.length ? $sel : $slot).first().trigger('focus');
+                    return;
+                }
+                if (!step) {
+                    var $btn = this.$root.closest('form').find('.single_add_to_cart_button').not('#sibookingpurchase').filter(':visible').first();
+                    if ($btn.length) $btn.trigger('focus');
+                }
             }
 
             /** The hint under the calendar for each step. */
@@ -1039,7 +1162,7 @@
                     // clickable (pointer cursor, underlined value on hover) and the summary bar
                     // carries "Start over"
                     var title = done && i !== self.stepIndex ? ' title="' + esc(__('Change', 'sales-igniter-rentals-bookings-lite')) + '"' : '';
-                    $s.append('<div class="' + cls + '" data-index="' + i + '" role="button" tabindex="0"' + title + ' aria-label="' + esc(STEP_LABELS[step] + (done ? ': ' + val : '')) + '"><div class="sib-step-bar"></div><span class="sib-step-t">' + esc(STEP_LABELS[step]) + '</span><span class="sib-step-v">' + esc(val) + '</span></div>');
+                    $s.append('<div class="' + cls + '" data-index="' + i + '" role="button" tabindex="' + (i <= furthest ? '0' : '-1" aria-disabled="true') + '"' + title + ' aria-label="' + esc(STEP_LABELS[step] + (done ? ': ' + val : '')) + '"><div class="sib-step-bar"></div><span class="sib-step-t">' + esc(STEP_LABELS[step]) + '</span><span class="sib-step-v">' + esc(val) + '</span></div>');
                 });
             }
 
@@ -1052,11 +1175,21 @@
                 return !!(this.startDate() && this.endDate() && this.allDone() && !d.isComposite && d.ajaxurl);
             }
 
-            /** The element the total is shown in: under the product's price, or in the summary bar. */
+            /**
+             * The element the total is shown in: right above the quantity and Reserve, where
+             * the customer decides (W-18: it sat under the price card, away from both). On a
+             * page with no Reserve button of its own: under the product's price, or in the
+             * summary bar.
+             */
             totalBox() {
                 var $t = $('.sib-rental-total');
                 if (!$t.length) {
                     $t = $('<div class="sib-rental-total" aria-live="polite"></div>');
+                    var $row = this.reserveRow();
+                    if ($row.length) {
+                        $row.before($t);
+                        return $t;
+                    }
                     // under the pricing details: this product's pricing card, or its price --
                     // never one inside a product grid (a block theme has no .summary, and the
                     // .product scope then holds the related products and their loop cards)
@@ -1072,11 +1205,33 @@
                 return $t;
             }
 
-            /** A quote arrived: "Total for your dates", faded in under the price. */
+            /**
+             * The first of this form's quantity box and Reserve button (a variable product's
+             * wrapper around both): the total goes right above it. None when the button is not
+             * WooCommerce's own (a booking bar holds it) or there is no button.
+             */
+            reserveRow() {
+                var $form = this.$root.closest('form');
+                if (!$form.length) $form = $('form.cart').first();
+                var $btn = $form.find('.single_add_to_cart_button').not('#sibookingpurchase').first();
+                if (!$btn.length || $btn.closest('#sib-cal, .sib-summary').length) return $();
+                var $wrap = $btn.closest('.woocommerce-variation-add-to-cart');
+                if ($wrap.length) return $wrap.first();
+                var $qty = $btn.prevAll('.quantity').first();
+                return $qty.length ? $qty : $btn;
+            }
+
+            /**
+             * A quote arrived: "Total for your dates" with how long that is ("3 days"), faded in
+             * above Reserve. The only place the product page shows the total: the pricing card
+             * keeps its "From" price (W-18: it showed the same total right above this box).
+             */
             showQuote(q) {
                 var $t = this.totalBox();
                 var qty = q.quantity > 1 ? ' <span class="sib-rental-total-qty">× ' + q.quantity + '</span>' : '';
-                $t.html('<span class="sib-rental-total-label">' + esc(__('Total for your dates', 'sales-igniter-rentals-bookings-lite')) + qty + '</span><span class="sib-rental-total-amount">' + q.total_html + '</span>');
+                var len = this.quoteLength(q);
+                $t.html('<span class="sib-rental-total-label">' + esc(__('Total for your dates', 'sales-igniter-rentals-bookings-lite')) + qty +
+                    (len ? '<span class="sib-rental-total-len">' + esc(len) + '</span>' : '') + '</span><span class="sib-rental-total-amount">' + q.total_html + '</span>');
                 // reflow, then fade in
                 $t.removeClass('is-in');
                 void $t[0].offsetWidth;
@@ -1137,9 +1292,8 @@
             quoteAgain(q) {}
 
             /**
-             * The rental total for the picked dates, fetched from Ajax\Price and shown by
-             * showQuote(); the pricing card's head carries it too (showCardTotal()), and the
-             * answer's notes go under it (showNotes()).
+             * The rental total for the picked dates, fetched from Ajax\Price and shown once, by
+             * showQuote(); the answer's notes go under it (showNotes()).
              */
             refreshPrice() {
                 var self = this;
@@ -1191,7 +1345,6 @@
                     if (self._priceKey !== key) return; // a newer selection is in flight
                     if (!res || !res.success) { hide(); return; }
                     self._lastQuote = res.data; self._lastQuoteKey = key;
-                    self.showCardTotal(res.data);
                     self.showQuote(res.data);
                     self.showNotes(res.data.notes);
                 };
@@ -1209,10 +1362,10 @@
             }
 
             /**
-             * The pricing card's head, once the dates are priced: "$630 for 3 nights" in
-             * place of "From $210 / night" (the rates below stay). Done here, from the
-             * quote, rather than on the server: a cached page must not carry one
-             * visitor's total to the next. null puts the "From" price back.
+             * The pricing card's head with the dates' total: "$630 for 3 nights" in place of
+             * "From $210 / night" (the rates below stay); null puts the "From" price back.
+             * The product page no longer calls it with a quote (W-18: the total shows once,
+             * above Reserve, see showQuote()); kept for an add-on that still does.
              */
             showCardTotal(q) {
                 var $card = this.$root.closest('.product, .type-product, body').find('.sib-pricing').not('.sib-pricing--loop, .sib-pricing--custom').first();
@@ -1244,6 +1397,30 @@
                     .find('.sib-pricing-total-label').text(label).end()
                     .insertAfter($head.find('.sib-pricing-from'));
                 $card.addClass('has-total has-live-total');
+            }
+
+            /**
+             * How long the quoted rental is: "3 days", "3 nights" (a shop that prices per
+             * night), "5 hours", "1 day 3 hours" (timed). Empty when the quote does not say
+             * (a grouped page's sum).
+             */
+            quoteLength(q) {
+                if (!q || (q.days === undefined && q.hours === undefined)) return '';
+                var hours = parseFloat(q.hours || 0), days = Math.max(1, parseInt(q.days || 0, 10));
+                var timed = this.times && this.times.enabled() && this.times.getTime('from') && this.times.getTime('to');
+                var wholeDays = Math.floor(hours / 24), restHours = Math.ceil(Math.round((hours - wholeDays * 24) * 100) / 100);
+                var night = (q.length_unit || data().lengthUnit) === 'night';
+                if (timed && hours > 0 && hours < 24) {
+                    var h = Math.ceil(hours);
+                    return i18n.sprintf(i18n._n('%d hour', '%d hours', h, 'sales-igniter-rentals-bookings-lite'), h);
+                }
+                if (timed && wholeDays > 0 && restHours > 0 && !night) {
+                    // 25 hours is a day and an hour, not two days
+                    return i18n.sprintf(i18n._n('%d day', '%d days', wholeDays, 'sales-igniter-rentals-bookings-lite'), wholeDays) + ' ' +
+                        i18n.sprintf(i18n._n('%d hour', '%d hours', restHours, 'sales-igniter-rentals-bookings-lite'), restHours);
+                }
+                if (night) return i18n.sprintf(i18n._n('%d night', '%d nights', days, 'sales-igniter-rentals-bookings-lite'), days);
+                return i18n.sprintf(i18n._n('%d day', '%d days', days, 'sales-igniter-rentals-bookings-lite'), days);
             }
 
             /** "3 days" or, for a shop that prices per night, "3 nights". */
@@ -1325,16 +1502,23 @@
             togglePanel() { this.$root.hasClass('is-open') ? this.closePanel() : this.openPanel(); }
 
             openPanel() {
+                var fromTrigger = !!(document.activeElement && $(document.activeElement).is('.sib-trigger'));
                 this.$root.addClass('is-open').find('.sib-trigger').attr('aria-expanded', 'true');
                 // the first unfinished step; when everything is already chosen, the start date
                 this.goTo(this.allDone() ? 0 : this.furthestStep());
                 $('body').addClass('sib-panel-open');
+                // W-02: opened from its button (Enter, Space, a click): the keyboard goes into the calendar
+                if (fromTrigger) this.focusDay();
             }
 
             closePanel() {
+                var panel = this.$root.find('.sib-panel')[0];
+                var inside = !!(panel && document.activeElement && panel.contains(document.activeElement));
                 this.$root.removeClass('is-open').find('.sib-trigger').attr('aria-expanded', 'false');
                 $('body').removeClass('sib-panel-open');
                 this.renderTrigger();
+                // the focus was in the panel that just closed: back to the button that opens it
+                if (inside) this.$root.find('.sib-trigger').trigger('focus');
             }
 
             renderTrigger() {

@@ -212,6 +212,57 @@ final class Api {
         return Ajax\Price::maxDays();
     }
 
+    /* ------------------------------------------------------- AI connections */
+
+    /**
+     * The rental tools a shopper's AI assistant may use (Model\Mcp\Tools, the bundled rental-mcp
+     * contract), for a plugin that runs its own assistant: each [ name, title, description,
+     * input_schema, output_schema, annotations ]. The same whether or not the public door is on.
+     *
+     * @since api 1 (Lite 1.0.16)
+     * @return array[]
+     */
+    public static function rentalTools() {
+        $out = [];
+        foreach ( Model\Mcp\Tools::storefrontTools() as $spec ) {
+            $out[] = [
+                'name'          => $spec->name,
+                'title'         => $spec->title,
+                'description'   => $spec->description,
+                'input_schema'  => $spec->inputSchema,
+                'output_schema' => $spec->outputSchema,
+                'annotations'   => $spec->annotations,
+            ];
+        }
+        return $out;
+    }
+
+    /**
+     * Runs one rental tool in process, with the public door's checks and limits: [ 'ok' => bool,
+     * 'result' => the structured result, 'error' => null or [ code, message, details, retry_after ],
+     * 'text' => the result as the tool's text content ]. An unknown tool is an error with the code
+     * unknown_tool.
+     *
+     * @since api 1 (Lite 1.0.16)
+     * @param string      $name      e.g. check_availability
+     * @param array       $arguments the tool's input
+     * @param string|null $ip        the shopper's address, for the per-address limit
+     * @return array
+     */
+    public static function callRentalTool( $name, array $arguments = [], $ip = null ) {
+        try {
+            $result = Model\Mcp\Tools::call( (string) $name, $arguments, Model\Mcp\Tools::shopperContext( $ip ) );
+        } catch ( \Sibooking\Vendor\SalesIgniter\RentalMcp\Server\ProtocolError $e ) {
+            $code = -32602 === $e->getCode() ? 'unknown_tool' : 'internal_error';
+            return [ 'ok' => false, 'result' => [], 'error' => [ 'code' => $code, 'message' => $e->getMessage(), 'details' => [], 'retry_after' => null ], 'text' => $e->getMessage() ];
+        }
+        $error = null;
+        if ( $result->isError && null !== $result->error ) {
+            $error = [ 'code' => $result->error->errorCode->value, 'message' => $result->error->getMessage(), 'details' => $result->error->details, 'retry_after' => $result->error->retryAfter ];
+        }
+        return [ 'ok' => ! $result->isError, 'result' => $result->structured, 'error' => $error, 'text' => $result->text() ];
+    }
+
     /* ------------------------------------------------------------- bookings */
 
     /** @since api 1 @return object|null one booking row */
@@ -233,6 +284,18 @@ final class Api {
      */
     public static function orders( array $ids ) {
         return Model\Prime::orders( $ids );
+    }
+
+    /**
+     * A product's name as plain text; for a product deleted since, the name of the order line
+     * it was sold as plus "(deleted)" (pass the booking's order and line when known), else
+     * "Product #12 (deleted)".
+     *
+     * @since api 1 (Lite 1.0.16)
+     * @return string
+     */
+    public static function productName( $productId, $orderId = 0, $itemId = 0 ) {
+        return Admin\Ui\Format::productName( $productId, $orderId, $itemId );
     }
 
     /** @since api 1 (Lite 1.0.13) warms the post, meta and term caches of the products a list is about to show */
@@ -436,6 +499,30 @@ final class Api {
         return Model\Emails\MergeTags::date( $datetime );
     }
 
+    /**
+     * A booking moment as the reminder emails print it: the date, plus the time when the rental
+     * carries one (Rentals > Settings > Date Formatting, then the site's time format).
+     *
+     * @since api 1 (Lite 1.0.16)
+     * @return string
+     */
+    public static function emailMoment( $datetime ) {
+        return Model\Emails\MergeTags::moment( $datetime );
+    }
+
+    /**
+     * The sample rental of WooCommerce's email preview: booking rows for an order's lines
+     * (product_id, quantity, start_datetime, end_datetime, item_id, name), tomorrow 09:00 to
+     * four days later 17:00. An add-on's email fills its own preview from them.
+     *
+     * @since api 1 (Lite 1.0.16)
+     * @param \WC_Order|null $order
+     * @return array[]
+     */
+    public static function previewRows( $order ) {
+        return Includes\Emails\Preview::rows( $order );
+    }
+
     /* ------------------------------------------------------- calendar styler */
 
     /** @since api 1 @return array the picker's default step labels (Start Date, End Date, ...) keyed by option name */
@@ -619,6 +706,30 @@ final class Api {
      */
     public static function guard( $nonceAction, $key, $nonceField = 'nonce' ) {
         return Capabilities::guard( $nonceAction, $key, $nonceField );
+    }
+
+    /**
+     * Print the Rentals > Reports tabs under a report's title (nothing while there is only one
+     * report). A report added through the `sibooking_report_tabs` filter calls this with its own
+     * tab key, so its tab shows as the open one.
+     *
+     * @since api 1 (Lite 1.0.16)
+     * @param string $current the open report's tab key
+     */
+    public static function reportTabs( $current = '' ) {
+        \Sibooking\Admin\AdminMenu::report_nav( (string) $current );
+    }
+
+    /**
+     * The address of a Rentals > Reports tab (the first tab opens without `&tab=`).
+     *
+     * @since api 1 (Lite 1.0.16)
+     * @param string $tab  a tab key ('' = the first)
+     * @param array  $args more query arguments
+     * @return string
+     */
+    public static function reportUrl( $tab = '', array $args = [] ) {
+        return \Sibooking\Admin\AdminMenu::report_url( (string) $tab, $args );
     }
 
     /* ------------------------------------------ public endpoints and exports */

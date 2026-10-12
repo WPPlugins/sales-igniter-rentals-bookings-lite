@@ -1,0 +1,24 @@
+/* The product edit screen's "Rentals & Bookings" box: the summary chips (Admin\ProductBox, W-35). */
+.acf-fields > .acf-field.sib-product-summary-field { padding-block: 12px; padding-inline: 12px; border-block-end: 1px solid #e1e1e1; }
+.acf-fields.-left > .acf-field.sib-product-summary-field::before, .acf-fields > .acf-field.sib-product-summary-field::before { display: none; }
+.acf-fields > .acf-field.sib-product-summary-field > .acf-label { display: none; }
+.acf-fields > .acf-field.sib-product-summary-field > .acf-input { float: none; inline-size: auto; padding: 0; }
+/* above the tabs, across the whole box: the side tab column starts under it */
+.acf-fields.-sidebar > .acf-field.sib-product-summary-field { position: relative; z-index: 2; margin-inline-start: -25%; background: #fff; }
+.acf-fields.-sidebar.-left > .acf-field.sib-product-summary-field { margin-inline-start: -180px; }
+
+.sib-product-summary { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.sib-sum-chip {
+	display: inline-flex; align-items: baseline; gap: 6px; max-inline-size: 100%;
+	padding-block: 4px; padding-inline: 10px; border: 1px solid #8c8f94; border-radius: 999px;
+	background: #fff; color: #1d2327; font-size: 12px; line-height: 1.5; text-decoration: none;
+}
+.sib-sum-chip:hover, .sib-sum-chip:focus { border-color: #2271b1; color: #1d2327; }
+.sib-sum-chip:focus-visible { outline: 2px solid #2271b1; outline-offset: 1px; box-shadow: none; }
+.sib-sum-label { color: #50575e; }
+.sib-sum-value { font-weight: 600; }
+.sib-sum-value small { font-weight: 400; }
+.sib-sum-chip.is-off { border-color: #c3c4c7; background: #f6f7f7; }
+.sib-sum-chip.is-off .sib-sum-value { font-weight: 400; color: #50575e; }
+.sib-sum-chip.is-warn { border-color: #dba617; background: #fcf9e8; }
+.sib-regular-price-note[hidden] { display: none; }

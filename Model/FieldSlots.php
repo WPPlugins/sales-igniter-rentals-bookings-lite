@@ -33,7 +33,7 @@ final class FieldSlots {
         'product.guests'          => 'field_68d3d2b0c0004',
         // Rentals > Settings, Calendar section: after its last field
         'settings.calendar'       => 'field_61d2c347fbf09',
-        // Rentals > Settings, Emails section: after the Return Reminder timings
+        // Rentals > Settings, Emails section: after the Return reminder timings
         'settings.reminders'      => 'field_64ab54d9e8a87',
         // Rentals > Settings, Emails section: after the return reminder email's last field
         'settings.emails'         => 'field_sibmail_return_type',

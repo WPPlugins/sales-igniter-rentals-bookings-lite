@@ -84,8 +84,8 @@ class Buffer {
     }
 
     public function getBufferBefore($productid){
-        $useDefault = \Sibooking\Model\Config::field('sibooking_use_default_buffer_before_booking',$productid);
-        if($useDefault == '1'){
+        // a product whose switch was never saved follows the store (W-03, Config::useDefault())
+        if(\Sibooking\Model\Config::useDefault('sibooking_use_default_buffer_before_booking',$productid)){
             $startDateBuffer = \Sibooking\Model\Config::option( $this->bufferBeforeGroupSettings )['sibooking_buffer_before_booking'];
             $startDateBufferType = \Sibooking\Model\Config::option( $this->bufferBeforeGroupSettings )['sibooking_buffer_before_booking_type'];
         } else {
@@ -137,8 +137,7 @@ class Buffer {
     }
 
     public function getBufferAfter($productid){
-        $useDefault = \Sibooking\Model\Config::field('sibooking_use_default_buffer_after_booking',$productid);
-        if($useDefault == '1'){
+        if(\Sibooking\Model\Config::useDefault('sibooking_use_default_buffer_after_booking',$productid)){
             $endDateBuffer = \Sibooking\Model\Config::option( $this->bufferAfterGroupSettings )['sibooking_buffer_after_booking'];
             $endDateBufferType = \Sibooking\Model\Config::option( $this->bufferAfterGroupSettings )['sibooking_buffer_after_booking_type'];
         } else {

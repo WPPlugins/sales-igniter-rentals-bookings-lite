@@ -71,9 +71,14 @@ class Bookings {
      * @param string|null $start             Y-m-d H:i[:s]
      * @param string|null $end               Y-m-d H:i[:s]
      * @param int[]       $excludeOrderIds
+     * @param int         $excludeBookingId
+     * @param bool        $withoutBuffers    the rentals' own dates instead (start_datetime /
+     *                                       end_datetime): what is out without the turnover
+     *                                       around it (Ajax\Calendar's preparation days, W-26).
+     *                                       The window still matches the with-buffer dates.
      * @return array
      */
-    public function getReservationsForProduct($productId, $start = null, $end = null, array $excludeOrderIds = [], $excludeBookingId = 0) {
+    public function getReservationsForProduct($productId, $start = null, $end = null, array $excludeOrderIds = [], $excludeBookingId = 0, $withoutBuffers = false) {
         global $wpdb;
         $inWindow = ( $start !== null && $end !== null ) ? 1 : 0;
         $excludeOrderIds = array_values(array_filter(array_map('intval', $excludeOrderIds)));
@@ -84,7 +89,7 @@ class Bookings {
         if ( self::hasVariationColumn() ) {
             // Own table, prepared, not cached (see the note at the top of this class).
             $rows = $wpdb->get_results( $wpdb->prepare(
-                'SELECT booking_id, start_with_buffer_datetime, end_with_buffer_datetime, quantity FROM %i
+                'SELECT booking_id, start_with_buffer_datetime, end_with_buffer_datetime, start_datetime, end_datetime, quantity FROM %i
                   WHERE ( product_id IN (' . implode( ',', array_fill( 0, count( $scope['ids'] ), '%d' ) ) . ')
                           OR ( product_id = %d
                                AND ( ( %d = 1 AND variation_id IN (' . implode( ',', array_fill( 0, count( $scope['variations'] ), '%d' ) ) . ') )
@@ -106,7 +111,7 @@ class Bookings {
             ) );
         } else {
             $rows = $wpdb->get_results( $wpdb->prepare(
-                'SELECT booking_id, start_with_buffer_datetime, end_with_buffer_datetime, quantity FROM %i
+                'SELECT booking_id, start_with_buffer_datetime, end_with_buffer_datetime, start_datetime, end_datetime, quantity FROM %i
                   WHERE product_id IN (' . implode( ',', array_fill( 0, count( $scope['ids'] ), '%d' ) ) . ')
                     AND is_booked = 1 AND delete_status = 0 AND booking_id <> %d
                     AND ( %d = 0 OR ( start_with_buffer_datetime < %s AND end_with_buffer_datetime > %s ) )
@@ -148,8 +153,8 @@ class Bookings {
         $out = [];
         foreach ((array) $rows as $row) {
             $out[] = [
-                's' => $row->start_with_buffer_datetime,
-                'e' => $row->end_with_buffer_datetime,
+                's' => $withoutBuffers && $row->start_datetime ? $row->start_datetime : $row->start_with_buffer_datetime,
+                'e' => $withoutBuffers && $row->end_datetime ? $row->end_datetime : $row->end_with_buffer_datetime,
                 'q' => (int) $row->quantity,
                 't' => 'o',
             ];

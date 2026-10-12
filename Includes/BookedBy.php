@@ -125,9 +125,84 @@ class BookedBy {
         return $field;
     }
 
-    /** Under the store setting: each choice's short help, then the note. */
+    /** Under the store setting: each choice's short help, the note, then a worked example. */
     public function store_rule_help( $field ) {
         self::print_help( array_keys( self::choices() ), self::storeNote() );
+        self::print_example();
+    }
+
+    /**
+     * A worked example under the store setting (W-43): what one rental, picked up on the 1st
+     * and brought back on the 3rd, holds under each choice and when the next rental can start.
+     * The store's current choice is marked. Changing the setting changes nothing visible on the
+     * bookings already made, so this shows the effect. What the return day costs is not shown
+     * (the owner, 2026-10-12): Pricing > "Also charge the return day" decides it, and a
+     * "Charged" column here read as if Booked by did.
+     *
+     * @return array<string,array{busy:string,next:string}> rule => the example's cells
+     */
+    public static function example() {
+        $day   = [ self::class, 'exampleDay' ];
+        /* translators: 1: the pick-up date, 2: the return date, e.g. "May 1", "May 3" */
+        $range = sprintf( __( '%1$s to %2$s', 'sales-igniter-rentals-bookings-lite' ), $day( 1 ), $day( 3 ) );
+        return [
+            Stay::DAYS      => [
+                /* translators: %s: a date range, e.g. "May 1 to May 3" */
+                'busy'    => sprintf( __( '%s, all of the return day', 'sales-igniter-rentals-bookings-lite' ), $range ),
+                'next'    => $day( 4 ),
+            ],
+            Stay::DAYS_FREE => [
+                /* translators: %s: a date range, e.g. "May 1 to May 3" */
+                'busy'    => sprintf( __( '%s, until it comes back', 'sales-igniter-rentals-bookings-lite' ), $range ),
+                'next'    => $day( 3 ),
+            ],
+            Stay::NIGHTS    => [
+                /* translators: 1: the first night's date, 2: the second night's date */
+                'busy'    => sprintf( __( 'The nights of %1$s and %2$s', 'sales-igniter-rentals-bookings-lite' ), $day( 1 ), $day( 2 ) ),
+                /* translators: %s: a date */
+                'next'    => sprintf( __( '%s (check-in on the check-out day)', 'sales-igniter-rentals-bookings-lite' ), $day( 3 ) ),
+            ],
+        ];
+    }
+
+    /** A day of May in the worked example ("May 3"), in the site's language. */
+    public static function exampleDay( $d ) {
+        return date_i18n( _x( 'M j', 'the worked example\'s dates under "Booked by"', 'sales-igniter-rentals-bookings-lite' ), gmmktime( 12, 0, 0, 5, (int) $d, 2027 ), true );
+    }
+
+    private static function print_example() {
+        $current = Stay::storeRule();
+        echo '<div class="sib-booked-by-example" style="margin:10px 0 0;max-width:720px">';
+        echo '<p class="description" style="margin:0 0 6px"><strong>' . esc_html__( 'Example:', 'sales-igniter-rentals-bookings-lite' ) . '</strong> ';
+        echo esc_html(
+            sprintf(
+                /* translators: 1: the pick-up date, 2: the return date, e.g. "May 1", "May 3" */
+                __( 'a rental picked up on %1$s and returned on %2$s.', 'sales-igniter-rentals-bookings-lite' ),
+                self::exampleDay( 1 ),
+                self::exampleDay( 3 )
+            )
+        );
+        echo '</p>';
+        echo '<div style="overflow-x:auto"><table class="widefat striped sib-example-table" style="margin:0"><thead><tr>';
+        foreach ( [
+            __( 'Booked by', 'sales-igniter-rentals-bookings-lite' ),
+            __( 'The unit is busy', 'sales-igniter-rentals-bookings-lite' ),
+            __( 'The next rental can start', 'sales-igniter-rentals-bookings-lite' ),
+        ] as $head ) {
+            echo '<th scope="col">' . esc_html( $head ) . '</th>';
+        }
+        echo '</tr></thead><tbody>';
+        foreach ( self::example() as $rule => $cells ) {
+            $mine = $rule === $current;
+            echo '<tr' . ( $mine ? ' class="sib-example-current"' : '' ) . '><th scope="row" style="font-weight:' . ( $mine ? '600' : '400' ) . '">' . esc_html( self::shortName( $rule ) );
+            if ( $mine ) {
+                echo ' <span class="sib-example-yours">(' . esc_html__( 'your setting', 'sales-igniter-rentals-bookings-lite' ) . ')</span>';
+            }
+            echo '</th><td>' . esc_html( $cells['busy'] ) . '</td><td>' . esc_html( $cells['next'] ) . '</td></tr>';
+        }
+        echo '</tbody></table></div>';
+        echo '<p class="description" style="margin:6px 0 0">' . esc_html__( 'Buffer days before and after a rental are added on top. Bookings you already have keep the rule they were made with.', 'sales-igniter-rentals-bookings-lite' ) . '</p>';
+        echo '</div>';
     }
 
     /** Under the product's Booked by: the short help of the choices it offers. */

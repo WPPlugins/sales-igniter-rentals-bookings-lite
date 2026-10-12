@@ -35,6 +35,8 @@ class Calendar {
         'nonce',
         // stays of nights: the days a stay ends and another begins
         'turnover_dates',
+        // the fully booked days only a turnover buffer fills (bufferDays())
+        'buffer_days',
     ];
 
     /**
@@ -458,6 +460,9 @@ class Calendar {
             // sibookingCalendarUi.js, ignored by the previous picker
             'ui' => (new CalendarStyle())->getUiData(),
         ];
+        // W-26: the days only a turnover buffer fills, titled "Preparation day" rather than
+        // "Fully booked" by the picker
+        $data['buffer_days'] = $dated ? $this->bufferDays((int) $stockId > 0 ? (int) $stockId : (int) $productid, $excludeOrderIds, $stock['fullyBookedDates']) : [];
         $data = array_merge($data, self::turnoverMinutes((int) $productid, $timed || $dated));
         if ($data['nightly']) {
             $data = array_merge($data, $this->stayData((int) $productid, (int) $stockId > 0 ? (int) $stockId : (int) $productid, $excludeOrderIds));
@@ -527,6 +532,7 @@ class Calendar {
             'unavailableParts' => [],
             'nightly' => false,
             'turnover_dates' => [],
+            'buffer_days' => [],
             'bufferAfterMinutes' => 0,
             'timed' => false,
             'dated' => false,
@@ -679,6 +685,38 @@ class Calendar {
             $disabledDates->get_disabled_dates_by_product($settingsId, true, 'start'),
             $disabledDates->get_disabled_dates_by_product($settingsId, true, 'end'),
         ];
+    }
+
+    /**
+     * The fully booked days that only a turnover buffer fills (W-26): the unit is being got
+     * ready before a rental or turned round after one, and the rentals themselves leave units
+     * free that day. Each with the units the rentals alone have out, so the picker can tell
+     * for the quantity asked (sibookingCalendarRules.js bufferDay()) and title it "Preparation
+     * day" rather than "Fully booked". The buffers still block the day: only the words change.
+     *
+     * @param int     $poolId
+     * @param int[]   $excludeOrderIds
+     * @param array[] $fullyBooked [ { date, quantity } ] with the buffers (Inventory::getFullyBookedDays())
+     * @return array[] [ { date, quantity } ] those of the days with fewer units out without the buffers
+     */
+    private function bufferDays($poolId, array $excludeOrderIds, array $fullyBooked) {
+        if (!$fullyBooked || $poolId <= 0) {
+            return [];
+        }
+        $first = min(array_column($fullyBooked, 'date'));
+        $rows  = (new \Sibooking\Model\Bookings())->getReservationsForProduct($poolId, $first . ' 00:00:00', '9999-12-31 23:59:59', $excludeOrderIds, 0, true);
+        $raw   = [];
+        foreach ($this->inventory->getFullyBookedDays($poolId, $this->inventoryArray->buildInventoryArrayFromReservations($rows)) as $day) {
+            $raw[$day['date']] = (int) $day['quantity'];
+        }
+        $out = [];
+        foreach ($fullyBooked as $day) {
+            $q = $raw[$day['date']] ?? 0;
+            if ($q < (int) $day['quantity']) {
+                $out[] = ['date' => $day['date'], 'quantity' => $q];
+            }
+        }
+        return $out;
     }
 
     /**

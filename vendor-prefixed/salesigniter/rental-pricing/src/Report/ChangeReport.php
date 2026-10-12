@@ -49,6 +49,7 @@ final class ChangeReport
         'repeat_from_first' => 'A repeating rule starts on its first date (v1: repeated around today, also before it).',
         'addon_longer_ignored' => 'An add-on period longer than its main period is ignored (v1: used).',
         'length_beyond_portion' => 'A "matched range" length rule prices the part of the rental beyond its start length (v1: from the start, up to the rule\'s range).',
+        'unbilled_dates' => 'Dates excluded from price come off by R16: all day, the whole days; with times, exactly those minutes off a timed rental and only whole covered days off a day rental (v1 Magento: each closure\'s length once, and a closure with times often lengthened the rental; package 1.0.0: every day the times touched).',
     ];
 
     /** @var list<array<string,mixed>> */
@@ -237,6 +238,12 @@ final class ChangeReport
                         }
                     }
                 }
+            }
+        }
+
+        foreach (is_array($c['unbilledDays']['dates'] ?? null) ? $c['unbilledDays']['dates'] : [] as $u) {
+            if (is_array($u) && self::occurrences($u + ['to' => $u['from'] ?? null], $ws, $we) !== []) {
+                $t['unbilled_dates'] = true;
             }
         }
 

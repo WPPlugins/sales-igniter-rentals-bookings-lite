@@ -38,8 +38,8 @@ class Reminder extends \WC_Email {
 
 	public function __construct() {
 		$this->id             = 'sibooking_reminder';
-		$this->title          = __( 'Return Reminder', 'sales-igniter-rentals-bookings-lite' );
-		$this->description    = __( 'Email used for Rental Return Reminders.', 'sales-igniter-rentals-bookings-lite' );
+		$this->title          = __( 'Return reminder', 'sales-igniter-rentals-bookings-lite' );
+		$this->description    = __( 'Sent before the rental is due back.', 'sales-igniter-rentals-bookings-lite' );
 		$this->template_html  = 'emails/reminder.php';
 		$this->template_plain = 'emails/plain/reminder.php';
 		$this->template_base  = SIBOOKING_PLUGIN_ROOT . 'templates/';
@@ -86,6 +86,20 @@ class Reminder extends \WC_Email {
 			// a mailer that throws must not leave the whole request in another language
 			$this->restore_locale();
 		}
+	}
+
+	/**
+	 * WooCommerce's email preview (Includes\Emails\Preview): booking rows for its dummy order's
+	 * lines, so the sample shows the dates and the items. On each email, not in ReminderBody: an
+	 * older add-on's email using that trait may have no sibooking_set_rows().
+	 */
+	public function sibooking_preview() {
+		$this->sibooking_set_rows( Preview::rows( $this->object instanceof \WC_Order ? $this->object : null ) );
+	}
+
+	/** The booking rows this email is about (WooCommerce's preview sets sample ones). */
+	public function sibooking_set_rows( array $rows ) {
+		$this->returnItems = $rows;
 	}
 
 	public function get_content_html() {

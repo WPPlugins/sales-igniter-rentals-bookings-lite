@@ -506,10 +506,17 @@ class MergeTags {
 		return (string) apply_filters( 'sibooking_email_map_link', $url, $parts );
 	}
 
-	/** The product name for one booking row, or '' when the product is gone. */
+	/**
+	 * The product name for one booking row, or '' when the product is gone. A row that carries
+	 * its own `name` (WooCommerce's email preview, whose dummy product is not saved) is named by it
+	 * when there is no product.
+	 */
 	public static function productName( $item ) {
 		$product = function_exists( 'wc_get_product' ) ? wc_get_product( (int) ( $item['product_id'] ?? 0 ) ) : null;
-		return $product ? (string) $product->get_name() : '';
+		if ( $product ) {
+			return (string) $product->get_name();
+		}
+		return isset( $item['name'] ) && is_string( $item['name'] ) ? $item['name'] : '';
 	}
 
 	/* ------------------------------------------------------------- internals */

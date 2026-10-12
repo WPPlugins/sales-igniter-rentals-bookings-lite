@@ -42,11 +42,11 @@
         },
         {
             "key": "field_61f3b4d913992",
-            "label": "Allow Purchase",
+            "label": "Also for sale",
             "name": "sibooking_allow_purchase",
             "aria-label": "",
             "type": "true_false",
-            "instructions": "Allow purchase of a booking product.",
+            "instructions": "Customers can rent it or buy it outright. Off: it is only rented.",
             "required": 0,
             "conditional_logic": [
                 [
@@ -701,7 +701,7 @@
             "name": "sibooking_store_closed_days_holidays",
             "aria-label": "",
             "type": "repeater",
-            "instructions": "",
+            "instructions": "Customers cannot start or end a rental on a closed day. A closed day inside a rental is still charged: the item is out with the customer.",
             "required": 0,
             "conditional_logic": [
                 [

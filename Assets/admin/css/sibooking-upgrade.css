@@ -8,7 +8,9 @@
 .sib-upgrade-head p{margin:0;font-size:14px;line-height:1.55;color:var(--sib-ink-2)}
 
 .sib-upgrade-h2{margin:26px 0 0;padding:0;font-size:17px;font-weight:600;color:var(--sib-ink)}
-.sib-cmp-scroll{overflow-x:auto;margin-block:12px 6px;border:1px solid var(--sib-line);border-radius:var(--sib-radius);background:var(--sib-surface)}
+/* position: the cells' screen-reader texts are absolutely placed; without a positioned box here their
+   containing block was the page, so they escaped the scroll box and made a phone's page 703px wide (W-17) */
+.sib-cmp-scroll{position:relative;overflow-x:auto;margin-block:12px 6px;border:1px solid var(--sib-line);border-radius:var(--sib-radius);background:var(--sib-surface)}
 .sib-cmp{width:100%;min-width:720px;border-collapse:separate;border-spacing:0;font-size:13px}
 .sib-cmp thead th{position:sticky;top:0;background:var(--sib-surface-2);border-bottom:1px solid var(--sib-line);padding:14px 16px;text-align:center;vertical-align:bottom}
 .sib-cmp thead th.sib-cmp-feature{text-align:start}

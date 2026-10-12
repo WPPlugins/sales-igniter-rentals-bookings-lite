@@ -43,6 +43,7 @@ td.sib-day.sib-today{outline:2px solid #2271b1;outline-offset:-2px}
 table.sib-grid .sib-rowmenu{float:inline-end}
 table.sib-grid .sib-rowmenu button{border:0;background:transparent;cursor:pointer}
 .sib-panelfoot{display:flex;flex-wrap:wrap;gap:12px;padding:8px 12px;border-top:1px solid #dcdcde;font-size:12px;color:#646970}
+.sib-panelfoot .sib-ics-help{margin:0;flex-basis:100%}
 .sib-legend{display:flex;flex-wrap:wrap;gap:10px}
 .sib-sw{display:inline-block;width:12px;height:12px;border:1px solid #c3c4c7;margin-inline-end:4px;vertical-align:middle}
 .sib-pager{margin-inline-start:auto;display:flex;align-items:center;gap:6px}
@@ -79,3 +80,8 @@ table.sib-grid .sib-rowmenu button{border:0;background:transparent;cursor:pointe
 .sib-cal-counts .sib-m.sib-out{background:#e7f2fb}
 .sib-cal-key{display:inline-block;padding:1px 5px;background:#f0f0f1;font-size:11px;margin-inline-end:4px}
 #filterhideshow{display:none}
+
+/* Phones (W-19): the primary column's line (product, state, dates), count-only calendar chips */
+.sib-phone-line{display:none}
+@media screen and (max-width:782px){.sib-phone-line{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-block:4px 2px;font-size:12px}}
+@media screen and (max-width:600px){.sib-cal-counts .sib-m .sib-w{display:none}}

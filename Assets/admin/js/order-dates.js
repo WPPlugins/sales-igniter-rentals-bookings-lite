@@ -13,6 +13,12 @@
  * prices it with all its parts (AdminOrderDates::kit_check), and the parts' lines show their
  * dates read-only ("follows the composite") with no editor of their own.
  *
+ * The order screen informs, it never blocks (MVP-03, the owner): days and times other orders have
+ * sold out, and closed days, are marked as the storefront marks them but stay selectable; a
+ * range the stock or the rules cannot cover shows a warning naming what is in the way, and one
+ * confirm ("Overbook: save anyway") lets Apply (or the order's Update) write it. A
+ * line added with dates the stock could not cover (data-proposed) opens on those dates.
+ *
  * Everything is delegated from #woocommerce-order-items because WooCommerce
  * re-renders that box over AJAX after every item save.
  */
@@ -24,6 +30,8 @@
 	var fp = window.sibookingFlatpickr413 || window.flatpickr;
 	if (!fp) { return; }
 	var t = cfg.i18n;
+	// the storefront's calendar rules (busy times), loaded on the order screen with the add-item calendar
+	var R = window.SibookingCalendarRules || null;
 
 	function esc(s) { return $('<div>').text(s == null ? '' : String(s)).html(); }
 	function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -36,13 +44,23 @@
 		var m = /\d{4}-\d{2}-\d{2}[ T](\d{2}:\d{2})/.exec(s || '');
 		return m ? m[1] : '';
 	}
-	function addDays(d, n) { var x = new Date(d.getTime()); x.setDate(x.getDate() + n); return x; }
 	function inRanges(y, ranges) {
 		for (var i = 0; i < ranges.length; i++) {
 			var from = String(ranges[i].from || '').slice(0, 10), to = String(ranges[i].to || from).slice(0, 10);
 			if (y >= from && y <= to) { return ranges[i]; }
 		}
 		return null;
+	}
+	/** 'HH:mm' in the store's time format: 12-hour when it shows am / pm. */
+	function fmtTime(hm, format) {
+		if (!/[aA]/.test(format || '')) { return hm; }
+		var h = parseInt(hm.slice(0, 2), 10), m = hm.slice(3, 5);
+		return ((h % 12) || 12) + ':' + m + ' ' + (h < 12 ? 'am' : 'pm');
+	}
+	/** t.fullCount etc.: '%1$s of %2$s free' with the numbers in. */
+	function fmtN(str) {
+		var args = Array.prototype.slice.call(arguments, 1);
+		return String(str || '').replace(/%(\d)\$s/g, function (m, n) { return args[n - 1] == null ? '' : String(args[n - 1]); });
 	}
 	function post(action, data) {
 		return $.post(cfg.ajax_url, $.extend({ action: action, nonce: cfg.nonce }, data), null, 'json');
@@ -61,6 +79,7 @@
 		this.checkTimer = null;
 		this.checkXhr = null;
 		this.lastCheck = null;
+		this.confirmed = false; // "Overbook" ticked for the dates checked last
 		this.mount();
 		this.load();
 	}
@@ -97,14 +116,17 @@
 		var d = this.data, self = this;
 		this.full = {};
 		(d.full || []).forEach(function (y) { self.full[y] = true; });
-		this.fullList = (d.full || []).slice().sort();
 		this.curStart = d.from ? d.from.slice(0, 10) : null;
 		this.curEnd = d.to ? d.to.slice(0, 10) : null;
+		// a line added with dates the stock could not cover opens on them (AdminOrderDates proposed_*)
+		var openFrom = d.from || d.proposed_from || '', openTo = d.to || d.proposed_to || '';
 
 		var timeField = function (side, value) {
 			if (!d.use_time) { return ''; }
 			return '<label class="sib-od-timelabel">' + esc(side === 'start' ? t.start : t.end) + ' ' +
-				'<input type="time" class="sib-od-time" data-side="' + side + '" step="' + ((parseInt(d.slot, 10) || 30) * 60) + '" value="' + esc(value) + '"></label>';
+				'<input type="time" class="sib-od-time" data-side="' + side + '" step="' + ((parseInt(d.slot, 10) || 30) * 60) + '" value="' + esc(value) + '"></label>' +
+				// the times of the picked day, busy ones marked as on the storefront but selectable
+				(self.slotRules() ? '<div class="sib-od-slots" data-side="' + side + '" role="group" aria-label="' + esc(t.times) + '"></div>' : '');
 		};
 		// the line's party, when the product counts guests (Includes\AdminOrderDates::guest_editor_data)
 		function guestsBlock() {
@@ -134,19 +156,19 @@
 			return (d.kit.moves ? '<div class="sib-od-kit">' + esc(d.kit.moves) + '</div>' : '') +
 				(d.kit.drift ? '<div class="sib-od-kit-drift" role="note">' + esc(d.kit.drift) + '</div>' : '');
 		}
+		// MVP-10: what the colours mean, under the calendars
+		var key = function (cls, label) { return '<span><i class="sib-od-sw sib-od-sw-' + cls + '" aria-hidden="true"></i>' + esc(label) + '</span>'; };
+		var legend = '<div class="sib-od-legend">' + key('avail', t.legendAvail) + key('part', t.legendPart) + key('full', t.legendFull) +
+			key('closed', t.legendClosed) + (this.curStart ? key('cur', t.legendOwn) : '') + '</div>';
 		var html = '<div class="sib-od-panel-inner">' +
 			'<div class="sib-od-head"><strong>' + esc(t.start) + ' ' + esc(t.arrow || '→') + ' ' + esc(t.end) + '</strong>' +
-			'<span class="sib-od-hint"></span>' +
-			'<span class="sib-od-legend">' +
-				'<i class="sib-od-sw sib-od-sw-cur"></i>' + esc(t.legendOwn) +
-				'<i class="sib-od-sw sib-od-sw-full"></i>' + esc(t.legendFull) +
-				'<i class="sib-od-sw sib-od-sw-closed"></i>' + esc(t.legendClosed) +
-			'</span></div>' +
+			'<span class="sib-od-hint"></span></div>' +
 			kitBlock() +
 			'<div class="sib-od-cals">' +
-				'<div class="sib-od-cal" data-side="start"><div class="sib-od-callabel">' + esc(t.start) + ' <b class="sib-od-picked"></b></div><div class="sib-od-fp"></div>' + timeField('start', timeOf(d.from) || d.store_open || '09:00') + '</div>' +
-				'<div class="sib-od-cal" data-side="end"><div class="sib-od-callabel">' + esc(t.end) + ' <b class="sib-od-picked"></b></div><div class="sib-od-fp"></div>' + timeField('end', timeOf(d.to) || d.store_close || '17:00') + '</div>' +
+				'<div class="sib-od-cal" data-side="start"><div class="sib-od-callabel">' + esc(t.start) + ' <b class="sib-od-picked"></b></div><div class="sib-od-fp"></div>' + timeField('start', timeOf(openFrom) || d.store_open || '09:00') + '</div>' +
+				'<div class="sib-od-cal" data-side="end"><div class="sib-od-callabel">' + esc(t.end) + ' <b class="sib-od-picked"></b></div><div class="sib-od-fp"></div>' + timeField('end', timeOf(openTo) || d.store_close || '17:00') + '</div>' +
 			'</div>' +
+			legend +
 			guestsBlock() +
 			'<div class="sib-od-result"></div>' +
 			'<div class="sib-od-actions">' +
@@ -161,6 +183,7 @@
 			'<input type="hidden" name="' + cfg.field + '[' + this.item + '][from_time]" value="">' +
 			'<input type="hidden" name="' + cfg.field + '[' + this.item + '][to_time]" value="">' +
 			'<input type="hidden" name="' + cfg.field + '[' + this.item + '][reprice]" value="">' +
+			'<input type="hidden" name="' + cfg.field + '[' + this.item + '][override]" value="">' +
 			guestHidden() +
 		'</div>';
 		this.$wrap.html(html);
@@ -168,58 +191,55 @@
 		this.$wrap.on('input change', '.sib-od-guest-in', function () { self.scheduleCheck(); });
 
 		var closedBoth = d.closed || [], closedStart = d.closed_start || [], closedEnd = d.closed_end || [];
-		var isFull = function (date) { return !!self.full[ymd(date)]; };
+		var booked = d.booked || {}, stock = parseInt(d.stock, 10) || 0;
+		// sold-out and closed days are marked, never disabled: the check warns and staff may confirm.
+		// The state is in the class (colour and dot), the tooltip and the aria-label (MVP-10).
 		var decorate = function (side) {
 			return function (dObj, dStr, inst, el) {
 				var y = ymd(el.dateObj);
 				var closed = inRanges(y, closedBoth) || inRanges(y, side === 'start' ? closedStart : closedEnd);
-				if (self.full[y]) { el.classList.add('sib-od-full'); el.title = t.full; }
-				else if (closed) { el.classList.add('sib-od-closed'); el.title = closed.reason || t.closed; }
+				var known = Object.prototype.hasOwnProperty.call(booked, y) && stock > 0;
+				var free = known ? Math.max(0, stock - (parseInt(booked[y], 10) || 0)) : null;
+				var say = function (tip) { el.title = tip; el.setAttribute('aria-label', (el.getAttribute('aria-label') || y) + ', ' + tip); };
+				if (self.full[y]) { el.classList.add('sib-od-full'); say(known ? fmtN(t.fullCount, free, stock) : t.fullPick); }
+				else if (closed) { el.classList.add('sib-od-closed'); say(closed.reason || t.closed); }
+				else if (known && free < stock) { el.classList.add('sib-od-part'); say(fmtN(t.partCount, free, stock)); }
 				if (self.start && self.end && y > self.start && y < self.end) { el.classList.add('sib-od-inrange'); }
 				if (self.curStart && self.curEnd && y >= self.curStart && y <= self.curEnd) { el.classList.add('sib-od-current'); }
 			};
 		};
-		var startDate = parseYmd(d.from), endDate = parseYmd(d.to);
+		var startDate = parseYmd(openFrom), endDate = parseYmd(openTo);
 		this.start = startDate ? ymd(startDate) : null;
 		this.end = endDate ? ymd(endDate) : null;
 
 		this.fpStart = fp(this.$wrap.find('[data-side="start"] .sib-od-fp')[0], {
 			inline: true, monthSelectorType: 'static', defaultDate: startDate || null,
-			disable: [function (date) { return isFull(date) || !!inRanges(ymd(date), closedBoth) || !!inRanges(ymd(date), closedStart); }],
 			onDayCreate: decorate('start'),
 			onChange: function (sel) { self.setStart(sel[0] ? ymd(sel[0]) : null); }
 		});
 		this.fpEnd = fp(this.$wrap.find('[data-side="end"] .sib-od-fp')[0], {
 			inline: true, monthSelectorType: 'static', defaultDate: endDate || null, allowInvalidPreload: true,
-			disable: [function (date) { return isFull(date) || !!inRanges(ymd(date), closedBoth) || !!inRanges(ymd(date), closedEnd); }],
 			onDayCreate: decorate('end'),
 			onChange: function (sel) { self.setEnd(sel[0] ? ymd(sel[0]) : null); }
 		});
 		this.applyEndLimits();
 		this.paint();
+		this.checkedKey = null;
 		this.scheduleCheck();
 	};
 
-	/** The end calendar cannot go before the start, nor past the first day another order has sold out. */
+	/**
+	 * The end calendar cannot go before the start. Unlike the storefront it is not capped at the
+	 * next sold-out day: staff may run over it and confirm the overbooking.
+	 */
 	Editor.prototype.applyEndLimits = function () {
-		if (!this.start) { this.fpEnd.set('minDate', null); this.fpEnd.set('maxDate', null); return; }
-		var startD = parseYmd(this.start);
-		var max = null;
-		for (var i = 0; i < this.fullList.length; i++) {
-			if (this.fullList[i] > this.start) { max = parseYmd(this.fullList[i]); break; }
-		}
-		// a date-only rental holds its last day to 23:59, so it cannot end on a sold-out day;
-		// a timed one may hand back before the other order starts -- the server check decides
-		if (max && !this.data.use_time) { max = addDays(max, -1); }
-		this.fpEnd.set('minDate', startD);
-		this.fpEnd.set('maxDate', max);
+		this.fpEnd.set('minDate', this.start ? parseYmd(this.start) : null);
 	};
 
 	Editor.prototype.setStart = function (y) {
 		this.start = y;
 		if (this.end && this.start && this.end < this.start) { this.end = null; this.fpEnd.clear(); }
 		this.applyEndLimits();
-		if (this.end && this.fpEnd.config.maxDate && parseYmd(this.end) > this.fpEnd.config.maxDate) { this.end = null; this.fpEnd.clear(); }
 		this.paint();
 		this.scheduleCheck();
 	};
@@ -239,6 +259,48 @@
 		this.$wrap.find('[data-side="end"] .sib-od-picked').text(this.end ? fmt(this.end) : '—');
 		var hint = !this.start ? t.pickStart : (!this.end ? t.pickEnd : '');
 		this.$wrap.find('.sib-od-hint').text(hint);
+		this.renderSlots();
+	};
+
+	/** The pools of stock whose busy times the slot grid shows (AdminOrderDates::slot_rules()), or null. */
+	Editor.prototype.slotRules = function () {
+		var d = this.data;
+		return d && d.use_time && R && typeof R.slotsFor === 'function' && d.rules && d.rules.length ? d.rules : null;
+	};
+
+	/**
+	 * Each side's times on its picked day, as the storefront's slot grid has them
+	 * (sibookingCalendarRules.js slotsFor(), with the other end once it is chosen): a time is busy
+	 * when any pool of stock is short then. Busy times stay selectable (picking one overbooks);
+	 * a return at or before the pick-up is not offered.
+	 */
+	Editor.prototype.renderSlots = function () {
+		var self = this, rules = this.slotRules();
+		if (!rules) { return; }
+		var tm = this.times(), format = this.data.time_format;
+		['start', 'end'].forEach(function (side) {
+			var $box = self.$wrap.find('.sib-od-slots[data-side="' + side + '"]');
+			var day = side === 'start' ? self.start : self.end;
+			if (!$box.length) { return; }
+			if (!day) { $box.empty(); return; }
+			var ctx = side === 'start'
+				? (self.end && tm.to_time ? { ret: self.end + ' ' + tm.to_time } : {})
+				: (self.start && tm.from_time ? { pickup: self.start + ' ' + tm.from_time } : {});
+			var merged = null;
+			rules.forEach(function (r) {
+				var av = R.slotsFor(r.data, day, r.qty, side === 'start' ? 'from' : 'to', ctx) || [];
+				if (!merged) { merged = av.map(function (x) { return { time: x.time, reason: x.disabled ? x.reason : null }; }); return; }
+				av.forEach(function (x, i) { if (merged[i] && x.disabled && !merged[i].reason) { merged[i].reason = x.reason; } });
+			});
+			var cur = side === 'start' ? tm.from_time : tm.to_time;
+			$box.html((merged || []).map(function (x) {
+				var busy = x.reason === 'booked', off = !!x.reason && !busy, picked = x.time === cur;
+				var label = fmtTime(x.time, format);
+				return '<button type="button" class="sib-od-slot' + (busy ? ' sib-od-slot--busy' : '') + (picked ? ' is-picked' : '') + '" data-time="' + esc(x.time) + '"' +
+					(off ? ' disabled title="' + esc(t.slotOff) + '"' : (busy ? ' title="' + esc(t.slotBusy) + '" aria-label="' + esc(label + ', ' + t.slotBooked) + '"' : '')) +
+					' aria-pressed="' + (picked ? 'true' : 'false') + '">' + esc(label) + '</button>';
+			}).join(''));
+		});
 	};
 
 	/** { guests_adults: '2', ... } from the editor's guest inputs, or {} without guests. */
@@ -255,13 +317,15 @@
 		};
 	};
 
-	Editor.prototype.setHidden = function (ok) {
+	/** Mirror a selection the order's Update button may save; `override`: the confirmed warning goes with it. */
+	Editor.prototype.setHidden = function (ok, override) {
 		var tm = this.times();
 		this.$wrap.find('[name$="[from]"]').val(ok ? this.start : '');
 		this.$wrap.find('[name$="[to]"]').val(ok ? this.end : '');
 		this.$wrap.find('[name$="[from_time]"]').val(ok ? tm.from_time : '');
 		this.$wrap.find('[name$="[to_time]"]').val(ok ? tm.to_time : '');
 		this.$wrap.find('[name$="[reprice]"]').val(ok && this.$wrap.find('.sib-od-reprice-cb').is(':checked') ? '1' : '0');
+		this.$wrap.find('[name$="[override]"]').val(ok && override ? '1' : '');
 		var self = this, g = this.guestFields();
 		Object.keys(g).forEach(function (k) { self.$wrap.find('[name$="[' + k + ']"]').val(ok ? g[k] : ''); });
 		this.$od.toggleClass('sib-od--pending', !!ok);
@@ -269,16 +333,33 @@
 		if (ok) { this.$od.find('.sib-od-summary').append('<span class="sib-od-pending">' + esc(t.pending) + '</span>'); }
 	};
 
+	/** What a check asks about: the dates, the times and the party. */
+	Editor.prototype.checkKey = function () {
+		return JSON.stringify([this.start, this.end, this.times(), this.guestFields()]);
+	};
+
 	Editor.prototype.scheduleCheck = function () {
-		var self = this;
+		var self = this, key = this.checkKey();
+		// nothing changed (a party field's "change" as it loses focus, e.g. to Apply's click):
+		// the check asked or shown is still the right one
+		if (key === this.checkedKey) { return; }
+		this.checkedKey = key;
 		clearTimeout(this.checkTimer);
+		// the answer for the dates picked before must not arrive for these: it would show their
+		// result (and turn Apply on) under the new dates until this check runs
+		if (this.checkXhr) { this.checkXhr.abort(); this.checkXhr = null; }
+		this.lastCheck = null;
+		this.setHidden(false);
+		this.$wrap.find('.sib-od-apply').prop('disabled', true);
+		this.$wrap.find('.sib-od-result').html('<div class="sib-od-note sib-od-busy">' + esc(t.checking) + '</div>');
 		this.checkTimer = setTimeout(function () { self.check(); }, 200);
 	};
 
 	Editor.prototype.check = function () {
 		var self = this, $res = this.$wrap.find('.sib-od-result'), $apply = this.$wrap.find('.sib-od-apply');
 		this.lastCheck = null;
-		$apply.prop('disabled', true);
+		this.confirmed = false; // new dates, new warning: confirm again
+		$apply.prop('disabled', true).text(t.apply);
 		this.setHidden(false);
 		if (!this.start || !this.end) { $res.empty(); return; }
 		var tm = this.times();
@@ -287,21 +368,44 @@
 		if (this.checkXhr) { this.checkXhr.abort(); }
 		this.checkXhr = post('sibooking_order_dates_check', $.extend({ order_id: this.order, item_id: this.item, from: this.start, to: this.end }, tm, this.guestFields()))
 			.done(function (r) {
-				if (!r || !r.success) { $res.html('<div class="sib-od-err">' + esc((r && r.data && r.data.message) || t.failed) + '</div>'); return; }
+				if (!r || !r.success) { self.checkedKey = null; $res.html('<div class="sib-od-err">' + esc((r && r.data && r.data.message) || t.failed) + '</div>'); return; }
 				self.lastCheck = r.data;
 				self.renderCheck(r.data);
-			}).fail(function (x) { if (x.statusText !== 'abort') { $res.html('<div class="sib-od-err">' + esc(t.failed) + '</div>'); } });
+			}).fail(function (x) { if (x.statusText !== 'abort') { self.checkedKey = null; $res.html('<div class="sib-od-err">' + esc(t.failed) + '</div>'); } });
 	};
 
 	Editor.prototype.renderCheck = function (c) {
 		var $res = this.$wrap.find('.sib-od-result'), $apply = this.$wrap.find('.sib-od-apply');
-		if (!c.ok) {
-			$res.html('<div class="sib-od-err"><b>' + esc(t.unavailable) + ':</b> ' + esc(c.errors.join(' ')) + '</div>');
-			$apply.prop('disabled', true);
+		// a shortfall someone who may not overbook picked (MVP-13): the banner, no confirm
+		var denied = !c.ok && !c.override && c.denied ? String(c.denied) : '';
+		if (!c.ok && !c.override && !denied) {
+			// dates that cannot be read: nothing to confirm
+			$res.html('<div class="sib-od-err"><b>' + esc(t.unavailable) + ':</b> ' + esc((c.errors || []).join(' ')) + '</div>');
+			$apply.prop('disabled', true).text(t.apply);
 			this.setHidden(false);
 			return;
 		}
-		var html = '<div class="sib-od-ok">';
+		var html = '', shortfall = c.shortfall || [], rules = c.rules || [];
+		if (!c.ok) {
+			// what is in the way, and one confirm to save the dates anyway
+			html += '<div class="sib-od-warn" role="alert">';
+			if (shortfall.length) {
+				// "Not available: saving this will overbook.", then one line per pool that is short
+				html += '<p class="sib-od-warn-title"><b>' + esc(t.overTitle) + '</b></p><ul class="sib-od-warn-list">' +
+					shortfall.map(function (x) { return '<li>' + esc(x.text) + '</li>'; }).join('') + '</ul>';
+			}
+			if (rules.length) {
+				html += '<p><b>' + esc(t.ruleTitle) + '</b> ' + rules.map(function (x) { return esc(x); }).join(' ') + '</p>';
+			}
+			if (denied) {
+				html += '<p class="sib-od-denied"><b>' + esc(denied) + '</b></p></div>';
+			} else {
+				if (shortfall.length) { html += '<p class="sib-od-muted">' + esc(t.overExplain) + '</p>'; }
+				html += '<label class="sib-od-override"><input type="checkbox" class="sib-od-override-cb"' + (this.confirmed ? ' checked' : '') + '> ' +
+					esc(shortfall.length ? t.overConfirm : t.ruleConfirm) + '</label></div>';
+			}
+		}
+		html += '<div class="' + (c.ok ? 'sib-od-ok' : 'sib-od-quote') + '">';
 		if (c.price) {
 			html += '<span class="sib-od-price">' + esc(t.priceFor) + ' <b>' + c.price.total_html + '</b></span>';
 			if (Math.abs(c.price.diff) >= 0.005) {
@@ -322,17 +426,18 @@
 		$res.html(html);
 		var reprice = this.$wrap.find('.sib-od-reprice-cb').is(':checked');
 		var priceDiff = c.price && Math.abs(c.price.diff) >= 0.005;
-		var canApply = !c.unchanged || (reprice && priceDiff);
-		$apply.prop('disabled', !canApply);
-		this.setHidden(canApply);
+		var canApply = c.ok ? (!c.unchanged || (reprice && priceDiff)) : (!denied && this.confirmed);
+		$apply.prop('disabled', !canApply).text(c.ok || denied ? t.apply : (shortfall.length ? t.applyOver : t.applyAnyway));
+		this.setHidden(canApply, !c.ok);
 	};
 
 	Editor.prototype.apply = function () {
-		var self = this, $status = this.$wrap.find('.sib-od-status');
-		if (!this.lastCheck || !this.lastCheck.ok) { return; }
+		var self = this, $status = this.$wrap.find('.sib-od-status'), c = this.lastCheck;
+		if (!c || !(c.ok || (c.override && !c.denied && this.confirmed))) { return; }
 		var data = $.extend({
 			order_id: this.order, item_id: this.item, from: this.start, to: this.end,
-			reprice: this.$wrap.find('.sib-od-reprice-cb').is(':checked') ? 1 : 0
+			reprice: this.$wrap.find('.sib-od-reprice-cb').is(':checked') ? 1 : 0,
+			override: c.ok ? 0 : 1
 		}, this.times(), this.guestFields());
 		this.$wrap.find('.sib-od-apply').prop('disabled', true);
 		$status.text(t.saving).attr('class', 'sib-od-status');
@@ -341,11 +446,17 @@
 				var msg = (r && r.data && (r.data.message || (r.data.errors || []).join(' '))) || t.failed;
 				self.$wrap.find('.sib-od-result').html('<div class="sib-od-err"><b>' + esc(t.unavailable) + ':</b> ' + esc(msg) + '</div>');
 				$status.text('');
+				self.checkedKey = null; // the same dates picked again are checked again
 				return;
 			}
 			$status.text(t.saved).addClass('sib-od-status--ok');
 			self.$od.find('.sib-od-text').html(r.data.summary);
-			self.$od.removeClass('sib-od--empty');
+			self.$od.find('.sib-od-clash').remove();
+			// an overbooking saved: the red badge, until the items box is drawn again with it (MVP-10)
+			if (!c.ok && (c.shortfall || []).length && !self.$od.find('.sib-od-over').length) {
+				self.$od.find('.sib-od-text').after(' <span class="sib-od-over" title="' + esc(t.overbookedTip) + '">' + esc(t.overbooked) + '</span>');
+			}
+			self.$od.removeClass('sib-od--empty').removeAttr('data-proposed');
 			self.setHidden(false);
 			// WooCommerce redraws the items box (totals included); the summary is re-rendered server-side
 			setTimeout(function () {
@@ -376,11 +487,54 @@
 		});
 		$box.on('change', '.sib-od-time', function () {
 			var ed = $(this).closest('tr.sib-od-row').prev('tr').find('.sib-od').data('sibEditor');
-			if (ed) { ed.scheduleCheck(); }
+			if (ed) { ed.renderSlots(); ed.scheduleCheck(); }
+		});
+		// a time from the grid (a busy one too: the check then warns)
+		$box.on('click', '.sib-od-slot', function () {
+			var ed = $(this).closest('tr.sib-od-row').prev('tr').find('.sib-od').data('sibEditor');
+			var side = $(this).closest('.sib-od-slots').attr('data-side');
+			if (!ed || !side) { return; }
+			ed.$wrap.find('.sib-od-time[data-side="' + side + '"]').val($(this).attr('data-time'));
+			ed.renderSlots();
+			ed.scheduleCheck();
+		});
+		// "Overbook: save anyway": Apply (and the order's Update) may write them
+		$box.on('change', '.sib-od-override-cb', function () {
+			var ed = $(this).closest('tr.sib-od-row').prev('tr').find('.sib-od').data('sibEditor');
+			if (ed && ed.lastCheck) {
+				ed.confirmed = this.checked;
+				ed.renderCheck(ed.lastCheck);
+				ed.$wrap.find('.sib-od-override-cb').trigger('focus');
+			}
 		});
 		$box.on('change', '.sib-od-reprice-cb', function () {
 			var ed = $(this).closest('tr.sib-od-row').prev('tr').find('.sib-od').data('sibEditor');
 			if (ed && ed.lastCheck) { ed.renderCheck(ed.lastCheck); }
+		});
+		// Add item(s) gives a rental line the dates the "Dates for items you add" box shows (W-29):
+		// they go with WooCommerce's own request (its order-item nonce vouches for them), so the
+		// shop's remembered dates never stand in for what staff see. An empty box sends nothing.
+		$.ajaxPrefilter(function (options) {
+			if (typeof options.data !== 'string' || !/(^|&)action=woocommerce_add_order_item(&|$)/.test(options.data)) { return; }
+			var $cal = $('#sibooking_booking_calendar');
+			var from = $cal.find('input[name="sibooking-from"]').val();
+			var to = $cal.find('input[name="sibooking-to"]').val();
+			if (!from || !to) { return; }
+			var extra = { 'sibooking-from': from, 'sibooking-to': to };
+			['sibooking-from-time', 'sibooking-to-time', 'sibooking_nonce'].forEach(function (name) {
+				var v = $cal.find('input[name="' + name + '"]').val();
+				if (v) { extra[name] = v; }
+			});
+			options.data += '&' + $.param(extra);
+		});
+		// Add item(s) just added a rental line the stock could not cover on the chosen dates: its
+		// editor opens on them, one confirm away from booking it anyway (or picking other dates)
+		$(document).ajaxComplete(function (e, xhr, settings) {
+			if (!settings || typeof settings.data !== 'string' || settings.data.indexOf('action=woocommerce_add_order_item') === -1) { return; }
+			$('#woocommerce-order-items .sib-od[data-proposed="1"]').each(function () {
+				var $od = $(this);
+				if (!$od.data('sibEditor') && $od.find('.sib-od-edit').length) { $od.data('sibEditor', new Editor($od)); }
+			});
 		});
 	});
 })(jQuery);

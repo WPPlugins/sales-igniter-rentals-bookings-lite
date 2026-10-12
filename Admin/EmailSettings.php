@@ -5,6 +5,7 @@ namespace Sibooking\Admin;
 use Sibooking\Model\Emails\Defaults;
 use Sibooking\Model\Emails\MergeTags;
 use Sibooking\Model\Emails\Settings;
+use Sibooking\Model\Reminders\Rules;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -355,7 +356,42 @@ class EmailSettings {
 			. esc_html__( 'Each reminder is a normal WooCommerce email and is stored with the rest of them, so anything you change here shows up in WooCommerce → Settings → Emails as well, and anything you changed there is already filled in below.', 'sales-igniter-rentals-bookings-lite' )
 			. '</p>';
 		$field['esc_html'] = 0;
+		return self::wide( $field );
+	}
+
+	/**
+	 * W-51: a heading or a note without a label spans the row. In the settings grid
+	 * (label | input) it otherwise sits in the input column, so each email's title read as
+	 * if the page jumped to a right-hand column.
+	 */
+	private static function wide( array $field ) {
+		$wrapper          = isset( $field['wrapper'] ) && is_array( $field['wrapper'] ) ? $field['wrapper'] : [];
+		$class            = trim( (string) ( $wrapper['class'] ?? '' ) );
+		$wrapper['class'] = false === strpos( ' ' . $class . ' ', ' sib-wide ' ) ? trim( $class . ' sib-wide' ) : $class;
+		$field['wrapper'] = $wrapper;
 		return $field;
+	}
+
+	/**
+	 * W-51: the warning under an email's title when it is switched on but nothing sends it
+	 * (no active timing of its kind, including timings a channel plugin adds on
+	 * `sibooking_reminder_rules`), or '' when it is fine.
+	 */
+	public static function noTimingWarning( $kind ) {
+		$emailId = Defaults::emailId( $kind );
+		if ( '' === $emailId || 'no' === Settings::get( $emailId, 'enabled', 'yes' ) ) {
+			return '';
+		}
+		foreach ( Rules::all() as $rule ) {
+			if ( $rule instanceof \Sibooking\Model\Reminders\Rule && $rule->kind === $kind ) {
+				return '';
+			}
+		}
+		return sprintf(
+			/* translators: %s: the reminder's name, e.g. "Pickup reminder" */
+			__( 'This email is on, but no timing for it is switched on above, so it is never sent. Add a row under "%s" above, or switch one on.', 'sales-igniter-rentals-bookings-lite' ),
+			Defaults::label( $kind )
+		);
 	}
 
 	/** The per-email heading, with the deep link to that email in WooCommerce. */
@@ -374,9 +410,13 @@ class EmailSettings {
 			. esc_html__( 'When it is sent is set with the reminder timings above; this is what it says.', 'sales-igniter-rentals-bookings-lite' )
 			. ' <a href="' . esc_url( admin_url( 'admin.php?page=wc-settings&tab=email&section=' . $emailId ) ) . '">'
 			. esc_html__( 'Open this email in WooCommerce', 'sales-igniter-rentals-bookings-lite' ) . '</a></p>';
+		$warning = self::noTimingWarning( $kind );
+		if ( '' !== $warning ) {
+			$field['message'] .= '<p class="sib-email-warning" role="note">' . esc_html( $warning ) . '</p>';
+		}
 		$field['esc_html'] = 0;
 
-		return $field;
+		return self::wide( $field );
 	}
 
 	/** The one-customer-one-language warning. Short: it becomes a hover tooltip. */
@@ -404,6 +444,21 @@ class EmailSettings {
 		if ( ! is_array( $field ) ) {
 			return $field;
 		}
+		// W-51: the list is the same for every email, so it is printed once, under the first
+		// one; the others point to it
+		$kinds = Defaults::kinds();
+		$kind  = $this->kind_from_key( $field['key'] ?? '' );
+		if ( '' !== $kind && $kinds && reset( $kinds ) !== $kind ) {
+			$field['message']  = '<p class="description sib-tags-head"><strong>'
+				. esc_html__( 'Merge tags', 'sales-igniter-rentals-bookings-lite' ) . '</strong> '
+				. sprintf(
+					/* translators: %s: the first email's name, e.g. "Pickup reminder" */
+					esc_html__( 'are the same in every email: see the list under %s.', 'sales-igniter-rentals-bookings-lite' ),
+					'<a href="#sib-merge-tags">' . esc_html( Defaults::label( (string) reset( $kinds ) ) ) . '</a>'
+				) . '</p>';
+			$field['esc_html'] = 0;
+			return $field;
+		}
 		$tags = [];
 		foreach ( MergeTags::palette() as $tag => $what ) {
 			$tags[] = '<li><code>{' . esc_html( $tag ) . '}</code> <span>' . esc_html( $what ) . '</span></li>';
@@ -411,7 +466,7 @@ class EmailSettings {
 
 		$field['message']  = '<p class="description sib-tags-head"><strong>'
 			. esc_html__( 'Merge tags', 'sales-igniter-rentals-bookings-lite' ) . '</strong></p>'
-			. '<ul class="sib-merge-tags">' . implode( '', $tags ) . '</ul>';
+			. '<ul class="sib-merge-tags" id="sib-merge-tags">' . implode( '', $tags ) . '</ul>';
 		$field['esc_html'] = 0;
 
 		return $field;
@@ -445,11 +500,11 @@ class EmailSettings {
 			return $field;
 		}
 		$field['message'] = '<p class="description">'
-			. esc_html__( 'The header image, the base, background and body colours and the footer text are shared by every email your store sends, so they stay in WooCommerce.', 'sales-igniter-rentals-bookings-lite' )
+			. esc_html__( 'The header image, the base, background and body colors and the footer text are shared by every email your store sends, so they stay in WooCommerce.', 'sales-igniter-rentals-bookings-lite' )
 			. ' <a href="' . esc_url( admin_url( 'admin.php?page=wc-settings&tab=email' ) ) . '">'
 			. esc_html__( 'Open WooCommerce → Settings → Emails', 'sales-igniter-rentals-bookings-lite' ) . '</a></p>';
 		$field['esc_html'] = 0;
-		return $field;
+		return self::wide( $field );
 	}
 
 	private function kind_from_key( $key ) {

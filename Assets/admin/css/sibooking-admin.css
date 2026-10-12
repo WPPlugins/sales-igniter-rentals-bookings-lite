@@ -36,6 +36,9 @@ body.sib-admin .sib-mono,body.sib-admin .sib-num{font-family:var(--sib-mono);fon
 body.sib-admin .sib-muted{color:var(--sib-ink-3)}
 
 /* -------------------------------------------------------------- panel shell */
+/* WordPress floats the Help / Screen Options tabs beside the page; the panel (overflow:hidden)
+   then stopped short of them. They get their own row above the panel instead (W-23). */
+body.sib-admin #screen-meta-links{float:none;display:flex;justify-content:flex-end}
 .sib-panel{background:var(--sib-surface);border:1px solid var(--sib-line);border-radius:var(--sib-radius);box-shadow:var(--sib-shadow);overflow:hidden;margin-top:14px;color:var(--sib-ink);font-family:var(--sib-font);font-size:13px}
 .sib-panel a{color:var(--sib-accent-ink)}
 .sib-logo{display:block;width:180px;height:auto;margin:18px 16px 0}
@@ -50,6 +53,7 @@ body.sib-admin .sib-muted{color:var(--sib-ink-3)}
 .sib-panelfoot{display:flex;flex-wrap:wrap;align-items:center;gap:16px;padding:11px 16px;border-top:1px solid var(--sib-line);background:var(--sib-surface-2);font-size:11.5px;color:var(--sib-ink-2)}
 .sib-legend{display:flex;flex-wrap:wrap;gap:14px}
 .sib-legend span{display:inline-flex;align-items:center;gap:6px}
+.sib-panelfoot .sib-ics-help{margin:0;flex-basis:100%;color:var(--sib-ink-3)}
 .sib-sw{width:12px;height:12px;border-radius:3px;border:1px solid var(--sib-line-strong);display:inline-block;flex:none}
 .sib-pager{margin-inline-start:auto;display:flex;align-items:center;gap:8px;color:var(--sib-ink-3)}
 
@@ -139,6 +143,7 @@ body.sib-admin .sib-panel table.wp-list-table.striped>tbody>:nth-child(odd){back
 body.sib-admin .sib-panel table.wp-list-table tbody tr:hover td,body.sib-admin .sib-panel table.wp-list-table tbody tr:hover th{background:var(--sib-surface-2)}
 body.sib-admin .sib-panel table.wp-list-table tbody tr.sib-selected td,body.sib-admin .sib-panel table.wp-list-table tbody tr.sib-selected th{background:var(--sib-accent-soft)}
 body.sib-admin .sib-panel table.wp-list-table tbody tr.sib-selected th.check-column{box-shadow:inset 2px 0 0 var(--sib-accent)}
+body.sib-admin .sib-panel table.wp-list-table tbody tr.sib-filtered-out{display:none}
 body.sib-admin .sib-panel table.wp-list-table .check-column{width:40px;padding-block:11px;padding-inline:16px 0}
 body.sib-admin .sib-panel table.wp-list-table thead .check-column{padding-block:9px;padding-inline:16px 0}
 body.sib-admin .sib-panel table.wp-list-table .row-actions{color:var(--sib-ink-3);font-size:12px;padding-top:3px}
@@ -274,6 +279,9 @@ body.sib-admin .sib-ics input{font-family:var(--sib-mono);font-size:11.5px;color
 body.sib-admin .sib-ics button{border:0;border-inline-start:1px solid var(--sib-line);background:var(--sib-surface);color:var(--sib-ink-2);font:inherit;font-size:12px;padding:0 10px;cursor:pointer;border-radius:0;box-shadow:none;display:inline-flex;align-items:center}
 body.sib-admin .sib-ics button:hover{background:var(--sib-surface-2);color:var(--sib-ink)}
 body.sib-admin .sib-ics button img{display:none}
+body.sib-admin .sib-ics{max-width:100%}
+body.sib-admin .sib-ics input{flex:1 1 auto;min-width:0}
+body.sib-admin .sib-ics button,.sib-ics .sib-lbl{white-space:nowrap}
 
 /* ---------------------------------------------------------------- dashboard */
 .sib-card{border:1px solid var(--sib-line);border-radius:8px;background:var(--sib-surface);overflow:hidden}
@@ -324,7 +332,9 @@ body.sib-admin .sib-sbody .acf-field.acf-field-accordion .acf-accordion-icon{dis
 body.sib-admin .sib-sbody .acf-fields>.acf-field:not(.acf-field-accordion){display:grid;grid-template-columns:1fr;gap:6px 24px}
 @media(min-width:960px){body.sib-admin .sib-sbody .acf-fields>.acf-field:not(.acf-field-accordion){grid-template-columns:minmax(200px,.9fr) minmax(0,1.6fr)}}
 /* repeaters, groups and flexible content need the whole row: label above, table below */
-body.sib-admin .sib-sbody .acf-fields>.acf-field.acf-field-repeater,body.sib-admin .sib-sbody .acf-fields>.acf-field.acf-field-flexible-content,body.sib-admin .sib-sbody .acf-fields>.acf-field.acf-field-group.sib-wide{grid-template-columns:1fr !important;gap:8px}
+body.sib-admin .sib-sbody .acf-fields>.acf-field.acf-field-repeater,body.sib-admin .sib-sbody .acf-fields>.acf-field.acf-field-flexible-content,body.sib-admin .sib-sbody .acf-fields>.acf-field.acf-field-group.sib-wide,body.sib-admin .sib-sbody .acf-fields>.acf-field.acf-field-message.sib-wide{grid-template-columns:1fr !important;gap:8px}
+/* a heading or note with no label (W-51): no empty label cell above it */
+body.sib-admin .sib-sbody .acf-fields>.acf-field.acf-field-message.sib-wide>.acf-label:not(:has(label)){display:none}
 body.sib-admin .sib-sbody .acf-fields>.acf-field.acf-field-repeater>.acf-label p.description{max-width:70ch}
 body.sib-admin .sib-sbody .acf-repeater .acf-table{width:100%}
 body.sib-admin .sib-sbody .acf-repeater .acf-table>tbody>tr>td .acf-input input[type="text"],body.sib-admin .sib-sbody .acf-repeater .acf-table>tbody>tr>td .acf-input input[type="number"],body.sib-admin .sib-sbody .acf-repeater .acf-table>tbody>tr>td .acf-input select{max-width:none;width:100%}
@@ -428,6 +438,7 @@ body.sib-admin .sib-om-items{width:100%;border-collapse:collapse}
 body.sib-admin .sib-om-items th{text-align:start;font-size:10.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--sib-ink-3);padding:10px 20px 8px;border-bottom:1px solid var(--sib-line)}
 body.sib-admin .sib-om-items td{padding:11px 20px;border-bottom:1px solid var(--sib-line);vertical-align:top;line-height:1.45}
 body.sib-admin .sib-om-items td a{color:var(--sib-accent-ink);text-decoration:none;font-weight:500}
+body.sib-admin .sib-om-items td a.sib-om-swap{display:inline-block;margin-inline-start:8px;font-size:12px;font-weight:600;text-decoration:underline;text-underline-offset:2px}
 body.sib-admin .sib-om-items .sib-r,body.sib-admin .sib-om-items th.sib-r{text-align:end;white-space:nowrap}
 body.sib-admin .sib-om-when{font-size:12.5px}
 body.sib-admin .sib-om-tag{display:inline-block;margin-inline-start:8px;font-size:10.5px;color:var(--sib-ink-3);border:1px solid var(--sib-line-strong);border-radius:4px;padding:0 5px}
@@ -457,6 +468,9 @@ body.sib-admin ul.sib-merge-tags li{break-inside:avoid;margin:0 0 3px;font-size:
 body.sib-admin ul.sib-merge-tags code{font-size:11.5px;background:var(--sib-surface-2);padding:1px 5px;border-radius:4px}
 body.sib-admin ul.sib-merge-tags span{color:var(--sib-ink-3)}
 @media (max-width:900px){body.sib-admin ul.sib-merge-tags{columns:1}}
+/* an email that is on with no timing to send it (W-51) */
+.sib-email-warning{margin:10px 0 0;padding-block:8px;padding-inline:12px;border-inline-start:3px solid var(--sib-warn,#8B5A05);background:var(--sib-warn-bg,#FAF0D8);color:var(--sib-warn,#8B5A05);font-size:12.5px;line-height:1.5;max-width:70ch}
+body.sib-admin ul.sib-merge-tags{scroll-margin-top:80px}
 
 /* ---------------------------------------------------------------- WP buttons
  * WordPress's own button classes, mapped onto the Sales Igniter palette.
@@ -541,3 +555,114 @@ body.sib-admin .sib-data-removal-switch .acf-switch { border-radius: 999px; bord
 body.sib-admin .sib-data-removal-switch .acf-switch .acf-switch-slider { border-radius: 999px; }
 body.sib-admin .sib-data-removal-switch .acf-switch-input:checked + .acf-switch { background: var(--sib-accent); border-color: var(--sib-accent); }
 body.sib-admin .sib-data-removal-switch .acf-switch-input:focus-visible + .acf-switch { outline-color: var(--sib-accent); }
+
+/* Phones (W-19): WordPress hides every list column but the primary one below 783px, so each
+   row carries a short line there (product, state, dates); segmented filters wrap instead of
+   cutting off their last tab; the calendar's chips keep their counts and drop their words
+   (the label stays in aria-label). */
+.sib-phone-line{display:none}
+@media screen and (max-width:782px){
+body.sib-admin .sib-phone-line{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-block:5px 2px;font-size:12px;color:var(--sib-ink-2)}
+body.sib-admin .sib-seg{flex-wrap:wrap;max-width:100%}
+body.sib-admin .sib-seg button,body.sib-admin .sib-seg a{box-shadow:0 1px 0 var(--sib-line)}
+}
+@media screen and (max-width:600px){
+.sib-cal-counts .sib-m .sib-w{display:none}
+.sib-cal-counts .sib-m{gap:2px;padding-block:1px;padding-inline:4px;font-size:11px}
+}
+
+/* Settings search (Admin\SettingsSearch, settings-search.js): the box in the title row; while a
+   search is typed every tab with matches shows at once under its name, with only the matching
+   settings; the tab strip counts the matches per tab. Nothing here applies without .sib-searching
+   but the box itself and the (hidden) headings. */
+.sib-titlerow .sib-ss{margin-inline-start:auto;align-self:center;flex:0 1 300px;min-width:0;display:flex;align-items:center}
+.sib-ss .sib-ss-field{width:100%;min-width:0;cursor:text}
+body.sib-admin .sib-ss .sib-field input[type="search"]{width:100%;min-width:0;-webkit-appearance:none;appearance:none}
+.sib-ss input[type="search"]::-webkit-search-cancel-button,.sib-ss input[type="search"]::-webkit-search-decoration{-webkit-appearance:none;appearance:none;display:none}
+.sib-ss .sib-ss-field:focus-within{border-color:var(--sib-accent);box-shadow:0 0 0 1px var(--sib-accent)}
+.sib-ss-clear{flex:none;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;margin-inline-end:-4px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--sib-ink-3);font-size:17px;line-height:1;cursor:pointer}
+.sib-ss-clear:hover{background:var(--sib-surface-2);color:var(--sib-ink)}
+.sib-ss-clear:focus-visible{outline:2px solid var(--sib-accent);outline-offset:1px}
+.sib-ss-clear[hidden]{display:none}
+@media screen and (max-width:782px){.sib-titlerow .sib-ss{flex:1 1 100%;margin-inline-start:0}}
+
+.sib-ss-bar,.sib-ss-empty,.sib-ss-head,.sib-snav .sib-ss-n{display:none}
+.sib-searching .sib-ss-bar.sib-ss-shown{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;padding:10px 0 4px;font-size:12.5px;color:var(--sib-ink-2)}
+.sib-ss-also{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.sib-ss-also-lead{color:var(--sib-ink-3)}
+body.sib-admin .sib-ss-page{color:var(--sib-accent-ink);font-weight:500;text-decoration:none}
+body.sib-admin .sib-ss-page:hover{text-decoration:underline}
+.sib-searching .sib-ss-empty.sib-ss-shown{display:block;padding:40px 16px;text-align:center;color:var(--sib-ink-2)}
+.sib-ss-empty p{margin:0 auto 6px;max-width:60ch}
+.sib-ss-empty .sib-ss-empty-title{font-size:15px;font-weight:600;color:var(--sib-ink)}
+.sib-ss-empty .sib-ss-also{justify-content:center;margin-top:10px}
+
+/* the tab strip while searching: matches per tab, tabs without any dimmed, no current tab */
+.sib-searching .sib-snav a .sib-n{display:none}
+.sib-searching .sib-snav a .sib-ss-n{display:inline;font-family:var(--sib-mono);font-size:11px;font-weight:600;color:var(--sib-accent-ink);background:var(--sib-accent-soft);border-radius:999px;padding:0 6px}
+body.sib-admin .sib-searching .sib-snav a.sib-current{border-bottom-color:transparent;color:var(--sib-ink-2)}
+body.sib-admin .sib-searching .sib-snav a.sib-ss-zero{opacity:.45}
+.sib-searching .sib-snav a.sib-ss-zero .sib-ss-n{background:transparent;color:var(--sib-ink-3);font-weight:400}
+
+/* every tab with matches at once, under its name; nothing else */
+body.sib-admin .sib-searching .sib-sbody>form:not(.sib-ss-on),body.sib-admin .sib-searching .sib-sbody>.sib-extra-tab:not(.sib-ss-on),body.sib-admin .sib-searching .sib-sbody .acf-field-accordion:not(.sib-ss-on){display:none !important}
+body.sib-admin .sib-searching .sib-sbody>form.sib-ss-on,body.sib-admin .sib-searching .sib-sbody>.sib-extra-tab.sib-ss-on,body.sib-admin .sib-searching .sib-sbody .acf-field-accordion.sib-ss-on{display:block !important}
+body.sib-admin .sib-searching .sib-ss-off{display:none !important}
+body.sib-admin .sib-searching .sib-savebar{display:none !important}
+body.sib-admin .sib-searching.sib-ss-acf .sib-savebar{display:flex !important}
+body.sib-admin .sib-searching .sib-sbody .sib-ss-on>.sib-ss-head{display:flex;align-items:baseline;gap:8px;margin:22px 0 4px;padding-bottom:6px;border-bottom:1px solid var(--sib-line)}
+body.sib-admin .sib-searching .sib-sbody .sib-ss-on>.sib-ss-head .sib-ss-tools{margin:0}
+body.sib-admin .sib-searching .sib-ss-head .sib-ss-tab{font-size:15px;font-weight:600;color:var(--sib-ink);padding:0;border:0;background:transparent;text-decoration:none}
+body.sib-admin .sib-searching .sib-ss-head .sib-ss-tab:hover{color:var(--sib-accent-ink);text-decoration:underline}
+body.sib-admin .sib-searching .sib-ss-head .sib-ss-tab::after{content:" \203A";color:var(--sib-ink-3)}
+.sib-ss-head .sib-ss-head-n{font-family:var(--sib-mono);font-size:11px;color:var(--sib-ink-3)}
+body.sib-admin .sib-searching .sib-sbody .sib-ss-on.sib-extra-tab>.sib-ss-head{margin-top:26px}
+
+/* beside each match: the option name when that is what matched, and "Show in tab" */
+.sib-ss-tools{display:inline-flex;align-items:center;gap:8px;margin-inline-start:10px;vertical-align:baseline}
+.sib-ss-tools.sib-ss-tools-top{display:flex;justify-content:flex-end;margin:0 0 4px;grid-column:1/-1}
+body.sib-admin .sib-ss-go{padding:1px 8px;border:1px solid var(--sib-line-strong);border-radius:999px;background:var(--sib-surface);color:var(--sib-ink-2);font-size:11.5px;font-weight:500;line-height:1.6;cursor:pointer;white-space:nowrap}
+body.sib-admin .sib-ss-go:hover{border-color:var(--sib-accent);color:var(--sib-accent-ink)}
+body.sib-admin .sib-ss-go:focus-visible{outline:2px solid var(--sib-accent);outline-offset:1px}
+.sib-ss-key{font-family:var(--sib-mono);font-size:11px;padding:1px 6px;border-radius:5px;background:var(--sib-surface-2);border:1px solid var(--sib-line);color:var(--sib-ink-2)}
+body.sib-admin .sib-ss-note{margin:6px 0 0;font-size:12px;color:var(--sib-warn);grid-column:1/-1}
+::highlight(sib-ss){background-color:#FFE08A;color:inherit}
+
+/* the setting a search opened, pointed out for a moment */
+.sib-ss-flash{animation:sib-ss-flash 2.4s ease-out;border-radius:6px}
+@keyframes sib-ss-flash{0%,45%{background-color:var(--sib-accent-soft);box-shadow:0 0 0 3px var(--sib-accent-line)}100%{background-color:transparent;box-shadow:0 0 0 3px transparent}}
+@media (prefers-reduced-motion:reduce){.sib-ss-flash{animation:none;outline:2px solid var(--sib-accent);outline-offset:2px}}
+
+/* Rentals > Settings, grouped (Admin\SettingsGroups, sibooking-admin.js groupNav()): every tab in a
+   column beside the settings, under its group, the search box at the top of the column; below
+   960px the column is a "Section:" drop-down above the settings. The other pages that share the
+   settings shell keep the tab strip above. */
+.sib-ssel{display:none}
+.sib-settings.sib-grouped{display:grid;grid-template-columns:220px minmax(0,1fr);align-items:start}
+.sib-grouped .sib-scol{position:sticky;top:32px;max-height:calc(100vh - 32px - 60px);overflow-y:auto;overscroll-behavior:contain;padding:14px 10px 18px;border-inline-end:1px solid var(--sib-line);background:var(--sib-surface-2);align-self:stretch;box-sizing:border-box}
+.sib-grouped .sib-scol-search .sib-ss{display:flex;margin:0 0 6px;padding:0 2px}
+.sib-grouped .sib-scol-search .sib-ss .sib-ss-field{background:var(--sib-surface)}
+body.sib-admin .sib-grouped .sib-snav{display:block;position:static;padding:0;border:0;background:transparent}
+.sib-grouped .sib-sgroup{margin-block-start:14px}
+body.sib-admin .sib-grouped .sib-sgh{margin:0 0 4px;padding-block:0;padding-inline:10px;font-size:10.5px;font-weight:600;line-height:1.5;letter-spacing:.1em;text-transform:uppercase;color:var(--sib-ink-2)}
+body.sib-admin .sib-grouped .sib-slist{list-style:none;margin:0;padding:0}
+body.sib-admin .sib-grouped .sib-slist li{margin:0}
+body.sib-admin .sib-grouped .sib-snav a{display:flex;align-items:center;gap:8px;margin:0 0 1px;padding-block:6px;padding-inline:7px 8px;border:0;border-inline-start:3px solid transparent;border-radius:7px;color:var(--sib-ink-2);font-size:13px;font-weight:500;line-height:1.35}
+body.sib-admin .sib-grouped .sib-snav a>span:first-child:not(.sib-dot),body.sib-admin .sib-grouped .sib-snav a>.sib-dot+span{flex:1 1 auto;min-width:0}
+body.sib-admin .sib-grouped .sib-snav a:hover{background:var(--sib-surface);color:var(--sib-ink)}
+body.sib-admin .sib-grouped .sib-snav a.sib-current{background:var(--sib-accent-soft);color:var(--sib-ink);border-inline-start-color:var(--sib-accent);font-weight:600}
+.sib-grouped .sib-snav a .sib-n{margin-inline-start:auto;color:var(--sib-ink-2)}
+.sib-grouped .sib-snav .sib-away{margin-inline-start:auto;color:var(--sib-ink-2);font-size:12px}
+.sib-grouped .sib-sbody{padding-block:8px 24px;padding-inline:28px}
+/* while searching: no open tab in the column, the counts stand out, tabs without matches dim */
+body.sib-admin .sib-searching .sib-grouped .sib-snav a.sib-current{background:transparent;border-inline-start-color:transparent;color:var(--sib-ink-2);font-weight:500}
+.sib-searching .sib-grouped .sib-snav a .sib-ss-n{margin-inline-start:auto}
+@media screen and (max-width:959px){
+.sib-settings.sib-grouped{display:block}
+.sib-grouped .sib-scol{position:static;max-height:none;overflow:visible;padding:12px 16px;border-inline-end:0;border-bottom:1px solid var(--sib-line)}
+body.sib-admin .sib-grouped .sib-snav{display:none}
+.sib-grouped .sib-ssel{display:flex;align-items:center;gap:10px;margin-block-start:10px}
+body.sib-admin .sib-grouped .sib-ssel label{flex:none;font-size:13px;font-weight:600;color:var(--sib-ink)}
+body.sib-admin .sib-grouped .sib-ssel select{flex:1 1 auto;min-width:0;max-width:none;min-height:36px;border-radius:7px;border-color:var(--sib-line-strong);font-size:13px}
+.sib-grouped .sib-sbody{padding-inline:16px}
+}

@@ -1,0 +1,55 @@
+{
+  "name": "confirm_change",
+  "title": "Confirm a change",
+  "description": "Applies a change that a write tool previewed, by the confirm_token from that preview. Tokens are single use, expire after 10 minutes and only work for the person who asked for the preview. Ask the person before confirming.",
+  "audience": "staff",
+  "scopes": [
+    "rentals:write"
+  ],
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "title": "Confirm a change"
+  },
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "confirm_token": {
+        "type": "string",
+        "minLength": 20,
+        "maxLength": 8000
+      }
+    },
+    "required": [
+      "confirm_token"
+    ],
+    "additionalProperties": false
+  },
+  "outputSchema": {
+    "type": "object",
+    "properties": {
+      "applied": {
+        "type": "boolean"
+      },
+      "tool": {
+        "type": "string"
+      },
+      "result": {
+        "type": "object"
+      }
+    },
+    "required": [
+      "applied",
+      "tool",
+      "result"
+    ],
+    "additionalProperties": false
+  },
+  "x-rental-mcp": {
+    "contract": 1,
+    "rate_cost": 1,
+    "write": true
+  }
+}

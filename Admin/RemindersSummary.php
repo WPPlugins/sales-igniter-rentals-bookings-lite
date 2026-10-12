@@ -59,7 +59,7 @@ class RemindersSummary {
 
 		$parts = [];
 		foreach ( $counts as $kind => $count ) {
-			/* translators: 1: a kind of reminder, e.g. "Pickup Reminder"; 2: how many of its rules are on */
+			/* translators: 1: a kind of reminder, e.g. "Pickup reminder"; 2: how many of its rules are on */
 			$parts[] = sprintf( __( '%1$s: %2$d', 'sales-igniter-rentals-bookings-lite' ), Defaults::label( $kind ), $count );
 		}
 		$lines[] = '<strong>' . esc_html(

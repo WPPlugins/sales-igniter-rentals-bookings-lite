@@ -4,7 +4,7 @@ Tags: woocommerce rental, rental booking, booking calendar, equipment rental, re
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.0.15
+Stable tag: 1.0.16
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -13,6 +13,8 @@ Rent products out through your WooCommerce store: an availability calendar, quan
 == Description ==
 
 Rent anything out from the WooCommerce store you already have. Mark a product as rentable, set a daily or hourly rate, and customers pick their dates (or dates and times) in a guided popup calendar on the product page. The plugin checks the dates against your stock, prices the hire, and books it the moment the order is placed.
+
+https://www.youtube.com/watch?v=K40dGm2SGNk
 
 Everything in this plugin works with no time limit and no licence key. It is used for equipment and tool hire, camera and AV rental, bike hire, party and event rental, boat and kayak rental, costume hire, camping gear and medical equipment. You keep your theme, payment gateways, shipping, tax and customer accounts, and rentals sit in the same orders as anything else you sell.
 
@@ -77,6 +79,7 @@ Sales Igniter also sells separate add-on plugins for rental businesses that need
 
 = Documentation, demo and support =
 
+* [Sales Igniter Rentals & Bookings Lite full details](https://rentalbookingsoftware.com/free-woocommerce-rental-booking-plugin/)
 * [Documentation and setup guides](https://rentalbookingsoftware.com/doc/woocommerce-wordpress-bookings-tours/)
 * [Screencast training videos](https://rentalbookingsoftware.com/screencast-training-videos-learn-how-to-use-sales-igniter-rental-software/)
 * [Try the live demo store](https://rentalbookingsoftware.com/free-live-demo-rental-software-system/)
@@ -178,8 +181,8 @@ Bugs go to the WordPress.org support forum. Feature requests go to the [feature 
 
 == Changelog ==
 
-= 1.0.15 =
-* "Booked by" (days with the return day booked, days that can go out again on the return day, or nights; for the store and per product) and "Also charge the return day"; the unified pricing engine (some rental prices change; Settings > Advanced has a legacy pricing switch), one date picker for grouped rentals, Shop Managers can run rentals, faster product pages, and calendar, cart and order-editor fixes. [Full changelog](https://rentalbookingsoftware.com/docs/lite-changelog/)
+= 1.0.16 =
+* AI connections (MCP: assistants search rentals, check dates and prices, off until switched on), a shorter Rentals menu and settings grouped in a column, staff can overbook from the order screen with one confirm (new "Who can overbook" setting), Swap item, a last-unit checkout collision is refused before payment and pay links re-check the stock, admin date pickers show booked days in red, no express pay buttons for rentals (product page and cart), keyboard date picking, a settings search, clearer product page, cart and calendar wording, and fixes. Pricing engine 1.3.0, no price changes. [Full changelog](https://rentalbookingsoftware.com/docs/lite-changelog/)
 
 == Upgrade Notice ==
 

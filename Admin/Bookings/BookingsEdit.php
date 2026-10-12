@@ -3,13 +3,19 @@
 namespace Sibooking\Admin\Bookings;
 
 use Sibooking\Includes\Order;
+use Sibooking\Includes\OverbookAccess;
 use Sibooking\Model\Bookings as BookingsModel;
 use Sibooking\Model\InventoryArray;
+use Sibooking\Model\Overbooking;
 
 class BookingsEdit {
 
     /** Nonce action of the add / edit booking form. */
     const NONCE_ACTION = 'sibooking_booking_edit';
+
+    /** The form's "Overbook: save anyway" box, and what it confirmed (confirm_key()). */
+    const OVERBOOK_FIELD = 'sibooking_overbook';
+    const OVERBOOK_FOR   = 'sibooking_overbook_for';
 
     public $bookings;
     public $order;
@@ -25,6 +31,13 @@ class BookingsEdit {
     /**
      * The add / edit booking screen: a posted form is saved (saveNewBooking() / saveEditedBooking())
      * and the list shown again; otherwise the form is printed, blank or with the booking's values.
+     *
+     * A booking the stock cannot cover is not refused (MVP-03, the owner: staff are informed, never
+     * blocked): the form comes back with a warning naming the bookings in the way and an
+     * "Overbook" box; saved with it ticked for those same values, the booking is written and
+     * reported (overbooked()). Only for someone who may overbook (MVP-13, Includes\OverbookAccess):
+     * anyone else gets the warning without the box, and a posted "Overbook" is refused with
+     * nothing written.
      */
     function process_actions(){
         $action = $this->current_action();
@@ -57,15 +70,30 @@ class BookingsEdit {
                 'end_with_buffer_datetime'   => isset( $_POST['end_with_buffer_datetime'] ) ? sanitize_text_field( wp_unslash( $_POST['end_with_buffer_datetime'] ) ) : '',
                 'orderid'                    => isset( $_POST['orderid'] ) ? absint( wp_unslash( $_POST['orderid'] ) ) : 0,
                 'notes'                      => isset( $_POST['notes'] ) ? sanitize_text_field( wp_unslash( $_POST['notes'] ) ) : '',
+                'overbook'                   => ! empty( $_POST[ self::OVERBOOK_FIELD ] ),
+                'overbook_for'               => isset( $_POST[ self::OVERBOOK_FOR ] ) ? sanitize_text_field( wp_unslash( $_POST[ self::OVERBOOK_FOR ] ) ) : '',
             ];
         }
         if ( $posted && $posted['product_id'] ) {
+            $short = $this->shortfall( $posted );
+            $may   = OverbookAccess::allowed();
+            if ( $short && ! ( $may && $posted['overbook'] && hash_equals( self::confirm_key( $posted ), $posted['overbook_for'] ) ) ) {
+                // not saved yet: the same form, with what is in the way and one confirm; without
+                // the capability no confirm, and a posted one is refused (MVP-13)
+                $refused = $posted['overbook'] && ! $may ? OverbookAccess::refuse( [ 'errors' => [ $short['text'] ] ] ) : null;
+                $this->render_form( $posted['id'], array_merge( $item, $posted, [ 'order_id' => $posted['orderid'] ] ), $short, $may ? self::confirm_key( $posted ) : '', $may ? '' : OverbookAccess::denied(), $refused );
+                return;
+            }
             if ( $posted['id'] ) {
                 $this->saveEditedBooking( $posted );
                 $message = __( 'Booking has been updated', 'sales-igniter-rentals-bookings-lite' );
             } else {
-                $this->saveNewBooking( $posted );
+                $posted['id'] = (int) $this->saveNewBooking( $posted );
                 $message = __( 'New booking has been saved', 'sales-igniter-rentals-bookings-lite' );
+            }
+            if ( $short ) {
+                $this->overbooked( $posted, $short );
+                $message .= ' ' . __( '(overbooked on purpose: the stock cannot cover it).', 'sales-igniter-rentals-bookings-lite' );
             }
             echo '<div class="updated"><p>' . esc_html( $message ) . '</p></div>';
             $_REQUEST['action'] = null;
@@ -95,9 +123,76 @@ class BookingsEdit {
         ];
     }
 
+    /**
+     * What the stock lacks for the posted booking, or null when it fits (or cannot be read: an
+     * unknown product, dates that do not parse, stock that is not managed). The window is the
+     * one the row will hold, turnover included; the booking being edited is left out.
+     *
+     * @param array $posted the sanitised form (process_actions())
+     * @return array|null Overbooking::shortfall()
+     */
+    private function shortfall( array $posted ) {
+        $product = wc_get_product( (int) $posted['product_id'] );
+        $needed  = max( 1, (int) $posted['quantity'] );
+        $start   = $posted['start_with_buffer_datetime'] !== '' ? $posted['start_with_buffer_datetime'] : $posted['start_datetime'];
+        $end     = $posted['end_with_buffer_datetime'] !== '' ? $posted['end_with_buffer_datetime'] : $posted['end_datetime'];
+        $s       = strtotime( $start );
+        $e       = strtotime( $end );
+        if ( ! $product || false === $s || false === $e || $e <= $s ) {
+            return null;
+        }
+        $start     = gmdate( 'Y-m-d H:i:s', $s ); // strtotime() read it in PHP's zone, which WordPress keeps at UTC
+        $end       = gmdate( 'Y-m-d H:i:s', $e );
+        $pool      = \Sibooking\Model\StockPool::id( $product->get_id() );
+        $inventory = new \Sibooking\Model\Inventory();
+        $capacity  = (int) $inventory->getMaxQty( $pool );
+        if ( $capacity >= \Sibooking\Model\Inventory::UNLIMITED ) {
+            return null;
+        }
+        $rows   = $this->bookings->getReservationsForProduct( $pool, $start, $end, [], (int) $posted['id'] );
+        $booked = $rows ? (int) $inventory->getBookedQty( $pool, $start, $end, [], $this->inventoryArray->buildInventoryArrayFromReservations( $rows ) ) : 0;
+        $free   = $capacity - $booked;
+        if ( $free >= $needed ) {
+            return null;
+        }
+        $useTime = ( new \Sibooking\Includes\AdminOrderDates() )->uses_time( $product->get_parent_id() ? $product->get_parent_id() : $product->get_id() );
+        return Overbooking::shortfall( $pool, $start, $end, $needed, $free, [], $product->get_name(), $useTime, (int) $posted['id'] );
+    }
+
+    /** What the "Overbook" box confirms: this product, quantity and window, nothing else. */
+    private static function confirm_key( array $posted ) {
+        return wp_hash( implode( '|', [ (int) $posted['id'], (int) $posted['product_id'], (int) $posted['quantity'], $posted['start_datetime'], $posted['start_with_buffer_datetime'], $posted['end_datetime'], $posted['end_with_buffer_datetime'] ] ), 'nonce' );
+    }
+
+    /**
+     * A booking saved over the stock on purpose is reported like one from the order screen: on its
+     * order (Overbooking::record(): the double-booking record, a private note naming who, an
+     * admin alert), or, with no order, an admin alert and a log line.
+     *
+     * @param array $posted with the saved booking's id
+     * @param array $short  Overbooking::shortfall()
+     */
+    private function overbooked( array $posted, array $short ) {
+        $order = $posted['orderid'] ? wc_get_order( (int) $posted['orderid'] ) : false;
+        $row   = $posted['id'] ? $this->bookings->getBookingById( (int) $posted['id'] ) : null;
+        if ( $order ) {
+            Overbooking::record( $order, Overbooking::OVERRIDE, [ $short ], get_current_user_id(), (int) ( $row->item_id ?? 0 ) );
+            return;
+        }
+        $user = wp_get_current_user();
+        \Sibooking\Model\AdminAlerts::raise( 'booking-' . Overbooking::OVERRIDE, sprintf(
+            /* translators: 1: booking id, 2: user, 3: what is over the stock, e.g. "Kayak: 2 needed, 1 free. Booked (turnover included): Fri 20 Nov → Sun 22 Nov." */
+            __( 'Booking #%1$d was added over the stock on purpose by %2$s (Rentals > Bookings). %3$s', 'sales-igniter-rentals-bookings-lite' ),
+            (int) $posted['id'],
+            $user->exists() ? $user->display_name : __( 'the system', 'sales-igniter-rentals-bookings-lite' ),
+            $short['text']
+        ) );
+        \Sibooking\Model\Log::warning( 'Staff saved a booking over the stock on purpose', [ 'booking' => (int) $posted['id'], 'user' => get_current_user_id(), 'what' => $short['text'] ] );
+    }
+
     /** A booking added by hand: a row with no order. */
     private function saveNewBooking( array $posted ) {
-        $this->bookings->insert( [
+        return $this->bookings->insert( [
             'quantity'                   => $posted['quantity'],
             'start_datetime'             => $posted['start_datetime'],
             'start_with_buffer_datetime' => $posted['start_with_buffer_datetime'],
@@ -135,8 +230,15 @@ class BookingsEdit {
         }
     }
 
-    /** The add / edit form, its fields in the 'booking' meta box (booking_form_meta_box_handler()). */
-    private function render_form( $id, array $item ) {
+    /**
+     * The add / edit form, its fields in the 'booking' meta box (booking_form_meta_box_handler()).
+     *
+     * @param array|null     $short   what the stock lacks for the posted values (shortfall()): a warning and the "Overbook" box
+     * @param string         $confirm confirm_key() of those values
+     * @param string         $denied  OverbookAccess::denied() for someone who may not overbook: shown in place of the box (MVP-13)
+     * @param \WP_Error|null $refused an "Overbook" posted without the capability
+     */
+    private function render_form( $id, array $item, $short = null, $confirm = '', $denied = '', $refused = null ) {
         add_meta_box('booking_form_meta_box', 'Booking', [$this,'booking_form_meta_box_handler'], 'booking', 'normal', 'default');
         ?>
             <div class="wrap">
@@ -146,6 +248,22 @@ class BookingsEdit {
                 <form id="form" method="POST">
                     <input type="hidden" name="nonce" value="<?php echo esc_attr( wp_create_nonce( self::NONCE_ACTION ) )?>"/>
                     <input type="hidden" name="id" value="<?php echo (int) $id ?>"/>
+                    <?php if ( $refused instanceof \WP_Error ) : ?>
+                    <div class="notice notice-error inline sib-be-refused"><p><?php echo esc_html( __( 'Not saved:', 'sales-igniter-rentals-bookings-lite' ) . ' ' . $refused->get_error_message() ); ?></p></div>
+                    <?php endif; ?>
+                    <?php if ( $short ) : ?>
+                    <div class="notice notice-warning inline sib-be-overbook" role="alert"<?php echo '' !== $denied ? ' data-denied="1"' : ''; ?>>
+                        <p><strong class="sib-be-over-title"><?php esc_html_e( 'Not available: saving this will overbook.', 'sales-igniter-rentals-bookings-lite' ); ?></strong> <?php esc_html_e( 'Nothing was saved yet.', 'sales-igniter-rentals-bookings-lite' ); ?></p>
+                        <ul class="sib-be-over-list"><li><?php echo esc_html( $short['text'] ); ?></li></ul>
+                        <?php if ( '' !== $denied ) : ?>
+                        <p class="sib-be-denied"><strong><?php echo esc_html( $denied ); ?></strong></p>
+                        <?php else : ?>
+                        <p><?php esc_html_e( 'Change the dates or the quantity, or save the booking anyway: it is then overbooked on purpose, and reported with the double bookings.', 'sales-igniter-rentals-bookings-lite' ); ?></p>
+                        <p><label><input type="checkbox" name="<?php echo esc_attr( self::OVERBOOK_FIELD ); ?>" value="1"> <?php esc_html_e( 'Overbook: save anyway', 'sales-igniter-rentals-bookings-lite' ); ?></label>
+                        <input type="hidden" name="<?php echo esc_attr( self::OVERBOOK_FOR ); ?>" value="<?php echo esc_attr( $confirm ); ?>"></p>
+                        <?php endif; ?>
+                    </div>
+                    <?php endif; ?>
 
                     <div class="metabox-holder" id="poststuff">
                         <div id="post-body">
@@ -177,7 +295,7 @@ class BookingsEdit {
                         <?php
                         if(!empty($item['product_id'])){
                             $product = wc_get_product($item['product_id']);
-                            $product_label = $product ? wp_strip_all_tags( $product->get_formatted_name() ) : sprintf( /* translators: %d: product id */ __( 'Product #%d (deleted)', 'sales-igniter-rentals-bookings-lite' ), $item['product_id'] );
+                            $product_label = $product ? wp_strip_all_tags( $product->get_formatted_name() ) : \Sibooking\Admin\Ui\Format::productName( $item['product_id'], (int) ( $item['order_id'] ?? 0 ), (int) ( $item['item_id'] ?? 0 ) );
                             echo '<option value="' . esc_attr( $item['product_id'] ) . '"' . selected( true, true, false ) . '>' . esc_html( $product_label ) . '</option>';
                         }
                         ?>
@@ -194,7 +312,14 @@ class BookingsEdit {
                         <?php
                         if(!empty($item['product_id'])){
                             $product = wc_get_product($item['product_id']);
-                            echo $product ? esc_html( $product->get_name() ) : esc_html( sprintf( /* translators: %d: product id */ __( 'Product #%d (deleted)', 'sales-igniter-rentals-bookings-lite' ), $item['product_id'] ) );
+                            echo esc_html( \Sibooking\Admin\Ui\Format::productName( $item['product_id'], (int) ( $item['order_id'] ?? 0 ), (int) ( $item['item_id'] ?? 0 ) ) );
+                        }
+                        // another product for the same dates (MVP-08): the order screen's swap dialog, on this line
+                        $sibSwapOrder = ! empty( $item['order_id'] ) && ! empty( $item['item_id'] ) && \Sibooking\Includes\AdminOrderSwap::can() ? wc_get_order( (int) $item['order_id'] ) : null;
+                        $sibSwapLine  = $sibSwapOrder ? $sibSwapOrder->get_item( (int) $item['item_id'] ) : null;
+                        if ( $sibSwapLine instanceof \WC_Order_Item_Product && true === \Sibooking\Model\ItemSwap::swappable( $sibSwapOrder, $sibSwapLine ) ) {
+                            echo ' <a class="button button-small sib-be-swap" href="' . esc_url( \Sibooking\Includes\AdminOrderSwap::url( $sibSwapOrder, $sibSwapLine->get_id() ) ) . '">' . esc_html__( 'Swap item', 'sales-igniter-rentals-bookings-lite' ) . '</a>';
+                            echo '<p class="description">' . esc_html__( 'Opens the order, to move this booking to another item for the same dates.', 'sales-igniter-rentals-bookings-lite' ) . '</p>';
                         }
                         ?>
                     <input type="hidden" value="<?php echo (int) $item['product_id'] ?>" name="product_id"/>

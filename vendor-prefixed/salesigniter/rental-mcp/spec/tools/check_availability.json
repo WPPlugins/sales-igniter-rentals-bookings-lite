@@ -1,0 +1,164 @@
+{
+  "name": "check_availability",
+  "title": "Check availability",
+  "description": "Whether a product is free for the dates (and times) and quantity asked. When it is not, `reason` says why (closed day, too short, not enough stock, ...) and `next_available` may suggest the next free period. Never gives exact stock: `few_left` is true when only a few are left.",
+  "audience": "storefront",
+  "scopes": [
+    "rentals:read"
+  ],
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false,
+    "title": "Check availability"
+  },
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "product_id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "description": "The product id, as returned by search_rentals."
+      },
+      "start": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2})?$",
+        "description": "Start in the shop's time zone: YYYY-MM-DD, or YYYY-MM-DDTHH:MM when the product takes times."
+      },
+      "end": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2})?$",
+        "description": "End in the shop's time zone (the return day for date rentals, the check-out day for nights): YYYY-MM-DD, or YYYY-MM-DDTHH:MM."
+      },
+      "quantity": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 999,
+        "default": 1,
+        "description": "How many units (default 1)."
+      },
+      "location": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100,
+        "description": "Optional pick-up location id from list_rental_locations."
+      }
+    },
+    "required": [
+      "product_id",
+      "start",
+      "end"
+    ],
+    "additionalProperties": false
+  },
+  "outputSchema": {
+    "type": "object",
+    "properties": {
+      "product_id": {
+        "type": "string"
+      },
+      "start": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2})?$"
+      },
+      "end": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2})?$"
+      },
+      "quantity": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "available": {
+        "type": "boolean"
+      },
+      "few_left": {
+        "type": "boolean"
+      },
+      "reason": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "enum": [
+                  "closed_day",
+                  "outside_hours",
+                  "min_length",
+                  "max_length",
+                  "too_far_ahead",
+                  "too_soon",
+                  "not_enough_stock",
+                  "not_bookable",
+                  "other"
+                ]
+              },
+              "message": {
+                "type": "string",
+                "maxLength": 300
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "next_available": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "start": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2})?$"
+              },
+              "end": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2})?$"
+              }
+            },
+            "required": [
+              "start",
+              "end"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "location": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "product_id",
+      "start",
+      "end",
+      "quantity",
+      "available",
+      "few_left",
+      "reason",
+      "next_available",
+      "location"
+    ],
+    "additionalProperties": false
+  },
+  "x-rental-mcp": {
+    "contract": 1,
+    "rate_cost": 1,
+    "write": false
+  }
+}

@@ -32,13 +32,18 @@ final class Services {
             // wp-admin screens and handlers only
             'Sibooking\\Admin\\AddOrderColumns'          => self::ADMIN,
             'Sibooking\\Admin\\AdminMenu'                => self::ADMIN,
+            'Sibooking\\Admin\\AiConnectionsSettings'    => self::ADMIN, // Rentals > Settings > AI connections: the public tools' switch
             'Sibooking\\Admin\\DataRemovalSettings'      => self::ADMIN,
-            'Sibooking\\Admin\\Kits\\KitsPage'           => self::ADMIN, // Rentals > Theme Import / Export (rental themes, kit format)
+            'Sibooking\\Admin\\Kits\\KitsPage'           => self::ADMIN, // Theme Import / Export, from Rentals > Settings > Advanced (rental themes, kit format)
+            'Sibooking\\Admin\\ProductBox'               => self::ADMIN, // the product screen's Rentals & Bookings box: summary chips, first in the column (W-35)
             'Sibooking\\Admin\\RemindersSummary'         => self::ADMIN,
+            'Sibooking\\Admin\\SettingsGroups'           => self::ADMIN, // Rentals > Settings: the grouped column of tabs (Option B)
+            'Sibooking\\Admin\\SettingsSearch'           => self::ADMIN, // the search box of Rentals > Settings (and pages sharing its shell)
             'Sibooking\\Admin\\Upgrade'                  => self::ADMIN,
             'Sibooking\\Ajax\\CalendarReport'            => self::ADMIN,
             'Sibooking\\Ajax\\InventoryReport'           => self::ADMIN,
             'Sibooking\\Ajax\\OrderDates'                => self::ADMIN,
+            'Sibooking\\Includes\\AdminOrderSwap'        => self::ADMIN, // "Swap item" on the order screen (MVP-08)
             'Sibooking\\Includes\\BookedBy'              => self::ADMIN, // "Booked by" / "Also charge the return day" on the screens, the night-wording notice
             'Sibooking\\Includes\\BookingEditAssets'     => self::ADMIN,
             'Sibooking\\Includes\\Diagnostics'           => self::ADMIN,
@@ -57,6 +62,7 @@ final class Services {
             'Sibooking\\Includes\\AdminOrder'            => self::ALL, // order saves arrive through REST too
             'Sibooking\\Includes\\AdminOrderDates'       => self::ALL,
             'Sibooking\\Includes\\AdminUi'               => self::ALL, // the admin bar is on the storefront
+            'Sibooking\\Includes\\AiConnections'         => self::ALL, // the rental tools for AI assistants: the public MCP door (REST) and the abilities
             'Sibooking\\Includes\\BidiText'              => self::ALL,
             'Sibooking\\Includes\\Calendar'              => self::ALL,
             'Sibooking\\Includes\\CalendarShortcode'     => self::ALL,
@@ -70,13 +76,19 @@ final class Services {
             'Sibooking\\Includes\\GuestsCart'            => self::ALL,
             'Sibooking\\Includes\\LoadAssets'            => self::ALL,
             'Sibooking\\Includes\\Order'                 => self::ALL,
+            'Sibooking\\Includes\\OverbookAccess'        => self::ALL, // who may overbook: the sibooking_overbook capability (MVP-13)
+            'Sibooking\\Includes\\PayAvailability'       => self::ALL, // the pay link checks its rentals before any gateway (MVP-12)
             'Sibooking\\Includes\\PendingHold'           => self::ALL,
             'Sibooking\\Includes\\PreventStockDeduction' => self::ALL,
             'Sibooking\\Includes\\Price'                 => self::ALL,
             'Sibooking\\Includes\\Reminders'             => self::ALL,
             'Sibooking\\Includes\\Scheduler'             => self::ALL,
             'Sibooking\\Includes\\Stays'                 => self::ALL, // stays of nights: calendar, cart, Store API, emails
+            'Sibooking\\Includes\\LinkDates'             => self::ALL, // a product link with ?sib_from=&sib_to= pre-fills the picker
+            'Sibooking\\Includes\\LineStates'            => self::ALL, // each order line's rental state in My Account (W-31)
+            'Sibooking\\Includes\\Emails\\Preview'        => self::ALL, // sample rental data for WooCommerce's email preview (W-09); REST renders it
             'Sibooking\\Includes\\RentBuy'               => self::ALL, // the Rent / Buy switch on a product that is rented and sold
+            'Sibooking\\Includes\\RentalPageButtons'     => self::ALL, // no express pay buttons (W-25) or Storefront sticky bar (W-38) on a rental's page
             'Sibooking\\Includes\\StockText'             => self::ALL, // no "N in stock" line on a rental product
             'Sibooking\\Includes\\Translations'          => self::ALL,
             'Sibooking\\Includes\\Upgrades'              => self::ALL,

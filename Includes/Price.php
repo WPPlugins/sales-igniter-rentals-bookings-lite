@@ -176,6 +176,7 @@ class Price {
             case 'night':  return __('night', 'sales-igniter-rentals-bookings-lite');
             case 'week':   return __('week', 'sales-igniter-rentals-bookings-lite');
             case 'month':  return __('month', 'sales-igniter-rentals-bookings-lite');
+            case 'year':   return __('year', 'sales-igniter-rentals-bookings-lite');
             /* translators: the price covers one event (a party, a wedding) */
             case 'event':  return __('event', 'sales-igniter-rentals-bookings-lite');
             /* translators: the price is per guest */
@@ -244,11 +245,27 @@ class Price {
      * with a single one-week price) -- anywhere else the shop has other rates, rules
      * or longer tiers, and the figure really is a floor.
      *
+     * A product sold only by lengths longer than a day (price points of a week, a month,
+     * a year, and no day or hour one) is headlined by its shortest length, at that
+     * length's price: "$16,800 / year", "From $300 / 2 weeks" (W-61). Until 1.0.16 its
+     * Automatic period spread that price over the days ("$46.03 / night").
+     *
      * @return array{amount:float,period:string,label:string,prefix:bool}
      */
     public function headline($product, array $rows, array $shortest, $fromAmount) {
         $id     = $product->get_id();
         $period = self::pricePeriod($id, $shortest['unit']);
+        if (in_array($period, ['day', 'night'], true) && 'auto' === self::productPeriod($id)) {
+            $sold = $this->soldBy($shortest);
+            if ($sold) {
+                return [
+                    'amount' => round((float) $shortest['price'], 2),
+                    'period' => $sold['period'],
+                    'label'  => $sold['label'],
+                    'prefix' => count($rows) > 1,
+                ];
+            }
+        }
         $amount = (float) $fromAmount;
         $exact  = null;
         $want   = ['hour' => ['h', 1], 'week' => ['w', 1], 'month' => ['m', 1]];
@@ -282,6 +299,32 @@ class Price {
             'label'  => self::periodName($period),
             'prefix' => !($explicit && $single),
         ];
+    }
+
+    /**
+     * The length a product is sold by, when its shortest price point is longer than a day:
+     * period week | month | year for one of them, `length` for several ("2 weeks", "3
+     * days"), and the words the headline prints after the "/". Null for a day, a night or
+     * an hour (the headline then quotes its rate).
+     *
+     * @param array $row a pricing card row: {label, price, days, unit, number, period}
+     * @return array{period:string,label:string}|null
+     */
+    public function soldBy(array $row) {
+        if ('day' !== ($row['unit'] ?? '') || (float) ($row['days'] ?? 0) <= 1.0001) {
+            return null;
+        }
+        $number = max(1, (int) ($row['number'] ?? 1));
+        $words  = ['w' => 'week', 'm' => 'month', 'y' => 'year'];
+        $code   = (string) ($row['period'] ?? '');
+        if (1 === $number && isset($words[$code])) {
+            return ['period' => $words[$code], 'label' => self::periodName($words[$code])];
+        }
+        $label = (string) ($row['label'] ?? '');
+        if ('' === $label) {
+            $label = $this->periodLabel($number, $code ?: 'd');
+        }
+        return ['period' => 'length', 'label' => $label];
     }
 
     /**
@@ -494,15 +537,16 @@ class Price {
      * The default callback of `sibooking_rental_price`: the product's own price text
      * (Pricing > Headline price = Your own text) in place of the generated one.
      *
-     * Returns null for a product whose text field was never saved, as it always
-     * has (get_field() is null there); pricingCardHtml() ignores that reply.
+     * A product whose text field was never saved (made by a script, an import, the REST
+     * API or Theme Import / Export: get_field() is null there) keeps the price it was
+     * given (W-04). It returned null, which the Original layout printed as no price at all.
      */
     public function replace_price_html($price_html){
         $product = wc_get_product();
         if(is_object($product)){
             $raw = \Sibooking\Model\Config::field('sibooking_custom_price_html_text',$product->get_id());
             if (null === $raw) {
-                return null;
+                return $price_html;
             }
             if (self::usesCustomText($product->get_id())) {
                 $price_html = $this->customText($product);

@@ -7,6 +7,9 @@ use Sibooking\Vendor\Spatie\IcalendarGenerator\Components\Timezone;
 
 class CsvIcsExport {
 
+    /** admin-post action of the Bookings Calendar's "Reset link" */
+    const RESET_ACTION = 'sibooking_reset_ics_key';
+
     public $bookings;
 
     /** @var int booking rows read per query (DEAD-03: the feed used to load the whole table at once) */
@@ -21,6 +24,54 @@ class CsvIcsExport {
 
     public function init(){
         add_action( 'init', [$this,'export_bookings'], 10 );
+        add_action( 'admin_post_' . self::RESET_ACTION, [ $this, 'reset_key' ] );
+    }
+
+    /**
+     * Who may make a new feed link: the Rentals settings capability (the calendar itself is
+     * open to the view capability).
+     */
+    public static function can_reset() {
+        return current_user_can( \Sibooking\Model\Capabilities::cap( \Sibooking\Model\Capabilities::CONFIGURE ) );
+    }
+
+    /**
+     * The Bookings Calendar's "Reset link" (W-58): a new secret for the feed. The old link
+     * stops working at once, so a link shared by mistake can be withdrawn; calendars
+     * subscribed to it have to be given the new one.
+     */
+    public function reset_key() {
+        check_admin_referer( self::RESET_ACTION );
+        if ( ! self::can_reset() ) {
+            wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'sales-igniter-rentals-bookings-lite' ), '', [ 'response' => 403 ] );
+        }
+        self::new_key();
+        // the calendar says so once (a flag, so its page reads no request field)
+        set_transient( self::RESET_ACTION . '_' . get_current_user_id(), 1, 5 * MINUTE_IN_SECONDS );
+        wp_safe_redirect( admin_url( 'admin.php?page=sibooking-calendar-report' ) );
+        exit;
+    }
+
+    /**
+     * Replace every feed key with a new one.
+     *
+     * @return string the new key
+     */
+    public static function new_key() {
+        // not time-derived: this key is the only thing standing between the export URL and the shop's bookings
+        $key = wp_generate_password( 32, false );
+        update_field( 'sibooking_ics_export_secure_keys', [ [ 'sibooking_key' => $key ] ], 'option' );
+        return $key;
+    }
+
+    /** True once after a reset by this user: the calendar shows its notice. */
+    public static function just_reset() {
+        $flag = self::RESET_ACTION . '_' . get_current_user_id();
+        if ( ! get_transient( $flag ) ) {
+            return false;
+        }
+        delete_transient( $flag );
+        return true;
     }
 
     /**

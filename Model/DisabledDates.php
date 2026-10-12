@@ -25,8 +25,8 @@ class DisabledDates {
      */
     public function get_disabled_dates_by_product($productid = null,$removeTimesFullDay=true,$type='both') {
 
-        $useDefaultDisabledDates = \Sibooking\Model\Config::field('use_default_store_closed_days__holidays',$productid);
-        if($useDefaultDisabledDates == '1'){
+        // a product whose switch was never saved follows the store (W-03, Config::useDefault())
+        if(\Sibooking\Model\Config::useDefault('use_default_store_closed_days__holidays',$productid)){
             $disabledDates = \Sibooking\Model\Config::option( 'sibooking_store_closed_days_holidays' );
         } else {
             $disabledDates = \Sibooking\Model\Config::field('sibooking_store_closed_days_holidays',$productid);

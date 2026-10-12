@@ -61,7 +61,7 @@ class Fonts {
 					continue;
 				}
 				if ( ! $kit->licence( $rel ) ) {
-					$report->add( Report::REFUSED, 'font', $family, __( 'No licence entry for this font file.', 'sales-igniter-rentals-bookings-lite' ) );
+					$report->add( Report::REFUSED, 'font', $family, __( 'No license entry for this font file.', 'sales-igniter-rentals-bookings-lite' ) );
 					continue;
 				}
 				$name = basename( $rel );
