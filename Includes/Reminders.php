@@ -117,7 +117,7 @@ class Reminders {
 		// move the due moment up to a day either side of the plain offset, so the SQL
 		// window is padded and dueAt() decides exactly, in PHP.
 		$shift      = -$rule->sign() * $rule->offsetHours();
-		$pad        = $rule->windowPaddingHours();
+		$pad        = $rule->windowPaddingHours() + $this->anchorReach( $rule );
 		$anchorFrom = $dueFrom->copy()->addHours( $shift )->subHours( $pad );
 		$anchorTo   = $dueTo->copy()->addHours( $shift )->addHours( $pad );
 
@@ -129,7 +129,7 @@ class Reminders {
 
 		$groups = [];
 		foreach ( $rows as $row ) {
-			$anchor = isset( $row[ $rule->anchorColumn() ] ) ? (string) $row[ $rule->anchorColumn() ] : '';
+			$anchor = $this->anchorOf( $rule, $row );
 			if ( '' === $anchor || 0 === strpos( $anchor, '0000-00-00' ) ) {
 				continue;
 			}
@@ -366,7 +366,7 @@ class Reminders {
 		// no longer belongs to this queue row, and the next sweep will queue a new one
 		$items = [];
 		foreach ( $bookings as $booking ) {
-			$anchor = (string) ( $booking[ $rule->anchorColumn() ] ?? '' );
+			$anchor = $this->anchorOf( $rule, (array) $booking );
 			if ( '' === $anchor || 0 === strpos( $anchor, '0000-00-00' ) ) {
 				continue;
 			}
@@ -406,7 +406,7 @@ class Reminders {
 			// "your rental starts tomorrow" delivered after it started is worse than silence
 			$passed = true;
 			foreach ( $items as $item ) {
-				if ( strtotime( (string) $item[ $rule->anchorColumn() ] ) > $this->now()->getTimestamp() ) {
+				if ( strtotime( $this->anchorOf( $rule, (array) $item ) ) > $this->now()->getTimestamp() ) {
 					$passed = false;
 					break;
 				}
@@ -463,6 +463,51 @@ class Reminders {
 	/** Seconds by which a scheduled moment is already in the past (0 when it is not). */
 	private function lateness( $scheduledFor ) {
 		return max( 0, $this->now()->getTimestamp() - strtotime( (string) $scheduledFor ) );
+	}
+
+	/**
+	 * The moment a reminder about one booking counts from: its start (pickup reminders) or its
+	 * end (the others), unless a plugin knows a better moment for that booking.
+	 *
+	 * @param Rule  $rule
+	 * @param array $row a booking row
+	 * @return string 'Y-m-d H:i:s', or '' when the row has none
+	 */
+	private function anchorOf( Rule $rule, array $row ) {
+		$anchor = isset( $row[ $rule->anchorColumn() ] ) ? (string) $row[ $rule->anchorColumn() ] : '';
+		if ( '' === $anchor || 0 === strpos( $anchor, '0000-00-00' ) ) {
+			return $anchor;
+		}
+		/**
+		 * The moment a reminder about this booking counts from. By default the booking's start
+		 * for a pickup reminder and its end for the others; a plugin that plans when a rental
+		 * actually leaves or comes back answers with that moment instead. Answer within
+		 * `sibooking_reminder_anchor_reach` hours of the default, or the sweep will not find the
+		 * booking in time.
+		 *
+		 * @since 1.0.17
+		 *
+		 * @param string $anchor 'Y-m-d H:i:s' (store time)
+		 * @param array  $row    the booking row
+		 * @param Rule   $rule
+		 */
+		$filtered = apply_filters( 'sibooking_reminder_anchor', $anchor, $row, $rule );
+		return is_string( $filtered ) && preg_match( '/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/', $filtered ) ? ( 16 === strlen( $filtered ) ? $filtered . ':00' : $filtered ) : $anchor;
+	}
+
+	/** Extra hours either side of the sweep's window (see `sibooking_reminder_anchor`). */
+	private function anchorReach( Rule $rule ) {
+		/**
+		 * How far (in hours) a `sibooking_reminder_anchor` answer may sit from a booking's own
+		 * start or end. The sweep looks that much further either side for bookings to remind
+		 * about. 0 when nothing moves an anchor.
+		 *
+		 * @since 1.0.17
+		 *
+		 * @param int  $hours
+		 * @param Rule $rule
+		 */
+		return max( 0, min( 24 * 90, (int) apply_filters( 'sibooking_reminder_anchor_reach', 0, $rule ) ) );
 	}
 
 	private function graceHours() {

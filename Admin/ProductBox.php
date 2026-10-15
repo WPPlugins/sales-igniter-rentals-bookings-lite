@@ -21,7 +21,9 @@ use Sibooking\Model\Config;
  *  - says under WooCommerce's Regular price what it means for a rental (the price to buy it
  *    outright; the rental prices are in this box).
  *
- * The chips show the saved settings: they are read when the screen loads.
+ * The chips follow the form as it is edited, before it is saved (W42): the screen sends the
+ * form to `wp_ajax_sibooking_product_summary`, which works the chips out from the posted
+ * values laid over the stored ones for that one request (previewHtml()) and writes nothing.
  */
 class ProductBox {
 
@@ -36,11 +38,129 @@ class ProductBox {
 	/** The summary's own (unsaved) field. */
 	const SUMMARY_KEY = 'field_sib_product_summary';
 
+	/** The ajax action (and nonce action) that redraws the chips from the unsaved form (W42). */
+	const AJAX = 'sibooking_product_summary';
+
 	public function init() {
 		add_filter( 'acf/pre_render_fields', [ $this, 'prependSummary' ], 10, 2 );
 		add_filter( 'get_user_option_meta-box-order_product', [ $this, 'savedOrder' ] );
 		add_action( 'woocommerce_product_options_pricing', [ $this, 'regularPriceNote' ] );
 		add_action( 'admin_enqueue_scripts', [ $this, 'enqueue' ] );
+		add_action( 'wp_ajax_' . self::AJAX, [ $this, 'ajaxSummary' ] );
+	}
+
+	/**
+	 * `wp_ajax_sibooking_product_summary`: the chips for the product form as it stands, sent by
+	 * product-box.js after each change (W42: "Rentals Off" stayed until the product was saved,
+	 * and so did every other chip). Nothing is saved.
+	 */
+	public function ajaxSummary() {
+		check_ajax_referer( self::AJAX, 'nonce' );
+		$id = isset( $_POST['post_ID'] ) ? absint( wp_unslash( $_POST['post_ID'] ) ) : 0;
+		if ( ! $id || 'product' !== get_post_type( $id ) || ! current_user_can( 'edit_post', $id ) ) {
+			wp_send_json_error( null, 403 );
+		}
+		// the custom fields, as the form posts them (acf[field_key] => value, nested for
+		// repeaters and groups); ACF puts each through its own field type's update filters
+		// while they are captured, and none of it is stored
+		$acf = isset( $_POST['acf'] ) && is_array( $_POST['acf'] ) ? map_deep( wp_unslash( $_POST['acf'] ), 'sanitize_textarea_field' ) : [];
+		// the other product fields that are stored as product meta under their own names
+		// (WooCommerce's prices, the Product data tabs that add-ons add)
+		$meta = [];
+		foreach ( array_keys( $_POST ) as $name ) {
+			if ( ! is_string( $name ) || ! preg_match( '/^_[A-Za-z0-9][A-Za-z0-9_\-]*$/', $name ) || 0 === strpos( $name, '_wp' ) || 0 === strpos( $name, '_ajax' ) ) {
+				continue;
+			}
+			// isset() first, so a reviewer's PHPCS (ValidatedSanitizedInput) sees each value validated
+			if ( ! isset( $_POST[ $name ] ) || ! is_scalar( $_POST[ $name ] ) ) {
+				continue;
+			}
+			$meta[ $name ] = sanitize_text_field( wp_unslash( $_POST[ $name ] ) );
+		}
+		$type = isset( $_POST['product-type'] ) ? sanitize_title( wp_unslash( $_POST['product-type'] ) ) : '';
+		wp_send_json_success( [ 'html' => self::previewHtml( $id, $acf, $meta, $type ) ] );
+	}
+
+	/**
+	 * The chips of a product as its edit form now stands: the posted custom fields and product
+	 * meta laid over the stored ones for this one call, through ACF's own capture of a form
+	 * (it simulates the save and keeps what would be written) and a `get_post_metadata`
+	 * filter; WooCommerce's prices and an add-on's product meta go on the product object in
+	 * memory. Nothing is written, and the overlay is gone when this returns.
+	 *
+	 * @param int    $id   the product
+	 * @param array  $acf  the posted acf[] fields (field key => value)
+	 * @param array  $meta posted product meta by name (`_regular_price`, an add-on's own product fields ...)
+	 * @param string $type the posted product type ('' to keep the product's)
+	 * @return string the summary's HTML ('' when it has no chips)
+	 */
+	public static function previewHtml( $id, array $acf, array $meta = [], $type = '' ) {
+		$id      = (int) $id;
+		$product = wc_get_product( $id );
+		if ( ! $product ) {
+			return '';
+		}
+		if ( '' !== $type && $type !== $product->get_type() && class_exists( 'WC_Product_Factory' ) ) {
+			$class = \WC_Product_Factory::get_classname_from_product_type( $type );
+			if ( $class && class_exists( $class ) && is_subclass_of( $class, 'WC_Product' ) ) {
+				$product = new $class( $id );
+			}
+		}
+		$overlay = [];
+		if ( $acf && function_exists( 'acf_get_instance' ) && class_exists( 'ACF_Local_Meta' ) ) {
+			// what saving would write, by meta name (a repeater's row count, its rows' sub-field
+			// values, each field's reference); the capture is dropped at once so reads go on to
+			// reach the stored values for whatever was not posted
+			$local   = acf_get_instance( 'ACF_Local_Meta' );
+			$overlay = (array) $local->capture( $acf, $id );
+			acf_reset_meta( $id );
+		}
+		foreach ( $meta as $key => $value ) {
+			$overlay[ $key ] = $value;
+		}
+		// WooCommerce keeps its own fields as properties: set them, never as meta
+		$internal = [];
+		$store    = $product->get_data_store();
+		if ( $store && is_callable( [ $store, 'get_internal_meta_keys' ] ) ) {
+			$internal = (array) $store->get_internal_meta_keys();
+		}
+		if ( array_key_exists( '_regular_price', $meta ) ) {
+			$product->set_regular_price( wc_format_decimal( $meta['_regular_price'] ) );
+		}
+		if ( array_key_exists( '_sale_price', $meta ) ) {
+			$product->set_sale_price( wc_format_decimal( $meta['_sale_price'] ) );
+		}
+		if ( array_key_exists( '_regular_price', $meta ) || array_key_exists( '_sale_price', $meta ) ) {
+			// the active price, as WooCommerce works it out when the product is saved
+			$product->set_price( $product->is_on_sale( 'edit' ) ? $product->get_sale_price( 'edit' ) : $product->get_regular_price( 'edit' ) );
+		}
+		foreach ( $meta as $key => $value ) {
+			if ( ! in_array( $key, $internal, true ) ) {
+				$product->update_meta_data( $key, $value );
+			}
+		}
+		$filter = static function ( $value, $objectId, $metaKey ) use ( $id, $overlay ) {
+			if ( (int) $objectId !== $id || ! is_string( $metaKey ) || '' === $metaKey || ! array_key_exists( $metaKey, $overlay ) ) {
+				return $value;
+			}
+			return [ $overlay[ $metaKey ] ];
+		};
+		add_filter( 'get_post_metadata', $filter, 1, 3 );
+		self::forgetReadValues();
+		try {
+			return self::summaryHtml( $product );
+		} finally {
+			remove_filter( 'get_post_metadata', $filter, 1 );
+			self::forgetReadValues();
+		}
+	}
+
+	/** ACF and Config keep what they read for the request: forget it, around a preview. */
+	private static function forgetReadValues() {
+		if ( function_exists( 'acf_get_store' ) && acf_get_store( 'values' ) ) {
+			acf_get_store( 'values' )->reset();
+		}
+		Config::reset();
 	}
 
 	/** The product edit screen (a new product included). */
@@ -267,5 +387,10 @@ class ProductBox {
 		$version = defined( 'SIBOOKING_VERSION' ) ? SIBOOKING_VERSION : '1.0';
 		wp_enqueue_style( 'sibooking-product-box', SIBOOKING_URL . 'Assets/admin/css/product-box.css', [], $version );
 		wp_enqueue_script( 'sibooking-product-box', SIBOOKING_URL . 'Assets/admin/js/product-box.js', [], $version, true );
+		wp_localize_script( 'sibooking-product-box', 'sibookingProductBox', [
+			'ajax'   => admin_url( 'admin-ajax.php' ),
+			'action' => self::AJAX,
+			'nonce'  => wp_create_nonce( self::AJAX ),
+		] );
 	}
 }

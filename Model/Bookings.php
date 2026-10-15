@@ -72,10 +72,11 @@ class Bookings {
      * @param string|null $end               Y-m-d H:i[:s]
      * @param int[]       $excludeOrderIds
      * @param int         $excludeBookingId
-     * @param bool        $withoutBuffers    the rentals' own dates instead (start_datetime /
-     *                                       end_datetime): what is out without the turnover
-     *                                       around it (Ajax\Calendar's preparation days, W-26).
-     *                                       The window still matches the with-buffer dates.
+     * @param bool        $withoutBuffers    the rentals' stored own dates instead (start_datetime /
+     *                                       end_datetime). The window still matches the with-buffer
+     *                                       dates. Mind that a date-only rental stores its return
+     *                                       day at 00:00 there though it holds that day (so
+     *                                       Ajax\Calendar's preparation days no longer read them).
      * @return array
      */
     public function getReservationsForProduct($productId, $start = null, $end = null, array $excludeOrderIds = [], $excludeBookingId = 0, $withoutBuffers = false) {

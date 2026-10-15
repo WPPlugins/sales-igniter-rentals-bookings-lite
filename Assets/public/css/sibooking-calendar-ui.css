@@ -239,6 +239,10 @@ form.cart .single_add_to_cart_button.button:focus-visible { outline: 2px solid v
     background: var(--sib-navy); color: #fff; font-size: 12px; font-weight: 500; line-height: 1.35; padding: 6px 9px; border-radius: 6px;
     white-space: normal; width: max-content; max-width: 200px; text-align: center; z-index: 20; pointer-events: none; box-shadow: 0 8px 20px rgba(16, 36, 61, .2);
 }
+/* the first and last columns of a week: the reason opens inward from the day's edge, or the
+   calendar cuts it off ("Staff training" read "taff training" on a Monday, filming triage W32) */
+.sib-fp .dayContainer .flatpickr-day[data-sib-reason]:nth-child(7n+1):hover::before { left: auto; inset-inline-start: 0; transform: none; text-align: start; }
+.sib-fp .dayContainer .flatpickr-day[data-sib-reason]:nth-child(7n):hover::before { left: auto; inset-inline-end: 0; transform: none; text-align: end; }
 
 /* ---------------------------------------------------------- popup panel */
 .sib-cal--popup { position: relative; }
@@ -283,6 +287,10 @@ form.cart .single_add_to_cart_button.button:focus-visible { outline: 2px solid v
 .sib-rental-total-len { display: block; margin-block-start: 2px; font-size: 12.5px; font-weight: 400; }
 .sib-rental-total-amount { font-size: 20px; font-weight: 700; color: var(--sib-accent, #0274be); margin-inline-start: auto; }
 .sib-rental-total-amount .woocommerce-Price-amount { color: inherit; }
+/* the booking fee and the line's fees, above the total they are part of (W08) */
+.sib-rental-total-lines { flex: 1 0 100%; display: grid; gap: 2px; padding-block-end: 8px; border-block-end: 1px solid rgba(var(--sib-accent-rgb, 2, 116, 190), .18); font-size: 13px; color: #5b6b7f; }
+.sib-rental-total-line { display: flex; justify-content: space-between; gap: 10px; }
+.sib-rental-total-line .woocommerce-Price-amount { color: inherit; }
 /* notes about that price (Ajax\Price::notes(), sibooking_price_quote_notes): an empty box takes no room */
 .sib-quote-notes { margin: 0; padding: 0; flex: 1 0 100%; }
 .sib-quote-note { margin: 0 0 14px; font-size: 13.5px; line-height: 1.45; color: var(--sib-muted, #5b6b7f); }
@@ -379,7 +387,7 @@ table.sib-rates { width: 100%; border-collapse: collapse; font-size: 13.5px; fon
 /* a small down-pointing triangle: clip-path, so it points down whatever the writing direction */
 .sib-guests-caret { width: 10px; height: 6px; background: currentColor; clip-path: polygon(0 0, 100% 0, 50% 100%); transition: transform .2s; }
 .sib-guests.is-open .sib-guests-caret { transform: rotate(180deg); }
-.sib-guests--multi.is-enhanced .sib-guests-pop { position: absolute; inset-block-start: calc(100% + 6px); inset-inline-start: 0; z-index: 40; display: grid; gap: 14px; inline-size: 340px; max-inline-size: calc(100vw - 32px); padding: 16px; background: var(--sib-card, #fff); border: 1px solid var(--sib-line, #e4e9f0); border-radius: calc(var(--sib-radius, 10px) + 4px); box-shadow: 0 12px 32px rgba(16, 36, 61, .16); }
+.sib-guests--multi.is-enhanced .sib-guests-pop { position: absolute; inset-block-start: calc(100% + 6px); inset-inline-start: 0; z-index: 40; display: grid; gap: 14px; inline-size: 340px; max-inline-size: calc(100vw - 32px); padding: 16px; background: var(--sib-card, #fff); color: var(--sib-ink, #1f2a37); border: 1px solid var(--sib-line, #e4e9f0); border-radius: calc(var(--sib-radius, 10px) + 4px); box-shadow: 0 12px 32px rgba(16, 36, 61, .16); }
 .sib-guests--multi .sib-guests-pop { display: grid; gap: 12px; flex: 1 1 100%; }
 .sib-guests--multi .sib-guests-pop[hidden] { display: none; }
 .sib-guests--multi .sib-guests-row { justify-content: space-between; flex-wrap: wrap; padding-block-end: 12px; border-block-end: 1px solid var(--sib-line, #e4e9f0); }

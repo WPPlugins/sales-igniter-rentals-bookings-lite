@@ -869,7 +869,7 @@
             "name": "sibooking_guest_types_default",
             "aria-label": "",
             "type": "checkbox",
-            "instructions": "Adults are always asked for. Tick none for a single guest count.",
+            "instructions": "Adults are always asked for. Tick none for a single guest count. Own types are named below (\"Youth 13-17\"); one without a name is not asked.",
             "required": 0,
             "conditional_logic": 0,
             "wrapper": {
@@ -880,7 +880,12 @@
             "choices": {
                 "children": "Children",
                 "infants": "Infants",
-                "pets": "Pets"
+                "pets": "Pets",
+                "seniors": "Seniors",
+                "students": "Students",
+                "type1": "Own type 1",
+                "type2": "Own type 2",
+                "type3": "Own type 3"
             },
             "default_value": [],
             "return_format": "value",
@@ -966,6 +971,166 @@
             "default_value": "",
             "maxlength": 40,
             "placeholder": "Bringing a service animal?",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_68d3d2b0c0110",
+            "label": "Age note for seniors",
+            "name": "sibooking_guest_note_seniors",
+            "aria-label": "",
+            "type": "text",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "maxlength": 40,
+            "placeholder": "Ages 65 or above",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_68d3d2b0c0111",
+            "label": "Note for students",
+            "name": "sibooking_guest_note_students",
+            "aria-label": "",
+            "type": "text",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "maxlength": 40,
+            "placeholder": "With a student card",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_68d3d2b0c0112",
+            "label": "Own guest type 1",
+            "name": "sibooking_guest_type1_label",
+            "aria-label": "",
+            "type": "text",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "50",
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "maxlength": 40,
+            "placeholder": "Youth",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_68d3d2b0c0113",
+            "label": "Note for own type 1",
+            "name": "sibooking_guest_type1_note",
+            "aria-label": "",
+            "type": "text",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "50",
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "maxlength": 40,
+            "placeholder": "Ages 13-17",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_68d3d2b0c0122",
+            "label": "Own guest type 2",
+            "name": "sibooking_guest_type2_label",
+            "aria-label": "",
+            "type": "text",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "50",
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "maxlength": 40,
+            "placeholder": "",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_68d3d2b0c0123",
+            "label": "Note for own type 2",
+            "name": "sibooking_guest_type2_note",
+            "aria-label": "",
+            "type": "text",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "50",
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "maxlength": 40,
+            "placeholder": "",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_68d3d2b0c0132",
+            "label": "Own guest type 3",
+            "name": "sibooking_guest_type3_label",
+            "aria-label": "",
+            "type": "text",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "50",
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "maxlength": 40,
+            "placeholder": "",
+            "prepend": "",
+            "append": ""
+        },
+        {
+            "key": "field_68d3d2b0c0133",
+            "label": "Note for own type 3",
+            "name": "sibooking_guest_type3_note",
+            "aria-label": "",
+            "type": "text",
+            "instructions": "",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "50",
+                "class": "",
+                "id": ""
+            },
+            "default_value": "",
+            "maxlength": 40,
+            "placeholder": "",
             "prepend": "",
             "append": ""
         },

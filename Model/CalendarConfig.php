@@ -238,11 +238,19 @@ class CalendarConfig {
         }
 
 
-        if(empty($maxBookingLength) == true){
-            return [];
-        }
+        $max = empty($maxBookingLength) == true ? [] : ['quantity'=>$maxBookingLength,'type'=>$maxBookingLengthType];
 
-        return ['quantity'=>$maxBookingLength,'type'=>$maxBookingLengthType];
+        /**
+         * The longest rental a product takes ([] = no maximum). A plugin whose product rents
+         * several products on one set of dates answers with the shortest of their maximums;
+         * without one the product's (or the store's) maximum is returned unchanged.
+         *
+         * @since 1.0.17
+         *
+         * @param array    $max       [] or [ 'quantity' => int|string, 'type' => string ]
+         * @param int|null $productid
+         */
+        return apply_filters( 'sibooking_max_booking_length', $max, $productid );
     }
 
     /**

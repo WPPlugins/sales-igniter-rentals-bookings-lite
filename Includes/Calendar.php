@@ -53,20 +53,19 @@ class Calendar {
 
     /**
      * Which script loads a rental's calendar data once its options are chosen: 'variation'
-     * (a variable rental, variation.js), 'composite' or 'bundle' (WooCommerce Composite
-     * Products / Product Bundles, sibooking-selection.js), or '' (the calendar is the
-     * product's own).
+     * (a variable rental, variation.js), a kit kind's id: 'composite' or 'bundle' (WooCommerce
+     * Composite Products / Product Bundles), or a kind a plugin registers (Model\KitTypes),
+     * each through sibooking-selection.js; or '' (the calendar is the product's own).
      *
      * @param \WC_Product $product
      * @return string
      */
     public static function gateFor( $product ) {
-        foreach ( [ 'variable' => 'variation', 'composite' => 'composite', 'bundle' => 'bundle' ] as $type => $gate ) {
-            if ( $product && $product->is_type( $type ) ) {
-                return $gate;
-            }
+        if ( $product && $product->is_type( 'variable' ) ) {
+            return 'variation';
         }
-        return '';
+        $kit = \Sibooking\Model\KitTypes::forProduct( $product );
+        return $kit ? (string) $kit->id() : '';
     }
 
     /**

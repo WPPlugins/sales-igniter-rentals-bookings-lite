@@ -447,9 +447,9 @@ class Diagnostics {
         $out = [];
         foreach ( (array) $rows as $row ) {
             $product = wc_get_product( (int) $row->pid );
-            // a deleted product cannot be sold twice; a composite / bundle parent books its
-            // children, not itself; a product that stopped being a rental books nothing
-            if ( ! $product || $product->is_type( 'composite' ) || $product->is_type( 'bundle' ) || ! sibooking_is_booking( $product ) ) {
+            // a deleted product cannot be sold twice; a kit's container (composite, bundle:
+            // Model\KitTypes) books its children, not itself; a product that stopped being a rental books nothing
+            if ( ! $product || \Sibooking\Model\KitTypes::isContainer( $product ) || ! sibooking_is_booking( $product ) ) {
                 continue;
             }
             if ( wc_get_order_item_meta( (int) $row->item, '_sibooking-isbookingpurchase', true ) ) {

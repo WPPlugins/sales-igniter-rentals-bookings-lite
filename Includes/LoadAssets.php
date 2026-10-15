@@ -691,15 +691,15 @@ class LoadAssets {
         $this->frontScript('sibooking-selection', 'Assets/public/js/sibooking-selection.js', array('jquery', 'wp-i18n', 'moment', 'sibookingFlatpickr', 'sibookingCalendarRules'));
         $this->translate('sibooking-selection');
 
-        if ( ! function_exists( 'is_plugin_active' ) ) {
-
-            include_once ABSPATH . 'wp-admin/includes/plugin.php';
-
-        }
-        if(is_plugin_active('woocommerce-product-bundles/woocommerce-product-bundles.php')) {
-
-            $this->frontScript('sibookingBundle', 'Assets/public/js/bundle.js', array( 'sibooking-ajaxq','wc-add-to-cart-bundle','sibooking-selection' ));
-
+        // bundle.js while bundles are sold (Model\BundleKitAdapter); composite.js joins the composite
+        // script's own dependencies (addComposite()); a plugin that registers a kit kind of its own
+        // (Model\KitTypes) registers its own script on sibooking_frontend_assets
+        foreach ( \Sibooking\Model\KitTypes::adapters() as $kit ) {
+            if ( $kit instanceof \Sibooking\Model\BundleKitAdapter ) {
+                foreach ( (array) $kit->scripts() as $handle => $script ) {
+                    $this->frontScript( $handle, $script[0], $script[1] );
+                }
+            }
         }
 
         /**

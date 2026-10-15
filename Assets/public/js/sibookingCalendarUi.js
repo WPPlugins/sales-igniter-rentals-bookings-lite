@@ -279,13 +279,11 @@
                 var d = data();
                 if (!this.enabled()) return;
                 if (d.sessionFromDate && d.sessionToDate) {
-                    var f = moment(d.sessionFromDate), t = moment(d.sessionToDate);
-                    // store hours arrive as 'HH:mm:ss'; slot values are 'HH:mm'
-                    var hm = function (v) { return moment(v, 'HH:mm:ss').format('HH:mm'); };
-                    var fromT = this.withinStoreHours(f) ? f.format('HH:mm') : hm(d.storeopen);
-                    var toT = this.withinStoreHours(t) ? t.format('HH:mm') : hm(d.storeclose);
-                    this.setTime('from', fromT, true);
-                    this.setTime('to', toT, true);
+                    // a time inside the store's hours is kept; dates searched without times pick
+                    // up and return at the opening time, the length a search card priced (W01)
+                    var t = R.initialTimes(d.sessionFromDate, d.sessionToDate, d.storeopen, d.storeclose);
+                    this.setTime('from', t.from, true);
+                    this.setTime('to', t.to, true);
                 }
             }
 
@@ -665,11 +663,18 @@
              */
             applyDisable() {
                 var d = data();
-                // closed-day lookups used by onDayCreate, rebuilt only when the data object changes
-                if (this._closedFor !== d) {
+                // closed-day lookups used by onDayCreate, rebuilt only when the data object (or an
+                // extension's answer, R.extensionKey()) changes: the closed days as the rules'
+                // extensions leave them, and their own days, whose reason is the day's title
+                var closedKey = R.extensionKey ? R.extensionKey(d) : '';
+                if (this._closedFor !== d || this._closedKey !== closedKey) {
                     this._closedFor = d;
-                    this._closedStart = (d.disabled_dates || []).concat(d.disabled_dates_start || []);
-                    this._closedEnd = (d.disabled_dates || []).concat(d.disabled_dates_end || []);
+                    this._closedKey = closedKey;
+                    var parts = R.listParts ? R.listParts(d) : {
+                        closed: d.disabled_dates || [], closedStart: d.disabled_dates_start || [], closedEnd: d.disabled_dates_end || [], start: [], end: []
+                    };
+                    this._closedStart = parts.closed.concat(parts.closedStart).concat(parts.start);
+                    this._closedEnd = parts.closed.concat(parts.closedEnd).concat(parts.end);
                 }
                 var start = this.startDate();
                 var max = this.getMaxDate();
@@ -710,25 +715,31 @@
                     dayElem.setAttribute('data-sib-day-state', dayState);
                 }
                 // booked vs closed styling
+                var hit = R.disabledBy(dayStr, which === 'start' ? (this._closedStart || []) : (this._closedEnd || []));
+                var closedTitle = function () {
+                    dayElem.classList.add('sib-closed');
+                    // admin "Reason" column, if filled in
+                    var reasons = hit.map(function (r) { return r.reason; }).filter(function (x, i, a) { return x && a.indexOf(x) === i; });
+                    // no reason given: the customer just sees "Disabled"
+                    dayElem.title = reasons.length ? reasons.join(' · ') : __('Disabled', 'sales-igniter-rentals-bookings-lite');
+                    dayElem.setAttribute('data-sib-reason', dayElem.title);
+                };
                 if (d.nightly ? (dayState === 'booked' || dayState === 'turnover') : this.lists.booked.indexOf(dayStr) !== -1) {
                     dayElem.classList.add('sib-booked');
-                    // W-26: a day only a turnover buffer fills is not "fully booked": the unit
-                    // is being got ready before a rental or turned round after one
-                    if (!d.nightly && R.bufferDay(d, this.inputQuantity, dayStr)) {
+                    if (hit.length) {
+                        // a closed day keeps its own reason, booked or not (filming triage W25)
+                        closedTitle();
+                    } else if (!d.nightly && R.bufferDay(d, this.inputQuantity, dayStr)) {
+                        // W-26: a day only a turnover buffer fills is not "fully booked": the unit
+                        // is being got ready before a rental or turned round after one
                         dayElem.classList.add('sib-buffer-day');
                         dayElem.title = __('Preparation day', 'sales-igniter-rentals-bookings-lite');
                     } else {
                         dayElem.title = __('Fully booked', 'sales-igniter-rentals-bookings-lite');
                     }
                 } else {
-                    var hit = R.disabledBy(dayStr, which === 'start' ? (this._closedStart || []) : (this._closedEnd || []));
                     if (hit.length) {
-                        dayElem.classList.add('sib-closed');
-                        // admin "Reason" column, if filled in
-                        var reasons = hit.map(function (r) { return r.reason; }).filter(function (x, i, a) { return x && a.indexOf(x) === i; });
-                        // no reason given: the customer just sees "Disabled"
-                        dayElem.title = reasons.length ? reasons.join(' · ') : __('Disabled', 'sales-igniter-rentals-bookings-lite');
-                        dayElem.setAttribute('data-sib-reason', dayElem.title);
+                        closedTitle();
                     } else if (which === 'start' && (this.lists.noStart || []).indexOf(dayStr) !== -1) {
                         // free, but a rental from it would need its own preparation time where
                         // the next booking already is (W-26: it was grey with no word)
@@ -853,8 +864,26 @@
                 // pre-filling it showed a start date the customer never chose
                 if (d.minDate && from.isBefore(moment(d.minDate), 'day')) return;
                 this.siflatpickrstart.setDate(from.format(R.DAY), false);
-                this.updateDisabledDatesAll();
-                this.siflatpickrend.setDate(to.format(R.DAY), false);
+                var fits = !!this.startDate() && this.startDate().isSame(from, 'day');
+                if (fits) {
+                    this.updateDisabledDatesAll();
+                    this.siflatpickrend.setDate(to.format(R.DAY), false);
+                    fits = !!this.endDate() && this.endDate().isSame(to, 'day') && this.rangeStillFree(from, to)
+                        && !(d.dated && R.dateRentalRefused(d, this.inputQuantity, from.format(R.DAY), to.format(R.DAY)));
+                }
+                if (!fits) {
+                    // filming triage W30: the searched dates do not fit this product (a day of them
+                    // is booked or closed here). flatpickr refuses a disabled start, so the end
+                    // and the times went in without it; now none of them do, and the shopper is told.
+                    this.clearStartEndDate();
+                    var fp = this.siflatpickrstart, fmt = this.dateFormat;
+                    this.say(i18n.sprintf(
+                        /* translators: 1: the first day searched, 2: the last day searched */
+                        __('Not available on your dates, %1$s to %2$s. Please choose other dates.', 'sales-igniter-rentals-bookings-lite'),
+                        fp.formatDate(from.toDate(), fmt), fp.formatDate(to.toDate(), fmt)));
+                    this.siflatpickrstart.jumpToDate(from.toDate());
+                    return;
+                }
                 this.updateInputValues();
                 if (this.times) this.times.setInitialTimes();
                 this.afterInitialDates(from, to);
@@ -1230,7 +1259,13 @@
                 var $t = this.totalBox();
                 var qty = q.quantity > 1 ? ' <span class="sib-rental-total-qty">× ' + q.quantity + '</span>' : '';
                 var len = this.quoteLength(q);
-                $t.html('<span class="sib-rental-total-label">' + esc(__('Total for your dates', 'sales-igniter-rentals-bookings-lite')) + qty +
+                // the booking fee and the line's fees, each on a line of its own above the total
+                // (the total includes them; the rates above it do not)
+                var rows = (q.total_lines || []).map(function (l) {
+                    return '<span class="sib-rental-total-line sib-rental-total-line--' + esc(l.kind === 'discount' ? 'discount' : 'fee') + '"><span>' + esc(l.label) + '</span><span>' + l.amount_html + '</span></span>';
+                }).join('');
+                $t.html((rows ? '<span class="sib-rental-total-lines">' + rows + '</span>' : '') +
+                    '<span class="sib-rental-total-label">' + esc(__('Total for your dates', 'sales-igniter-rentals-bookings-lite')) + qty +
                     (len ? '<span class="sib-rental-total-len">' + esc(len) + '</span>' : '') + '</span><span class="sib-rental-total-amount">' + q.total_html + '</span>');
                 // reflow, then fade in
                 $t.removeClass('is-in');
@@ -1454,9 +1489,9 @@
                 var self = this;
                 var nDays = function (n) { return self.lengthText(n); };
                 if (!wholeDays) {
-                    var a = start.clone().set({ hour: parseInt(fromT.split(':')[0], 10), minute: parseInt(fromT.split(':')[1], 10) });
-                    var b = end.clone().set({ hour: parseInt(toT.split(':')[0], 10), minute: parseInt(toT.split(':')[1], 10) });
-                    var hours = b.diff(a, 'hours', true);
+                    // wall-clock hours, as the store prices them: a clock change in the visitor's
+                    // own time zone must not add a day to the label (W05)
+                    var hours = R.wallHours(start, fromT, end, toT);
                     if (hours < 24) {
                         var h = Math.round(hours * 10) / 10;
                         length = h === 1 ? __('1 hour', 'sales-igniter-rentals-bookings-lite') : i18n.sprintf(__('%s hours', 'sales-igniter-rentals-bookings-lite'), h);

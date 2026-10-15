@@ -89,10 +89,20 @@
 		return r ? Math.max( 0, int( r.$input.val(), 0 ) ) : 0;
 	};
 
-	/** { guests, adults, children, infants, pets }: guests = adults + children once there is a breakdown. */
+	/** The types that add up to the guests once there is a breakdown (Model\\Guests::COUNTED). */
+	var COUNTED = [ 'adults', 'children', 'seniors', 'students', 'type1', 'type2', 'type3' ];
+
+	/** Whether the picker asks for a breakdown (adults and other types) rather than a plain total. */
+	Guests.prototype.typed = function () {
+		var self = this;
+		return COUNTED.some( function ( k ) { return !! self.row( k ); } );
+	};
+
+	/** { guests, adults, children, seniors, students, type1-3, infants, pets }: guests = the breakdown's sum when there is one. */
 	Guests.prototype.values = function () {
-		var v = { guests: this.value( 'guests' ), adults: this.value( 'adults' ), children: this.value( 'children' ), infants: this.value( 'infants' ), pets: this.value( 'pets' ) };
-		if ( this.row( 'adults' ) || this.row( 'children' ) ) { v.guests = v.adults + v.children; }
+		var self = this, v = { guests: this.value( 'guests' ), infants: this.value( 'infants' ), pets: this.value( 'pets' ) };
+		COUNTED.forEach( function ( k ) { v[ k ] = self.value( k ); } );
+		if ( this.typed() ) { v.guests = COUNTED.reduce( function ( n, k ) { return n + v[ k ]; }, 0 ); }
 		return v;
 	};
 
@@ -313,9 +323,16 @@
 	/** "2 adults, 1 child" / "3 guests" / "Riders: 3" -- as Model\Guests::summary() words it. */
 	Guests.prototype.summary = function () {
 		var v = this.values(), parts = [];
-		if ( this.row( 'adults' ) || this.row( 'children' ) ) {
+		if ( this.typed() ) {
+			var self = this;
 			if ( v.adults ) { parts.push( sprintf( _n( '%d adult', '%d adults', v.adults, 'sales-igniter-rentals-bookings-lite' ), v.adults ) ); }
 			if ( v.children ) { parts.push( sprintf( _n( '%d child', '%d children', v.children, 'sales-igniter-rentals-bookings-lite' ), v.children ) ); }
+			if ( v.seniors ) { parts.push( sprintf( _n( '%d senior', '%d seniors', v.seniors, 'sales-igniter-rentals-bookings-lite' ), v.seniors ) ); }
+			if ( v.students ) { parts.push( sprintf( _n( '%d student', '%d students', v.students, 'sales-igniter-rentals-bookings-lite' ), v.students ) ); }
+			[ 'type1', 'type2', 'type3' ].forEach( function ( k ) {
+				/* translators: 1: how many, 2: the store's name for the guest type ("Youth") */
+				if ( v[ k ] && self.row( k ) ) { parts.push( sprintf( __( '%1$d %2$s', 'sales-igniter-rentals-bookings-lite' ), v[ k ], self.row( k ).label ) ); }
+			} );
 		} else if ( '1' === this.root.getAttribute( 'data-custom-label' ) ) {
 			/* translators: 1: what the product calls its guests ("Riders"), 2: how many */
 			parts.push( sprintf( __( '%1$s: %2$d', 'sales-igniter-rentals-bookings-lite' ), this.root.getAttribute( 'data-label' ), v.guests ) );
@@ -368,7 +385,7 @@
 		var self = this;
 		var wanted = 0;
 		if ( this.row( 'adults' ) || this.row( 'children' ) ) {
-			[ 'adults', 'children', 'infants', 'pets' ].forEach( function ( k ) {
+			[ 'adults', 'children', 'seniors', 'students', 'type1', 'type2', 'type3', 'infants', 'pets' ].forEach( function ( k ) {
 				if ( self.row( k ) && s[ k ] ) { self.row( k ).$input.val( s[ k ] ); }
 			} );
 			// no Children row here: the searched children travel as adults

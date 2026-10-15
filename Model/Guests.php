@@ -48,10 +48,19 @@ class Guests {
 	const MODE_PERSON = 'person';
 
 	/** The value keys, in display order. */
-	const KEYS = [ 'guests', 'adults', 'children', 'infants', 'pets' ];
+	const KEYS = [ 'guests', 'adults', 'children', 'seniors', 'students', 'type1', 'type2', 'type3', 'infants', 'pets' ];
 
 	/** The guest types a store or a product may ask for besides the adults. */
-	const TYPES = [ 'children', 'infants', 'pets' ];
+	const TYPES = [ 'children', 'infants', 'pets', 'seniors', 'students', 'type1', 'type2', 'type3' ];
+
+	/** The types that are guests (they add up to `guests`): adults and these. */
+	const COUNTED = [ 'adults', 'children', 'seniors', 'students', 'type1', 'type2', 'type3' ];
+
+	/** The keys every party carries (the newer types only when non-zero). */
+	const CLASSIC = [ 'guests', 'adults', 'children', 'infants', 'pets' ];
+
+	/** The store's own named types (Rentals > Settings > Guests: a name and a note each). */
+	const OWN = [ 'type1', 'type2', 'type3' ];
 
 	/** Form / order-meta names: sibooking-guests, sibooking-adults, ... */
 	const PREFIX = 'sibooking-';
@@ -196,11 +205,22 @@ class Guests {
 				'counts'  => true,
 			],
 		];
-		if ( in_array( 'children', $types, true ) ) {
-			$rows['children'] = [
-				'key'     => 'children',
-				'label'   => __( 'Children', 'sales-igniter-rentals-bookings-lite' ),
-				'note'    => self::note( 'children' ),
+		$counted = [
+			'children' => __( 'Children', 'sales-igniter-rentals-bookings-lite' ),
+			'seniors'  => __( 'Seniors', 'sales-igniter-rentals-bookings-lite' ),
+			'students' => __( 'Students', 'sales-igniter-rentals-bookings-lite' ),
+		];
+		foreach ( self::OWN as $own ) {
+			$counted[ $own ] = self::ownLabel( $own );
+		}
+		foreach ( $counted as $type => $label ) {
+			if ( ! in_array( $type, $types, true ) || '' === $label ) {
+				continue;
+			}
+			$rows[ $type ] = [
+				'key'     => $type,
+				'label'   => $label,
+				'note'    => self::note( $type ),
 				'min'     => 0,
 				'max'     => $config['capacity'],
 				'default' => 0,
@@ -260,6 +280,12 @@ class Guests {
 				$types = array_values( array_diff( $types, [ $type ] ) );
 			}
 		}
+		// an own type the store has not named is not asked
+		foreach ( self::OWN as $own ) {
+			if ( '' === self::ownLabel( $own ) ) {
+				$types = array_values( array_diff( $types, [ $own ] ) );
+			}
+		}
 		return $types;
 	}
 
@@ -281,13 +307,27 @@ class Guests {
 	}
 
 	/**
+	 * The name the store gave one of its own guest types ("Youth"), '' when it gave none.
+	 *
+	 * @param string $type type1 | type2 | type3
+	 * @return string
+	 */
+	public static function ownLabel( $type ) {
+		if ( ! in_array( $type, self::OWN, true ) ) {
+			return '';
+		}
+		$v = \Sibooking\Model\Config::option( 'sibooking_guest_' . $type . '_label' );
+		return is_string( $v ) ? trim( $v ) : '';
+	}
+
+	/**
 	 * The store's note for a type ("Ages 2–12"), or the shipped one; '' = none.
 	 *
-	 * @param string $type adults | children | infants | pets
+	 * @param string $type adults | children | seniors | students | type1-3 | infants | pets
 	 * @return string
 	 */
 	public static function note( $type ) {
-		$v = \Sibooking\Model\Config::option( 'sibooking_guest_note_' . $type );
+		$v = \Sibooking\Model\Config::option( in_array( $type, self::OWN, true ) ? 'sibooking_guest_' . $type . '_note' : 'sibooking_guest_note_' . $type );
 		$v = is_string( $v ) ? trim( $v ) : '';
 		if ( '' !== $v ) {
 			return $v;
@@ -299,6 +339,8 @@ class Guests {
 				return __( 'Ages 2–12', 'sales-igniter-rentals-bookings-lite' );
 			case 'infants':
 				return __( 'Under 2', 'sales-igniter-rentals-bookings-lite' );
+			case 'seniors':
+				return __( 'Ages 65 or above', 'sales-igniter-rentals-bookings-lite' );
 		}
 		return '';
 	}
@@ -361,8 +403,19 @@ class Guests {
 				}
 			}
 		}
-		if ( $out['adults'] > 0 || $out['children'] > 0 ) {
-			$out['guests'] = $out['adults'] + $out['children'];
+		$typed = 0;
+		foreach ( self::COUNTED as $key ) {
+			$typed += $out[ $key ];
+		}
+		if ( $typed > 0 ) {
+			$out['guests'] = $typed;
+		}
+		// the classic five keys always; the newer types only when there are some (the party's
+		// shape, and so every stored and compared party, is unchanged for a classic party)
+		foreach ( array_diff( self::KEYS, self::CLASSIC ) as $key ) {
+			if ( 0 === $out[ $key ] ) {
+				unset( $out[ $key ] );
+			}
 		}
 		return $out;
 	}
@@ -392,7 +445,7 @@ class Guests {
 	public static function resolve( array $config, array $raw, $quantity = 1 ) {
 		$guests = self::normalize( $raw );
 		if ( self::MODE_OFF === $config['mode'] ) {
-			return array_fill_keys( self::KEYS, 0 );
+			return array_fill_keys( self::CLASSIC, 0 );
 		}
 		if ( self::isEmpty( $guests ) ) {
 			$guests['guests'] = self::MODE_PERSON === $config['mode'] ? max( 1, (int) $quantity ) : (int) $config['min'];
@@ -484,8 +537,16 @@ class Guests {
 		$productId = isset( $config['product_id'] ) ? (int) $config['product_id'] : 0;
 		$types     = $productId ? self::types( $productId ) : [];
 		$units     = self::MODE_UNIT === $config['mode'] ? max( 1, self::unitsNeeded( $config, $guests, $quantity ) ) : 1;
-		if ( ( $guests['children'] > 0 || $guests['infants'] > 0 ) && 0 === (int) $guests['adults'] && isset( $config['rows']['adults'] ) ) {
+		// a child or an infant comes with a grown-up: an adult or a senior
+		if ( ( $guests['children'] > 0 || $guests['infants'] > 0 ) && 0 === (int) $guests['adults'] + (int) ( $guests['seniors'] ?? 0 ) && isset( $config['rows']['adults'] ) ) {
 			$errors[] = __( 'Please add at least one adult.', 'sales-igniter-rentals-bookings-lite' );
+		}
+		// the other types only where the product asks for them
+		foreach ( [ 'seniors', 'students', 'type1', 'type2', 'type3' ] as $type ) {
+			if ( $productId && ! empty( $guests[ $type ] ) && ! in_array( $type, $types, true ) ) {
+				$errors[] = __( 'This rental does not take that guest type.', 'sales-igniter-rentals-bookings-lite' );
+				break;
+			}
 		}
 		// children only where the product asks for them: a hand-made post must not book a
 		// separate count of children on a product that has none
@@ -533,7 +594,11 @@ class Guests {
 	public static function summary( array $guests, $config = null ) {
 		$g     = array_merge( array_fill_keys( self::KEYS, 0 ), array_map( 'intval', $guests ) );
 		$parts = [];
-		if ( $g['adults'] > 0 || $g['children'] > 0 ) {
+		$typed = 0;
+		foreach ( self::COUNTED as $key ) {
+			$typed += $g[ $key ];
+		}
+		if ( $typed > 0 ) {
 			if ( $g['adults'] > 0 ) {
 				/* translators: %d: number of adults */
 				$parts[] = sprintf( _n( '%d adult', '%d adults', $g['adults'], 'sales-igniter-rentals-bookings-lite' ), $g['adults'] );
@@ -541,6 +606,21 @@ class Guests {
 			if ( $g['children'] > 0 ) {
 				/* translators: %d: number of children */
 				$parts[] = sprintf( _n( '%d child', '%d children', $g['children'], 'sales-igniter-rentals-bookings-lite' ), $g['children'] );
+			}
+			if ( $g['seniors'] > 0 ) {
+				/* translators: %d: number of seniors */
+				$parts[] = sprintf( _n( '%d senior', '%d seniors', $g['seniors'], 'sales-igniter-rentals-bookings-lite' ), $g['seniors'] );
+			}
+			if ( $g['students'] > 0 ) {
+				/* translators: %d: number of students */
+				$parts[] = sprintf( _n( '%d student', '%d students', $g['students'], 'sales-igniter-rentals-bookings-lite' ), $g['students'] );
+			}
+			foreach ( self::OWN as $own ) {
+				if ( $g[ $own ] > 0 ) {
+					$name = self::ownLabel( $own );
+					/* translators: 1: how many, 2: the store's name for the guest type ("Youth") */
+					$parts[] = sprintf( __( '%1$d %2$s', 'sales-igniter-rentals-bookings-lite' ), $g[ $own ], '' !== $name ? $name : __( 'other guests', 'sales-igniter-rentals-bookings-lite' ) );
+				}
 			}
 		} elseif ( $g['guests'] > 0 ) {
 			$parts[] = is_array( $config ) && ! empty( $config['custom_label'] )
@@ -567,8 +647,10 @@ class Guests {
 	 */
 	public static function displayValue( array $guests ) {
 		$g = array_merge( array_fill_keys( self::KEYS, 0 ), array_map( 'intval', $guests ) );
-		if ( $g['adults'] || $g['children'] || $g['infants'] || $g['pets'] ) {
-			return self::summary( $g );
+		foreach ( self::KEYS as $key ) {
+			if ( 'guests' !== $key && $g[ $key ] ) {
+				return self::summary( $g );
+			}
 		}
 		return (string) $g['guests'];
 	}

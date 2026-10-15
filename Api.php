@@ -13,6 +13,8 @@ use Sibooking\Model\Csv;
 use Sibooking\Model\DailyAvailability;
 use Sibooking\Model\Guests;
 use Sibooking\Model\Inventory;
+use Sibooking\Model\KitLines;
+use Sibooking\Model\KitTypes;
 use Sibooking\Model\Log;
 use Sibooking\Model\Migrations;
 use Sibooking\Model\OrderLinePrice;
@@ -146,6 +148,84 @@ final class Api {
     }
 
     /**
+     * When a unit that came back at $returnedAt is free for the next rental: the turnover after
+     * a booking that ended at that moment, under the rules its order line was sold with ("Booked
+     * by", a stay of nights, a kit's parent). The booked end does not move; this is the reserved
+     * end an early return moves to.
+     *
+     * @since api 1 (Lite 1.0.17)
+     * @param int                         $productId  the booked product or variation
+     * @param string                      $start      the booking's start, Y-m-d H:i:s
+     * @param string                      $returnedAt when it came back, Y-m-d H:i:s
+     * @param \WC_Order_Item_Product|null $line       the order line it was sold on, when there is one
+     * @param array                       $context    without a line: 'nightly' (the booking row's rule)
+     * @return string Y-m-d H:i:s
+     */
+    public static function freeAfterReturn( $productId, $start, $returnedAt, $line = null, array $context = [] ) {
+        $context = [ 'start' => (string) $start ] + $context;
+        if ( $line instanceof \WC_Order_Item_Product ) {
+            $context = [
+                'start'         => (string) $start,
+                'line'          => $line,
+                'parent'        => Order::kitParentId( $line ),
+                'nightly'       => Order::lineNightly( $line ),
+                'returnDayFree' => Order::lineReturnDayFree( $line ),
+            ];
+        }
+        return ( new Buffer() )->calculateBufferAfterEndDate( (int) $productId, (string) $returnedAt, $context );
+    }
+
+    /**
+     * The product's own turnover (its buffers, or the store's when it uses the default), in
+     * exact minutes: what a new booking of it holds before its start and after its end.
+     *
+     * @since api 1 (Lite 1.0.17)
+     * @param int $productId a product (a variation answers for its parent)
+     * @return array{before: int, after: int}
+     */
+    public static function turnover( $productId ) {
+        $id = PricingSubject::of( (int) $productId );
+        return [
+            'before' => max( 0, (int) Model\Turnover::beforeMinutes( $id ) ),
+            'after'  => max( 0, (int) Model\Turnover::afterMinutes( $id ) ),
+        ];
+    }
+
+    /**
+     * The closed days a rental of this product cannot start or end on, as dated rows: the
+     * product's own list when it has one (it replaces the store's), else the store's, each
+     * repeating row expanded to its occurrences (a year back to two years ahead). A row closes
+     * both ends, only a start or only an end (`appliesTo` both | start | end); a row that closes
+     * some hours of a day keeps its times. Stay rows (hotel nights) are not included.
+     *
+     * @since api 1 (Lite 1.0.17)
+     * @param int $productId a product (a variation answers for its parent)
+     * @return array<int, array{from: string, to: string, appliesTo: string, reason?: string}>
+     */
+    public static function closedDayRows( $productId ) {
+        $id   = PricingSubject::of( (int) $productId );
+        $dd   = new Model\DisabledDates();
+        $rows = [];
+        foreach ( [ 'both', 'start', 'end' ] as $side ) {
+            foreach ( (array) $dd->get_disabled_dates_by_product( $id, true, $side ) as $row ) {
+                if ( ! is_array( $row ) || empty( $row['from'] ) ) {
+                    continue;
+                }
+                $one = [
+                    'from'      => (string) $row['from'],
+                    'to'        => (string) ( $row['to'] ?? $row['from'] ),
+                    'appliesTo' => $side,
+                ];
+                if ( ! empty( $row['reason'] ) ) {
+                    $one['reason'] = (string) $row['reason'];
+                }
+                $rows[] = $one;
+            }
+        }
+        return $rows;
+    }
+
+    /**
      * One page of the rentable products a report lists (a variable product's stock-managed
      * variations right after it), see Model\DailyAvailability::products().
      *
@@ -177,6 +257,50 @@ final class Api {
     /** @since api 1 @return int the id whose stock a product or variation draws on */
     public static function stockPool( $productId ) {
         return StockPool::id( $productId );
+    }
+
+    /* ----------------------------------------------------------------- kits */
+
+    /**
+     * The kind of kit a product is the container of, '' for any other product (Model\KitTypes:
+     * the composite and bundle product types, and any kind a plugin registers on
+     * `sibooking_kit_adapters`). A kit's container books nothing itself: its parts do, on the
+     * container's dates. The composite and bundle kinds are `composite` and `bundle`.
+     *
+     * @since api 1 (Lite 1.0.17)
+     * @param \WC_Product|null|false $product
+     * @return string
+     */
+    public static function kitKind( $product ) {
+        $adapter = KitTypes::forProduct( $product );
+        return $adapter ? (string) $adapter->id() : '';
+    }
+
+    /**
+     * Whether a cart item is a part of a kit (any kind): its dates are the kit's and show once,
+     * on the kit's line.
+     *
+     * @since api 1 (Lite 1.0.17)
+     * @param array $cartItem
+     * @return bool
+     */
+    public static function isKitPart( $cartItem ) {
+        return is_array( $cartItem ) && KitTypes::isChildCartItem( $cartItem );
+    }
+
+    /**
+     * The kit an order line belongs to, as its container or one of its parts, or null for a
+     * line of its own (Model\KitLines: `type` (the kind), `parent` (the container line),
+     * `parts`, `rentedParts()`, `dates()`, `pricedIndividually( $part )`, `discount( $part )`,
+     * `partNames()`).
+     *
+     * @since api 1 (Lite 1.0.17)
+     * @param \WC_Order              $order
+     * @param \WC_Order_Item_Product $item
+     * @return \Sibooking\Model\KitLines|null
+     */
+    public static function kitOf( \WC_Order $order, \WC_Order_Item_Product $item ) {
+        return KitLines::of( $order, $item );
     }
 
     /* -------------------------------------------------------------- pricing */
@@ -301,6 +425,35 @@ final class Api {
     /** @since api 1 (Lite 1.0.13) warms the post, meta and term caches of the products a list is about to show */
     public static function primeProducts( array $ids ) {
         Model\Prime::products( $ids );
+    }
+
+    /**
+     * A product's live booking rows (not deleted, still booked) that overlap a window, oldest
+     * start first: what an add-on lists by the run (the bookings starting at one moment).
+     *
+     * @since api 1 (Lite 1.0.17)
+     * @param int    $productId the product (a booking row names the parent of a variation)
+     * @param string $start     Y-m-d H:i:s
+     * @param string $end       Y-m-d H:i:s
+     * @return object[] booking rows
+     */
+    public static function bookingsForProduct( $productId, $start, $end ) {
+        return (array) ( new Bookings() )->getBookingsForProductInRange( (int) $productId, (string) $start, (string) $end );
+    }
+
+    /**
+     * Move an order line's rental onto other dates the way the order screen's date editor does
+     * (Includes\AdminOrderDates::apply()): the line's dates, its booking row in place (the booking
+     * id and its send / return progress kept), an order note, `sibooking_admin_order_dates_changed`.
+     * The line keeps its price unless $reprice. With $override the move is saved when the stock
+     * cannot cover it (an overbooking needs the user's "Who can overbook" right; a broken rule is
+     * recorded in a private note).
+     *
+     * @since api 1 (Lite 1.0.17)
+     * @return array|\WP_Error what apply() answers: changed, from, to, booking_id, ...
+     */
+    public static function moveRentalLine( \WC_Order $order, \WC_Order_Item_Product $item, $from, $to, $reprice = false, $override = false ) {
+        return ( new Includes\AdminOrderDates() )->apply( $order, $item, (string) $from, (string) $to, (bool) $reprice, null, null, (bool) $override );
     }
 
     /** @since api 1 @return int the new booking id, 0 when the row could not be written (logged) */

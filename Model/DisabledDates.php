@@ -32,6 +32,20 @@ class DisabledDates {
             $disabledDates = \Sibooking\Model\Config::field('sibooking_store_closed_days_holidays',$productid);
         }
 
+        /**
+         * The closed-day rows a product follows (the store's, or its own when it has its own),
+         * before they are expanded into dates: a plugin whose product rents several products on
+         * one set of dates adds their rows, so a start or end on any of their closed days is
+         * refused on the calendar and at checkout alike.
+         *
+         * @since 1.0.17
+         *
+         * @param array|null $rows      rows of the closed days table: repeats, from, to,
+         *                              applies_to (both | start | end | stays), optional reason
+         * @param int|null   $productid
+         */
+        $disabledDates = apply_filters( 'sibooking_closed_day_rows', $disabledDates, $productid );
+
         $disabledDatesReturnArray = [];
         if(is_array($disabledDates)){
             foreach($disabledDates as $disabledDate){

@@ -14,7 +14,7 @@ use Sibooking\Includes\Price as PriceHtml;
  * quantity. Date-only products get the same end-of-day / start-of-day treatment
  * DatesCart::getDatesPostorGlobal() applies, so the number matches the cart line.
  *
- * Composite and bundle parents are skipped (their price is the sum of the
+ * Kit containers (composites, bundles, Model\KitTypes) are skipped (their price is the sum of the
  * configured components, which the cart works out per line).
  *
  * The answer also carries `notes` (notes()): short plain-text notes a plugin adds with
@@ -182,8 +182,8 @@ class Price {
                 return null;
             }
         }
-        if ( in_array( $product->get_type(), [ 'composite', 'bundle' ], true ) ) {
-            return null;
+        if ( \Sibooking\Model\KitTypes::isContainer( $product ) ) {
+            return null; // a kit (Model\KitTypes): the cart prices its parts' lines
         }
         if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $from ) || ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $to ) ) {
             return null;
@@ -236,6 +236,17 @@ class Price {
                 'kind'        => in_array( $l['kind'] ?? '', [ 'fee', 'discount' ], true ) ? $l['kind'] : ( $amount < 0 ? 'discount' : 'fee' ),
             ];
         }
+        // what the total holds besides the rental itself, for the whole quantity: the booking fee
+        // (a per-unit engine line) and the fees and discounts of the line (W08: "Total for your
+        // dates" showed $5 more than the rental, with no word of the booking fee)
+        $totalLines = [];
+        foreach ( $breakdown['lines'] as $l ) {
+            if ( 'fee' === ( $l['code'] ?? '' ) ) {
+                $amount       = round( (float) $l['amount'] * max( 1, (int) $line['quantity'] ), 2 );
+                $totalLines[] = [ 'label' => (string) $l['label'], 'amount' => $amount, 'amount_html' => wc_price( $amount ), 'kind' => 'fee' ];
+            }
+        }
+        $totalLines = array_merge( $totalLines, $extra );
         return [
             'total'       => $total,
             'total_html'  => wc_price( $total ),
@@ -248,6 +259,8 @@ class Price {
             'hours'       => $breakdown['hours'],
             'lines'       => $breakdown['lines'],
             'extra_lines' => $extra,
+            // the booking fee for the whole quantity, then extra_lines: listed above the total
+            'total_lines' => $totalLines,
             'guests'      => $line['guests'],
             'length_unit' => PriceHtml::lengthUnit( $product->get_id() ),
             // stays of nights (Model\Stay): the nights between the two dates, else null

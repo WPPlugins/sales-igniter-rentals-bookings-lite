@@ -75,6 +75,10 @@ final class ItemSwap {
         if ( '' === (string) $item->get_meta( 'sibooking-from' ) || '' === (string) $item->get_meta( 'sibooking-to' ) ) {
             return new \WP_Error( 'sibooking_swap_dates', __( 'Set the dates first: a line without dates has nothing to swap.', 'sales-igniter-rentals-bookings-lite' ) );
         }
+        // a seat on a tour is not lent out (Includes\LineStates::goesOut())
+        if ( ! \Sibooking\Includes\LineStates::goesOut( $item ) ) {
+            return new \WP_Error( 'sibooking_swap_kind', __( 'This line is not a rental that goes out, so it has nothing to swap.', 'sales-igniter-rentals-bookings-lite' ) );
+        }
         $kit = KitLines::of( $order, $item );
         if ( $kit && $kit->isParent( $item ) ) {
             return new \WP_Error( 'sibooking_swap_kit', __( 'A composite or bundle is swapped one included item at a time.', 'sales-igniter-rentals-bookings-lite' ) );
@@ -175,11 +179,8 @@ final class ItemSwap {
         $reasons = $this->suggestions( $order, $item );
         $ids     = array_keys( $reasons );
         if ( '' !== $search ) {
-            /** @var \WC_Product_Data_Store_CPT $store WC_Data_Store passes the call on to the product store */
-            $store   = \WC_Data_Store::load( 'product' );
-            $matches = array_map( 'intval', (array) $store->search_products( wc_clean( $search ), '', true, true, self::LIMIT * 2 ) );
             // a search lists what it finds; a suggestion that matches keeps its reason
-            $ids = $matches;
+            $ids = self::named( wc_clean( $search ), self::LIMIT * 2 );
         } else {
             $others = wc_get_products( [ 'status' => [ 'publish', 'private' ], 'limit' => 100, 'return' => 'ids', 'orderby' => 'title', 'order' => 'ASC' ] );
             $ids    = array_merge( $ids, array_map( 'intval', (array) $others ) );
@@ -223,6 +224,34 @@ final class ItemSwap {
     }
 
     /**
+     * Products and variations whose name or SKU holds the search, as the dialog's search box says
+     * ("Search by name or SKU"). WooCommerce's product search also reads short descriptions and
+     * descriptions, so "Trail" listed trailers, kayaks and snowshoes (filming triage W45).
+     *
+     * @param string $search
+     * @param int    $limit
+     * @return int[] product and variation ids, by name
+     */
+    public static function named( $search, $limit ) {
+        global $wpdb;
+        $search = trim( (string) $search );
+        if ( '' === $search ) {
+            return [];
+        }
+        $like = '%' . $wpdb->esc_like( $search ) . '%';
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- a search box's live answer
+        $ids = $wpdb->get_col( $wpdb->prepare(
+            "SELECT DISTINCT p.ID FROM %i p LEFT JOIN %i m ON m.post_id = p.ID AND m.meta_key = '_sku' WHERE p.post_type IN ( 'product', 'product_variation' ) AND p.post_status IN ( 'publish', 'private' ) AND ( p.post_title LIKE %s OR m.meta_value LIKE %s ) ORDER BY p.post_title ASC, p.ID ASC LIMIT %d",
+            $wpdb->posts,
+            $wpdb->postmeta,
+            $like,
+            $like,
+            max( 1, (int) $limit )
+        ) );
+        return array_map( 'intval', (array) $ids );
+    }
+
+    /**
      * Suggested products for a line, product id => reason: the other options of its
      * composite component, then products in the same category.
      *
@@ -232,8 +261,9 @@ final class ItemSwap {
         $out = [];
         $kit = KitLines::of( $order, $item );
         if ( $kit && $kit->isPart( $item ) ) {
+            $label = $kit->optionsLabel( $item );
             foreach ( $kit->componentOptions( $item ) as $id ) {
-                $out[ (int) $id ] = __( 'Same component', 'sales-igniter-rentals-bookings-lite' );
+                $out[ (int) $id ] = '' !== $label ? $label : __( 'Same component', 'sales-igniter-rentals-bookings-lite' );
             }
         }
         $slugs = wp_get_post_terms( $item->get_product_id(), 'product_cat', [ 'fields' => 'slugs' ] );
@@ -273,7 +303,7 @@ final class ItemSwap {
                 }
                 continue;
             }
-            if ( $product->is_type( [ 'composite', 'bundle', 'grouped', 'external' ] ) ) {
+            if ( $product->is_type( [ 'grouped', 'external' ] ) || KitTypes::isContainer( $product ) ) {
                 continue;
             }
             $out[] = (int) $product->get_id();
@@ -289,7 +319,7 @@ final class ItemSwap {
      */
     public function entry( \WC_Order $order, \WC_Order_Item_Product $item, $targetId, $reason = '' ) {
         $target = wc_get_product( (int) $targetId );
-        if ( ! $target || ! sibooking_is_booking( $target ) || $target->is_type( [ 'variable', 'composite', 'bundle', 'grouped', 'external' ] ) ) {
+        if ( ! $target || ! sibooking_is_booking( $target ) || $target->is_type( [ 'variable', 'grouped', 'external' ] ) || KitTypes::isContainer( $target ) ) {
             return null;
         }
         $avail = $this->availability( $order, $item, $target );
@@ -395,7 +425,7 @@ final class ItemSwap {
             return $can;
         }
         $target = wc_get_product( (int) $targetId );
-        if ( ! $target || ! sibooking_is_booking( $target ) || $target->is_type( [ 'variable', 'composite', 'bundle', 'grouped', 'external' ] ) ) {
+        if ( ! $target || ! sibooking_is_booking( $target ) || $target->is_type( [ 'variable', 'grouped', 'external' ] ) || KitTypes::isContainer( $target ) ) {
             return new \WP_Error( 'sibooking_swap_target', __( 'Pick a rental product or one of its variations to swap to.', 'sales-igniter-rentals-bookings-lite' ) );
         }
         $current = (int) ( $item->get_variation_id() ? $item->get_variation_id() : $item->get_product_id() );

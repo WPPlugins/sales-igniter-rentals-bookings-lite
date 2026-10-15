@@ -30,6 +30,11 @@
  * Works as a browser global (window.SibookingCalendarRules) and as a CommonJS
  * module; `moment` is taken from the global or from require('moment'). The
  * browser global is a plain object, so another script may add rules to it.
+ *
+ * Extending the rules (extend()): another script may hand the rules an object that changes
+ * the closed days a rental's own start and end are checked against, adds days of its own
+ * that cannot start or end one, and widens the time a rental holds its unit (days it spends
+ * on the way out and back). With no extension every answer is exactly as before.
  */
 (function (root, factory) {
     if (typeof module === 'object' && module.exports) {
@@ -44,6 +49,120 @@
     var DAY = 'YYYY-MM-DD';
     var END_OF_DAY = '23:59';
     var START_OF_DAY = '00:00';
+
+    /* ------------------------------------------------------------ extensions */
+
+    /**
+     * Rules another script adds: SibookingCalendarRules.extend(ext). `ext` may answer any of
+     *   key(data)          -> string   what its other answers depend on besides `data` (a choice
+     *                                  made on the page): the rules keep their caches per key
+     *   lists(parts, data) -> parts    the closed days a rental's own start and end are checked
+     *                                  against, { closed, closedStart, closedEnd } (data.disabled_dates,
+     *                                  _start, _end), and { start, end }: more days that cannot start
+     *                                  or end a rental (strings or { from, to, reason }). Return them,
+     *                                  changed; return the same arrays for the same answer (each list
+     *                                  is compiled once)
+     *   hold(data, s, e)   -> { s, e } the minutes (absMinutes()) a rental from s to e holds its unit,
+     *                                  before turnover: widen them by the time it is away. Only a
+     *                                  wider answer is used. Not asked for stays of nights
+     *   reach(data)        -> days     the most whole days hold() widens a rental by on either side
+     *                                  (how far around a reservation a start is looked at)
+     *   times(data, day, side) -> [[from, to], ...] | null   the windows ('HH:mm', from included,
+     *                                  to not) a time on that side ('from' the pick-up, 'to' the
+     *                                  return) of `day` ('YYYY-MM-DD') must fall inside; the slot
+     *                                  grid refuses the others ('outside'). null: no limit
+     * Extensions apply in the order they were added. Returns `ext`.
+     */
+    var extensions = [];
+    function extend(ext) {
+        if (ext && typeof ext === 'object' && extensions.indexOf(ext) === -1) extensions.push(ext);
+        return ext;
+    }
+
+    /** The extensions' key() answers joined: '' when none answers. */
+    function extensionKey(data) {
+        var k = '';
+        extensions.forEach(function (x) {
+            if (typeof x.key === 'function') k += '|' + String(x.key(data));
+        });
+        return k;
+    }
+
+    /** Does an extension widen what a rental holds? */
+    function holds() {
+        return extensions.some(function (x) { return typeof x.hold === 'function'; });
+    }
+
+    /**
+     * The minutes a rental from `s` to `e` (absMinutes(), before turnover) holds its unit:
+     * [s, e] itself, or wider when an extension says so (hold()).
+     * @returns {{s: number, e: number}}
+     */
+    function held(data, s, e) {
+        var out = { s: s, e: e };
+        extensions.forEach(function (x) {
+            if (typeof x.hold !== 'function') return;
+            var h = x.hold(data, out.s, out.e);
+            if (!h || typeof h !== 'object') return;
+            var hs = Number(h.s), he = Number(h.e);
+            if (isFinite(hs) && hs < out.s) out.s = hs;
+            if (isFinite(he) && he > out.e) out.e = he;
+        });
+        return out;
+    }
+
+    /**
+     * The windows a time on `side` of `day` must fall inside, from every extension that answers
+     * times() (a time must fit one window of each); null when none limits it.
+     * @returns {Array<Array<string>>[]|null}
+     */
+    function timeWindows(data, dayStr, side) {
+        var out = null;
+        extensions.forEach(function (x) {
+            if (typeof x.times !== 'function') return;
+            var w = x.times(data, dayStr, side);
+            if (Array.isArray(w)) (out = out || []).push(w);
+        });
+        return out;
+    }
+
+    /** The most whole days the extensions widen a rental by (reach()); 0 without one. */
+    function reach(data) {
+        var n = 0;
+        extensions.forEach(function (x) {
+            if (typeof x.reach !== 'function') return;
+            var r = Math.ceil(Number(x.reach(data)) || 0);
+            if (r > n) n = r;
+        });
+        return Math.min(n, 366);
+    }
+
+    /**
+     * The closed days a rental's own start and end are checked against, and the extensions'
+     * own days (lists()): { closed, closedStart, closedEnd, start, end }.
+     */
+    function listParts(data) {
+        var parts = {
+            closed: data.disabled_dates || [],
+            closedStart: data.disabled_dates_start || [],
+            closedEnd: data.disabled_dates_end || [],
+            start: [],
+            end: []
+        };
+        extensions.forEach(function (x) {
+            if (typeof x.lists !== 'function') return;
+            var p = x.lists(parts, data);
+            if (!p || typeof p !== 'object') return;
+            parts = {
+                closed: p.closed || [],
+                closedStart: p.closedStart || [],
+                closedEnd: p.closedEnd || [],
+                start: p.start || [],
+                end: p.end || []
+            };
+        });
+        return parts;
+    }
 
     function toMoment(d) {
         return moment.isMoment(d) ? d.clone() : moment(d);
@@ -318,15 +437,17 @@
      *   start : both + admin start-only closures + extraStart (more days that
      *           cannot start a rental, from the caller)
      *   end   : both + admin end-only closures + days before the minimum length
+     * (the closures as the extensions leave them, plus their own days: listParts())
      */
     function disabledLists(data, quantity, start, extraStart) {
-        if (data.nightly) return nightlyLists(data, quantity, start, extraStart);
+        var parts = listParts(data);
+        if (data.nightly) return nightlyLists(data, quantity, start, extraStart, parts);
         var booked = bookedDatesForQuantity(data, quantity);
-        var both = booked.concat(data.disabled_dates || []);
+        var both = booked.concat(parts.closed);
         // a date calendar: a day from which no rental the cart accepts can be made (the
         // new rental's own turnover reaches a reservation even on its shortest length)
         var noStart = data.dated ? noStartDays(data, quantity) : [];
-        var startList = both.concat(extraStart || []).concat(data.disabled_dates_start || [])
+        var startList = both.concat(extraStart || []).concat(parts.closedStart).concat(parts.start)
             // a time-of-day calendar: a day on which no pick-up time is left (the reservations
             // and the new rental's own turnover cover every slot) cannot start a rental either
             .concat(data.timed ? noPickupDays(data, quantity) : [])
@@ -334,8 +455,8 @@
         // a rental may end on a booked day when the store lets one start on the day another
         // is returned (data.returnDayFree): it holds that day only up to 00:00, and maxDate()
         // stops the end before the first day it would hold that has no unit left
-        var endBase = data.dated && data.returnDayFree ? (data.disabled_dates || []) : both;
-        var endList = endBase.concat(start ? daysFromStartUntilMinDate(start, data.minLength) : []).concat(data.disabled_dates_end || []);
+        var endBase = data.dated && data.returnDayFree ? parts.closed : both;
+        var endList = endBase.concat(start ? daysFromStartUntilMinDate(start, data.minLength) : []).concat(parts.closedEnd).concat(parts.end);
         return { booked: booked, both: both, start: startList, end: endList, noStart: noStart };
     }
 
@@ -382,7 +503,8 @@
      *   end   : closures on both ends or on check-out, and the days before the minimum end;
      *           sold nights are not in it -- maxDate() caps the end at the first one
      */
-    function nightlyLists(data, quantity, start, extraStart) {
+    function nightlyLists(data, quantity, start, extraStart, parts) {
+        parts = parts || listParts(data);
         var sold = soldNights(data, quantity);
         var booked = Object.keys(sold).sort();
         var before = wholeDays(data.bufferBeforeDays), after = wholeDays(data.bufferAfterDays);
@@ -397,7 +519,7 @@
             }
         });
         var startList = Object.keys(blockedStarts).sort()
-            .concat(data.disabled_dates || []).concat(extraStart || []).concat(data.disabled_dates_start || []);
+            .concat(parts.closed).concat(extraStart || []).concat(parts.closedStart).concat(parts.start);
         if (typeof data.inventoryQuantity === 'number' && normalizeQuantity(quantity) > data.inventoryQuantity) {
             // not that many units at all: no night can be sold
             startList = startList.concat([{ from: '1900-01-01', to: '2999-12-31' }]);
@@ -410,8 +532,8 @@
                 tooSoon.push(d.format(DAY));
             }
         }
-        var endList = (data.disabled_dates || []).concat(tooSoon).concat(data.disabled_dates_end || []);
-        return { booked: booked, both: booked.concat(data.disabled_dates || []), start: startList, end: endList };
+        var endList = parts.closed.concat(tooSoon).concat(parts.closedEnd).concat(parts.end);
+        return { booked: booked, both: booked.concat(parts.closed), start: startList, end: endList };
     }
 
     /**
@@ -565,7 +687,8 @@
      * with its own turnover) ends, and a return exactly After minutes before the next one
      * starts is offered. Also: the return grid refuses the pick-up time itself and earlier
      * on the pick-up day ('before-pickup'), the pick-up grid refuses times before minDate on
-     * its day ('too-early').
+     * its day ('too-early'), and either grid refuses times outside an extension's windows
+     * (times(), 'outside').
      */
     function slotsFor(data, day, quantity, side, ctx) {
         ctx = ctx || {};
@@ -580,6 +703,20 @@
         }
         var av = slotAvailability(slots, [], opts);
         if (!slots.length) return av;
+        var limits = timeWindows(data, dayStr, side === 'to' ? 'to' : 'from');
+        if (limits) {
+            av.forEach(function (slot) {
+                if (slot.disabled) return;
+                var m = toMinutes(slot.time);
+                var inside = limits.every(function (list) {
+                    return list.some(function (w) {
+                        var to = w[1] === '24:00' ? MIN_PER_DAY : toMinutes(w[1]);
+                        return m >= toMinutes(w[0]) && m < to;
+                    });
+                });
+                if (!inside) { slot.disabled = true; slot.reason = 'outside'; }
+            });
+        }
         var tm = turnoverMinutes(data);
         var full = fullReservations(data, quantity);
         var first = toMinutes(slots[0]), last = toMinutes(slots[slots.length - 1]);
@@ -592,7 +729,8 @@
                 if (side === 'to') o = i > 0 ? d0 + toMinutes(slots[i - 1]) : d0 - MIN_PER_DAY + last;
                 else o = i < slots.length - 1 ? d0 + toMinutes(slots[i + 1]) : d0 + MIN_PER_DAY + first;
             }
-            var refused = side === 'to' ? refusedWindow(full, tm, o, t) : refusedWindow(full, tm, t, o);
+            var w = side === 'to' ? held(data, o, t) : held(data, t, o);
+            var refused = refusedWindow(full, tm, w.s, w.e);
             if (refused) { slot.disabled = true; slot.reason = 'booked'; }
         });
         return av;
@@ -609,14 +747,17 @@
     function noPickupDays(data, quantity) {
         var q = normalizeQuantity(quantity);
         var c = cacheFor(data);
-        if (c && c['np' + q] && c.minDate === data.minDate && c.hours === data.storeopen + '-' + data.storeclose) return c['np' + q];
+        var npKey = 'np' + q + extensionKey(data);
+        if (c && c[npKey] && c.minDate === data.minDate && c.hours === data.storeopen + '-' + data.storeclose) return c[npKey];
         var tm = turnoverMinutes(data);
+        var far = reach(data);
         var edge = {}, inside = {};
         fullReservations(data, q).forEach(function (r) {
             var first = Math.floor((r.s - tm.after) / MIN_PER_DAY), last = Math.floor((r.e + tm.before - 1) / MIN_PER_DAY);
             // the day before can lose its last pick-up too (no return left before the
-            // reservation), and the day after is where the pick-ups come back
-            edge[first - 1] = edge[first] = edge[last] = edge[last + 1] = true;
+            // reservation), and the day after is where the pick-ups come back; an extension's
+            // hold reaches `far` days further each way
+            for (var k = 0; k <= 1 + far; k++) edge[first - k] = edge[last + k] = true;
             // at most ten years of whole days from one reservation (a subscription reserves two)
             for (var d = first + 1, n = 0; d < last && n < 3660; d++, n++) inside[d] = true;
         });
@@ -632,7 +773,7 @@
             if (!free) out.push(dayStr);
         });
         out.sort();
-        if (c) { c['np' + q] = out; c.minDate = data.minDate; c.hours = data.storeopen + '-' + data.storeclose; }
+        if (c) { c[npKey] = out; c.minDate = data.minDate; c.hours = data.storeopen + '-' + data.storeclose; }
         return out;
     }
 
@@ -645,9 +786,10 @@
         var P = absMinutes(pickup);
         if (isNaN(P)) return null;
         var tm = turnoverMinutes(data);
+        var from = held(data, P, P).s;
         var cap = null;
         fullReservations(data, quantity).forEach(function (r) {
-            if (r.e > P - tm.before) {
+            if (r.e > from - tm.before) {
                 var c = r.s - tm.after;
                 if (cap === null || c < cap) cap = c;
             }
@@ -669,6 +811,13 @@
         if (capDay < pickDay) return pickDay;
         if (slotsFor(data, capDay, quantity, 'to', { pickup: pickup }).some(function (s) { return !s.disabled; })) return capDay;
         var prev = dayOf(Math.floor(cap / MIN_PER_DAY) * MIN_PER_DAY - MIN_PER_DAY);
+        if (holds()) {
+            // an extension's hold after the return: walk back to a day with a return left
+            for (var n = 0, far = reach(data); n < far && prev > pickDay; n++) {
+                if (slotsFor(data, prev, quantity, 'to', { pickup: pickup }).some(function (s) { return !s.disabled; })) break;
+                prev = dayOf(absMinutes(prev) - MIN_PER_DAY);
+            }
+        }
         return prev < pickDay ? pickDay : prev;
     }
 
@@ -739,7 +888,8 @@
     function dateRentalRefused(data, quantity, startDay, endDay) {
         var s = absMinutes(toMoment(startDay).format(DAY)), e = absMinutes(toMoment(endDay).format(DAY));
         if (isNaN(s) || isNaN(e)) return false;
-        return refusedWindow(fullReservations(data, quantity), turnoverMinutes(data), s, dateRentalEnd(data, s, e));
+        var h = held(data, s, dateRentalEnd(data, s, e));
+        return refusedWindow(fullReservations(data, quantity), turnoverMinutes(data), h.s, h.e);
     }
 
     /**
@@ -759,7 +909,8 @@
      * (daysFromStartUntilMinDate()) nor closed.
      */
     function firstEndDay(data, startDay) {
-        var closed = (data.disabled_dates || []).concat(data.disabled_dates_end || []);
+        var parts = listParts(data);
+        var closed = parts.closed.concat(parts.closedEnd).concat(parts.end);
         var tooSoon = {};
         daysFromStartUntilMinDate(startDay, data.minLength).forEach(function (d) { tooSoon[d] = true; });
         var d = moment(toMoment(startDay).format(DAY), DAY);
@@ -782,7 +933,7 @@
     function noStartDays(data, quantity) {
         var q = normalizeQuantity(quantity);
         var c = cacheFor(data);
-        var key = 'ns' + q + '|' + JSON.stringify([data.minLength || '', data.disabled_dates_end || [], (data.disabled_dates || []).length]);
+        var key = 'ns' + q + '|' + JSON.stringify([data.minLength || '', data.disabled_dates_end || [], (data.disabled_dates || []).length]) + extensionKey(data);
         if (c && c[key]) return c[key];
         var tm = turnoverMinutes(data);
         var span = 0;
@@ -790,7 +941,10 @@
             span = Math.max(0, nightsBetween(moment('2000-01-01', DAY), addLength(moment('2000-01-01', DAY), data.minLength)));
         }
         // closed return days can push the first end day on; look back far enough for them
-        var skip = (data.disabled_dates || []).length + (data.disabled_dates_end || []).length ? 62 : 0;
+        var parts = listParts(data);
+        var skip = parts.closed.length + parts.closedEnd.length + parts.end.length ? 62 : 0;
+        // an extension's hold reaches this many days further each way
+        var far = reach(data);
         var always = {}, check = {};
         fullReservations(data, q).forEach(function (r) {
             // a start S is refused whatever its end once S 23:59 + after > s (and S 00:00 - before < e)
@@ -798,7 +952,9 @@
             var last = Math.floor((r.e + tm.before - 1) / MIN_PER_DAY);
             for (var d = firstAlways, n = 0; d <= last && n < 3660; d++, n++) always[d] = true;
             // before it: a longer shortest rental (the minimum length, closed return days) reaches it
-            for (var k = firstAlways - span - skip - 1; k < firstAlways; k++) check[k] = true;
+            for (var k = firstAlways - span - skip - far - 1; k < firstAlways; k++) check[k] = true;
+            // after it: the days whose time away before their start reaches back into it
+            for (var j = last + 1; j <= last + far; j++) check[j] = true;
         });
         var out = Object.keys(always).map(function (d) { return dayOf(d * MIN_PER_DAY); });
         Object.keys(check).forEach(function (d) {
@@ -821,15 +977,25 @@
         var P = absMinutes(startDay);
         if (isNaN(P)) return null;
         var tm = turnoverMinutes(data);
+        var from = held(data, P, P + MIN_PER_DAY - 1).s;
         var cap = null;
         fullReservations(data, quantity).forEach(function (r) {
-            if (r.e > P - tm.before && (cap === null || r.s < cap)) cap = r.s;
+            if (r.e > from - tm.before && (cap === null || r.s < cap)) cap = r.s;
         });
         if (cap === null) return null;
         // held to 23:59 of the last day, or to its 00:00 when the return day is free
         // (dateRentalEnd(); a same-day rental still runs to 23:59, which the start list covers)
-        var held = data.returnDayFree ? 0 : MIN_PER_DAY - 1;
-        var last = dayOf(Math.floor((cap - tm.after - held) / MIN_PER_DAY) * MIN_PER_DAY);
+        var lastMinute = data.returnDayFree ? 0 : MIN_PER_DAY - 1;
+        var last = dayOf(Math.floor((cap - tm.after - lastMinute) / MIN_PER_DAY) * MIN_PER_DAY);
+        if (holds()) {
+            // an extension's hold after the end (the way back): walk back to the last end day
+            // whose held window still ends After minutes before the reservation
+            for (var n = 0, far = reach(data); n <= far && last > startDay; n++) {
+                var L = absMinutes(last);
+                if (held(data, P, dateRentalEnd(data, P, L)).e + tm.after <= cap) break;
+                last = dayOf(L - MIN_PER_DAY);
+            }
+        }
         return last < startDay ? startDay : last;
     }
 
@@ -853,8 +1019,57 @@
         return Math.max(1, e.diff(s, 'days'));
     }
 
+    /**
+     * Hours from one day and time to another on the wall clock, as the store prices them (W05).
+     * A moment diff counts elapsed time in the visitor's own time zone, so a rental over the
+     * autumn clock change ran 73 hours and was labelled 4 days while it was priced as 3.
+     * @param {string|moment} startDay 'YYYY-MM-DD' (or a moment)
+     * @param {string} fromTime 'HH:mm'
+     * @param {string|moment} endDay
+     * @param {string} toTime
+     * @returns {number}
+     */
+    function wallHours(startDay, fromTime, endDay, toTime) {
+        var day = function (d) { return moment.isMoment(d) ? d.format(DAY) : String(d).slice(0, 10); };
+        return (absMinutes(day(endDay) + ' ' + toTime) - absMinutes(day(startDay) + ' ' + fromTime)) / 60;
+    }
+
+    /**
+     * The pick-up and return times a remembered range starts the time pickers at.
+     *
+     * A remembered time inside the store's hours is kept; outside them the pick-up starts at
+     * the opening time and the return at the closing time. A range remembered without times
+     * (a date search: 00:00 to 23:59, or to 00:00) over more than one day picks up and returns
+     * at the opening time (W01): a search card prices Saturday to Sunday as one day, and opening
+     * Saturday to closing Sunday was priced as two on the product page a click later.
+     *
+     * @param {string} from 'YYYY-MM-DD HH:mm[:ss]' (the session's fromdate)
+     * @param {string} to   'YYYY-MM-DD HH:mm[:ss]' (todate)
+     * @param {string} storeopen  'HH:mm[:ss]'
+     * @param {string} storeclose 'HH:mm[:ss]'
+     * @returns {{from: string, to: string}} 'HH:mm' each
+     */
+    function initialTimes(from, to, storeopen, storeclose) {
+        var f = toMoment(from), t = toMoment(to);
+        var open = toMinutes(storeopen || '08:00'), close = toMinutes(storeclose || '18:00');
+        var mins = function (m) { return m.hours() * 60 + m.minutes(); };
+        var inside = function (m) { var x = mins(m); return x >= open && x <= close; };
+        var dateOnly = mins(f) === 0 && (mins(t) === 0 || mins(t) === MIN_PER_DAY - 1) && t.isAfter(f, 'day');
+        if (dateOnly) return { from: hhmm(open), to: hhmm(open) };
+        return {
+            from: inside(f) ? f.format('HH:mm') : hhmm(open),
+            to: inside(t) ? t.format('HH:mm') : hhmm(close)
+        };
+    }
+
     return {
         DAY: DAY,
+        extend: extend,
+        extensionKey: extensionKey,
+        held: held,
+        timeWindows: timeWindows,
+        listParts: listParts,
+        dayOf: dayOf,
         normalizeQuantity: normalizeQuantity,
         bookedDatesForQuantity: bookedDatesForQuantity,
         bufferDay: bufferDay,
@@ -890,6 +1105,8 @@
         toMinutes: toMinutes,
         buildSteps: buildSteps,
         dayCount: dayCount,
+        wallHours: wallHours,
+        initialTimes: initialTimes,
         nightsBetween: nightsBetween,
         dayState: dayState,
         soldNights: soldNights

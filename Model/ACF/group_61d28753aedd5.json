@@ -228,7 +228,7 @@
                 "id": ""
             },
             "choices": {
-                "rates": "From the rates (From $50 / day)",
+                "rates": "From the rates",
                 "custom": "Your own text"
             },
             "default_value": "rates",
@@ -496,7 +496,12 @@
             "choices": {
                 "children": "Children",
                 "infants": "Infants",
-                "pets": "Pets"
+                "pets": "Pets",
+                "seniors": "Seniors",
+                "students": "Students",
+                "type1": "Own type 1",
+                "type2": "Own type 2",
+                "type3": "Own type 3"
             },
             "default_value": [],
             "return_format": "value",

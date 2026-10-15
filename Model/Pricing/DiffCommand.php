@@ -193,7 +193,7 @@ class DiffCommand {
         $out = [];
         foreach ( $ids as $id ) {
             $p = wc_get_product( $id );
-            if ( ! $p || in_array( $p->get_type(), [ 'composite', 'bundle', 'grouped', 'external' ], true ) || ! sibooking_is_booking( $p ) ) {
+            if ( ! $p || in_array( $p->get_type(), [ 'grouped', 'external' ], true ) || \Sibooking\Model\KitTypes::isContainer( $p ) || ! sibooking_is_booking( $p ) ) {
                 continue;
             }
             $out[] = (int) $id;

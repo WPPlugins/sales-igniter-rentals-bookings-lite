@@ -3,16 +3,16 @@
 namespace Sibooking\Model;
 
 /**
- * The lines of one composite or bundle on an order: the container line (the composite or the
- * bundle itself) and the lines of its parts, which the storefront always books on the
- * container's dates.
+ * The lines of one kit on an order (a composite, a bundle, or any kind a plugin registers
+ * through Model\KitTypes): the container line and the lines of its parts, which the
+ * storefront always books on the container's dates.
  *
  * WooCommerce stores such an order as separate lines. A container carries its own cart key
- * (`_composite_cart_key` / `_bundle_cart_key`); each part carries its container's key
- * (`_composite_parent` / `_bundled_by`), and whether it was priced on its own
- * (`_component_priced_individually` / `_bundled_item_priced_individually`, yes / no). A
- * bundle may itself be a part of a composite, so the parts of a container are all the lines
- * below it, at any depth.
+ * (`_composite_cart_key` / `_bundle_cart_key`, or the registered kind's `childKeys()['key']`);
+ * each part carries its container's key (`_composite_parent` / `_bundled_by`, `['child']`),
+ * and whether it was priced on its own (`_component_priced_individually` /
+ * `_bundled_item_priced_individually`, `['priced']`, yes / no). A kit may itself be a part of
+ * another kit, so the parts of a container are all the lines below it, at any depth.
  *
  * The admin order-date editor (Includes\AdminOrderDates) edits a kit as one rental through
  * this: the editor sits on the container, the parts follow it.
@@ -35,7 +35,7 @@ final class KitLines {
     /** How deep a kit may nest (a bundle in a composite is two levels); guards against a loop. */
     const MAX_DEPTH = 5;
 
-    /** @var string self::COMPOSITE | self::BUNDLE: what the container is */
+    /** @var string self::COMPOSITE | self::BUNDLE | a registered kind's id (Model\KitAdapter::id()): what the container is */
     public $type;
 
     /** @var \WC_Order_Item_Product the composite or bundle line */
@@ -216,14 +216,15 @@ final class KitLines {
      * @return bool
      */
     public function pricedIndividually( \WC_Order_Item_Product $part ) {
-        foreach ( self::KEYS as $keys ) {
-            $flag = (string) $part->get_meta( $keys['priced'], true );
+        foreach ( KitTypes::keys() as $keys ) {
+            $flag = '' === $keys['priced'] ? '' : (string) $part->get_meta( $keys['priced'], true );
             if ( '' !== $flag ) {
                 return 'yes' === $flag;
             }
         }
-        $config = $this->partConfig( $part );
-        return $config && is_callable( [ $config, 'is_priced_individually' ] ) ? (bool) $config->is_priced_individually() : false;
+        list( $adapter, $product ) = $this->partAdapter( $part );
+        $priced = $adapter ? $adapter->pricedIndividually( $part, $product ) : null;
+        return null === $priced ? false : (bool) $priced;
     }
 
     /**
@@ -234,32 +235,37 @@ final class KitLines {
      * @return float
      */
     public function discount( \WC_Order_Item_Product $part ) {
-        $config = $this->partConfig( $part );
-        if ( ! $config || ! is_callable( [ $config, 'get_discount' ] ) ) {
-            return 0.0;
-        }
-        $discount = (float) $config->get_discount();
+        list( $adapter, $product ) = $this->partAdapter( $part );
+        $discount = $adapter ? (float) $adapter->discount( $part, $product ) : 0.0;
         return $discount > 0 && $discount <= 100 ? $discount : 0.0;
     }
 
     /**
-     * The products a composite's component offers for a part (the component's options, the
-     * part's own among them), from the live composite; [] for a bundle's part (a bundled item is
-     * one product) or when the composite or its component is gone. The swap dialog suggests
-     * them first (Model\ItemSwap, MVP-08).
+     * The products a kit offered in a part's place (a composite's component's options, the
+     * part's own among them), from the live kit; [] for a part that is one fixed product (a
+     * bundled item) or when the kit or that part of it is gone. The swap dialog suggests them
+     * first (Model\ItemSwap, MVP-08).
      *
      * @param \WC_Order_Item_Product $part
      * @return int[] product ids
      */
     public function componentOptions( \WC_Order_Item_Product $part ) {
-        if ( '' === (string) $part->get_meta( self::KEYS[ self::COMPOSITE ]['id'], true ) ) {
+        list( $adapter, $product ) = $this->partAdapter( $part );
+        if ( ! $adapter ) {
             return [];
         }
-        $config = $this->partConfig( $part );
-        if ( ! $config || ! is_callable( [ $config, 'get_options' ] ) ) {
-            return [];
-        }
-        return array_values( array_unique( array_filter( array_map( 'intval', (array) $config->get_options() ) ) ) );
+        return array_values( array_unique( array_filter( array_map( 'intval', (array) $adapter->options( $part, $product ) ) ) ) );
+    }
+
+    /**
+     * Why componentOptions() are suggested, in the kit kind's own words; '' for this plugin's.
+     *
+     * @param \WC_Order_Item_Product $part
+     * @return string
+     */
+    public function optionsLabel( \WC_Order_Item_Product $part ) {
+        list( $adapter ) = $this->partAdapter( $part );
+        return $adapter ? (string) $adapter->optionsLabel() : '';
     }
 
     /**
@@ -278,34 +284,24 @@ final class KitLines {
     /* --------------------------------------------------------------------- inside */
 
     /**
-     * The component or bundled item a part was sold as, from the live composite or bundle
-     * (its discount, and its pricing when an older order did not record it); null when the
-     * container's product or that part of it is gone.
+     * The kit kind that answers for a part (its discount, its options, and its pricing when an
+     * older order did not record it: Model\KitTypes::forPart()) and the product of the part's
+     * container line; [ null, null ] when the container's product is gone or no kind answers.
      *
-     * @return object|null
+     * @return array{0: KitAdapter|null, 1: \WC_Product|null}
      */
-    private function partConfig( \WC_Order_Item_Product $part ) {
+    private function partAdapter( \WC_Order_Item_Product $part ) {
         $container = self::containerIn( self::productLines( $this->order ), $part );
         $product   = $container ? $container->get_product() : null;
         if ( ! $product ) {
-            return null;
+            return [ null, null ];
         }
-        $id = (string) $part->get_meta( self::KEYS[ self::COMPOSITE ]['id'], true );
-        if ( '' !== $id && is_callable( [ $product, 'get_component' ] ) ) {
-            $component = $product->get_component( $id );
-            return is_object( $component ) ? $component : null;
-        }
-        $id = (string) $part->get_meta( self::KEYS[ self::BUNDLE ]['id'], true );
-        if ( '' !== $id && is_callable( [ $product, 'get_bundled_item' ] ) ) {
-            $item = $product->get_bundled_item( (int) $id );
-            return is_object( $item ) ? $item : null;
-        }
-        return null;
+        return [ KitTypes::forPart( $part, $product ), $product ];
     }
 
-    /** Whether a line names a container or is one (any of the kit keys, either plugin). */
+    /** Whether a line names a container or is one (any kit kind's keys). */
     private static function hasKitMeta( \WC_Order_Item_Product $item ) {
-        foreach ( self::KEYS as $keys ) {
+        foreach ( KitTypes::keys() as $keys ) {
             if ( '' !== (string) $item->get_meta( $keys['child'], true ) || '' !== (string) $item->get_meta( $keys['key'], true ) ) {
                 return true;
             }
@@ -322,7 +318,7 @@ final class KitLines {
 
     /** The line $item names as its container, among $lines. */
     private static function containerIn( array $lines, \WC_Order_Item_Product $item ) {
-        foreach ( self::KEYS as $keys ) {
+        foreach ( KitTypes::keys() as $keys ) {
             $ref = (string) $item->get_meta( $keys['child'], true );
             if ( '' === $ref ) {
                 continue;
@@ -336,9 +332,9 @@ final class KitLines {
         return null;
     }
 
-    /** What $line contains: composite, bundle, or null when no line names it as its container. */
+    /** What $line contains: a kit kind's id (composite, bundle, ...), or null when no line names it as its container. */
     private static function containerType( array $lines, \WC_Order_Item_Product $line ) {
-        foreach ( self::KEYS as $type => $keys ) {
+        foreach ( KitTypes::keys() as $type => $keys ) {
             $key = (string) $line->get_meta( $keys['key'], true );
             if ( '' === $key ) {
                 continue;

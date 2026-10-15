@@ -12,6 +12,7 @@ use Sibooking\Model\DisabledDates;
 use Sibooking\Model\Inventory;
 use Sibooking\Model\InventoryArray;
 use Sibooking\Model\KitLines;
+use Sibooking\Model\KitTypes;
 use Sibooking\Model\Log;
 use Sibooking\Model\OrderLinePrice;
 use Sibooking\Model\Overbooking;
@@ -221,7 +222,7 @@ class AdminOrderDates {
             }
             $words = self::kit_words( $kit->type );
             // each included item can be swapped for another (MVP-08), the package line cannot
-            echo wp_kses( $this->editor_html( $item, $from, $to, $this->uses_time( $item->get_product_id() ), false, $words['follows'], '', '', $from !== '' && AdminOrderSwap::can() ), self::editor_allowed_html() );
+            echo wp_kses( $this->editor_html( $item, $from, $to, $this->uses_time( $item->get_product_id() ), false, $words['follows'], '', '', $from !== '' && AdminOrderSwap::can() && LineStates::goesOut( $item ) ), self::editor_allowed_html() );
             return;
         }
         if ( $kit ) {
@@ -238,11 +239,11 @@ class AdminOrderDates {
         if ( $from === '' && ! $bookable ) {
             return;
         }
-        // a composite or bundle whose parts are not on the order (removed by hand): nothing to move
-        $parent   = $product && ( $product->is_type( 'composite' ) || $product->is_type( 'bundle' ) );
+        // a composite or bundle (any kit, Model\KitTypes) whose parts are not on the order (removed by hand): nothing to move
+        $parent   = KitTypes::isContainer( $product );
         $editable = $bookable && ! $parent && current_user_can( 'edit_shop_orders' );
         $useTime  = $this->uses_time( $item->get_product_id() );
-        echo wp_kses( $this->editor_html( $item, $from, $to, $useTime, $editable, '', '', $from === '' ? $this->proposed_why( $item, $useTime ) : '', $editable && $from !== '' && AdminOrderSwap::can() ), self::editor_allowed_html() );
+        echo wp_kses( $this->editor_html( $item, $from, $to, $useTime, $editable, '', '', $from === '' ? $this->proposed_why( $item, $useTime ) : '', $editable && $from !== '' && AdminOrderSwap::can() && LineStates::goesOut( $item ) ), self::editor_allowed_html() );
     }
 
     /**
@@ -270,11 +271,11 @@ class AdminOrderDates {
      * The words for a composite's or a bundle's lines (Model\KitLines), each a whole sentence or
      * label of its own for the translators.
      *
-     * @param string $type KitLines::COMPOSITE | KitLines::BUNDLE
+     * @param string $type KitLines::COMPOSITE | KitLines::BUNDLE | another kit kind (Model\KitTypes), worded as a bundle
      * @return array<string,string> follows, refuse, moves, drift (%s: the parts on other dates)
      */
     public static function kit_words( $type ) {
-        if ( KitLines::BUNDLE === $type ) {
+        if ( KitLines::COMPOSITE !== $type ) {
             return [
                 'follows' => __( 'follows the bundle', 'sales-igniter-rentals-bookings-lite' ),
                 'refuse'  => __( 'This line is part of a bundle and follows its dates: change the dates on the bundle line.', 'sales-igniter-rentals-bookings-lite' ),
@@ -428,7 +429,17 @@ class AdminOrderDates {
     }
 
     public function uses_time( $product_id ) {
-        return \Sibooking\Model\RentalTypes::usesTime( $this->rental_type( $product_id ) );
+        /**
+         * Whether the order screen's date editor (and Api::moveRentalLine()) reads and keeps the
+         * times of a product's lines. Default: whether its rental type asks the shopper for a time.
+         * A type whose times come from somewhere else (set departures) answers true.
+         *
+         * @since 1.0.17
+         *
+         * @param bool $useTime
+         * @param int  $productId
+         */
+        return (bool) apply_filters( 'sibooking_order_dates_use_time', \Sibooking\Model\RentalTypes::usesTime( $this->rental_type( $product_id ) ), (int) $product_id );
     }
 
     /**
@@ -687,7 +698,7 @@ class AdminOrderDates {
      */
     public function add_shortfall( \WC_Order $order, \WC_Order_Item_Product $item, $from, $to ) {
         $product = $item->get_product();
-        if ( ! $product || $product->is_type( 'composite' ) || $product->is_type( 'bundle' ) ) {
+        if ( ! $product || KitTypes::isContainer( $product ) ) {
             return null;
         }
         return $this->for_line( $order, $item, function () use ( $item, $from, $to ) {
@@ -1623,12 +1634,11 @@ class AdminOrderDates {
     }
 
     /**
-     * Whether a line holds a booking row of its own: every rental line but a composite's or
-     * bundle's own line, whose parts are booked instead (Includes\Order).
+     * Whether a line holds a booking row of its own: every rental line but a kit's own line (a
+     * composite's or bundle's, Model\KitTypes), whose parts are booked instead (Includes\Order).
      */
     private function holds_booking( \WC_Order_Item_Product $line ) {
-        $product = $line->get_product();
-        return ! ( $product && ( $product->is_type( 'composite' ) || $product->is_type( 'bundle' ) ) );
+        return ! KitTypes::isContainer( $line->get_product() );
     }
 
     /**

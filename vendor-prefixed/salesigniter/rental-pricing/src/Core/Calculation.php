@@ -25,6 +25,9 @@ use Sibooking\Vendor\SalesIgniter\RentalPricing\Spec;
  *   3 length rule % / amount                                     6 per-rental fee
  *   7 guests   8 route fee   9 rounding line
  *
+ * R56: a group price replaces stage 1-3 for the whole party (quantity 1); stages 4-6, 8 and 9
+ * apply as usual and the per-guest lines of stage 7 are skipped.
+ *
  * Percentages multiply the rounded running total; amounts add; no step takes the running
  * total below 0 (clamped, with the warning `clamped_at_zero`).
  */
@@ -77,7 +80,23 @@ final class Calculation
         $qty = $r->quantity;
         $party = $r->party;
         $g = $c->guests;
-        if ($party !== null && !$party->isEmpty() && $g->mode === GuestsConfig::PERSON) {
+        $group = null;
+        $hasParty = $party !== null && !$party->isEmpty();
+        if ($g->mode === GuestsConfig::PERSON && $g->group !== [] && class_exists(GuestFees::class)
+            && ($g->groupUse === GuestsConfig::GROUP_ALWAYS || ($party !== null && $party->private))) {
+            // R56: the whole party at one price; the seats pick the band (the quantity when no party is given)
+            $seats = $hasParty ? max(1, $party->guests + ($g->infantsTakeSeat ? $party->infants : 0)) : $qty;
+            $band = GuestFees::band($g->group, $seats);
+            if ($band === null) {
+                $max = (int) $g->group[count($g->group) - 1]['upTo'];
+                return PriceResult::failure(new PriceError(PriceError::PARTY_TOO_LARGE, ['group_up_to_' . $max]), $r, $warn->all());
+            }
+            $group = ['seats' => $seats, 'band' => $band];
+            if ($qty !== 1) {
+                $warn->add('quantity_set_to_group', 'quantity', null, 'A group price is for the whole party; the quantity is 1.');
+                $qty = 1;
+            }
+        } elseif ($hasParty && $g->mode === GuestsConfig::PERSON) {
             $seats = max(1, $party->guests + ($g->infantsTakeSeat ? $party->infants : 0));
             if ($seats !== $qty) {
                 $warn->add('quantity_set_to_seats', 'quantity', null, 'A per-person product books one seat per guest; the quantity is the party\'s seats.');
@@ -88,8 +107,13 @@ final class Calculation
         $pricer = new TablePricer($c, $tl, $qty, $dec);
         $wl = [];
         $running = 0;
-        $dep = $c->departures?->match($tl);
-        if ($dep !== null) {
+        $dep = $group === null ? $c->departures?->match($tl) : null;
+        if ($group !== null) {
+            $amt = Decimal::fineToMinor($group['band']['price'], $dec);
+            $params = ['seats' => $group['seats']] + ($group['band']['upTo'] !== null ? ['upTo' => $group['band']['upTo']] : []) + ['price' => Decimal::format($group['band']['price'])];
+            $lines = [new Line('group', 'rate', 'rate.group', $params, $amt, $amt, null, $tl->rangeStrings())];
+            $running = $amt;
+        } elseif ($dep !== null) {
             $amt = Decimal::fineToMinor($dep['price'], $dec);
             $lines = [new Line('departure', 'rate', 'rate.departure', ['departure' => $dep['id'], 'length' => $dep['length']->toString()], $amt, $amt, null, $tl->rangeStrings())];
             $running = $amt;
@@ -243,8 +267,8 @@ final class Calculation
             $out[] = new Line($l->code, $l->kind, $l->labelKey, $l->params, Num::mul($l->amount, $qty), $l->amount, $l->basis, $l->range);
         }
 
-        // 7. guests (line level)
-        if ($party !== null && !$party->isEmpty() && $g->mode !== GuestsConfig::OFF) {
+        // 7. guests (line level); a group price (R56) already prices the whole party
+        if ($group === null && $hasParty && $g->mode !== GuestsConfig::OFF) {
             $nights = match ($tl->type) {
                 Timeline::NIGHT => $billable->nights,
                 Timeline::DAY => $billable->days,

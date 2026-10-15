@@ -134,17 +134,23 @@ class PriceCalculation {
      *                              the order line, or 'quote'. Passed to calculatePrice() and
      *                              to `sibooking_line_price`, so a price that depends on the
      *                              line (its location, say) is the same on every path.
-     * @return array{unit: float, quantity: int, base: float, total: float, lines: array, guests: array}
-     *         unit  = one unit at the rates (what the booking bar's rate lines sum to)
-     *         base  = unit x quantity
-     *         lines = the extras (free infants, another plugin's fees), each {label, amount, kind}
-     *         total = base + the extras: what the line costs
+     * @return array{unit: float, quantity: int, line_quantity: int, base: float, total: float, lines: array, guests: array}
+     *         unit          = one unit at the rates (what the booking bar's rate lines sum to)
+     *         quantity      = the units the price is for: $qty, or 1 when one price is for the
+     *                         whole party (a group price, engine R56)
+     *         line_quantity = $qty: the units the line holds, which WooCommerce multiplies its unit
+     *                         price by (averageUnit())
+     *         base          = unit x quantity
+     *         lines         = the extras (free infants, another plugin's fees), each {label, amount, kind}
+     *         total         = base + the extras: what the line costs
      */
     public function linePrice($productId, $start, $end, $qty = 1, array $guests = [], array $context = []) {
         $qty    = max(1, (int) $qty);
         $engine = Pricing\Unified::enabled($productId);
         if ($engine) {
             [$result, $engine] = $this->unifiedLine($productId, $start, $end, $qty, $guests ? Guests::normalize($guests) : [], $context);
+            // the units the line holds, whatever the price was for (a group price is for one unit, the party)
+            $result['line_quantity'] = $qty;
             $filtered = apply_filters('sibooking_line_price', $result, $productId, $start, $end, $qty, $result['guests'], $context);
             if (is_array($filtered) && isset($filtered['total'])) {
                 $filtered['total'] = (float) $filtered['total'];
@@ -157,12 +163,13 @@ class PriceCalculation {
         $unit   = (float) $this->calculatePrice($productId, $start, $end, $context + ['quantity' => $qty]);
         $guests = $guests ? Guests::normalize($guests) : [];
         $result = [
-            'unit'     => $unit,
-            'quantity' => $qty,
-            'base'     => $unit * $qty,
-            'total'    => $unit * $qty,
-            'lines'    => [],
-            'guests'   => $guests,
+            'unit'          => $unit,
+            'quantity'      => $qty,
+            'line_quantity' => $qty,
+            'base'          => $unit * $qty,
+            'total'         => $unit * $qty,
+            'lines'         => [],
+            'guests'        => $guests,
         ];
 
         /**
@@ -234,6 +241,13 @@ class PriceCalculation {
      * one-way fee, rounding), total = the engine's total plus the filter's change per unit.
      * Also `engine`: the engine's answer, for the line's price snapshot.
      *
+     * A line with a party is charged exactly what its guests cost: the engine's rounding line
+     * (SPEC R21: total = a unit rounded to the cent x the quantity) is left out, because
+     * WooCommerce carries the unrounded average unit (averageUnit()) and multiplies it back to
+     * the exact total. 2 adults at $45 and a child at $25 are $115.00, not 3 x $38.33 = $114.99
+     * (the owner 2026-10-15, tours; it reverses unified-pricing decision 8 for parties). The engine's
+     * answer (the snapshot) keeps its own rounding.
+     *
      * @return array{0: array, 1: bool} the line, and whether the engine priced it (false: an override price)
      */
     private function unifiedLine($productId, $start, $end, $qty, array $guests, array $context) {
@@ -255,7 +269,12 @@ class PriceCalculation {
         $unit  = (float) $this->finish($engineUnit, $productId, $start, $end, $context);
         $units = max(1, $result->quantity);
         $lines = [];
+        $unrounded = 0;
         foreach ($lineLines as $l) {
+            if ('rounding' === $l->code && $guests) {
+                $unrounded += (int) $l->amount;
+                continue;
+            }
             $amount  = round(Pricing\Unified::major($l->amount, $dec), $dec);
             // sibooking_price_line_label: documented in Model\Pricing\Unified::breakdownLines()
             $label   = (string) apply_filters('sibooking_price_line_label', Pricing\Unified::label($l), $l->toArray(), (int) $productId);
@@ -265,7 +284,7 @@ class PriceCalculation {
             'unit'     => $unit,
             'quantity' => $units,
             'base'     => $unit * $units,
-            'total'    => Pricing\Unified::major($result->total, $dec) + ($unit - $engineUnit) * $units,
+            'total'    => Pricing\Unified::major($result->total - $unrounded, $dec) + ($unit - $engineUnit) * $units,
             'lines'    => $lines,
             'guests'   => $guests,
             'engine'   => $result,
@@ -274,12 +293,18 @@ class PriceCalculation {
 
     /**
      * One unit of a line, as WooCommerce prices a cart line (unit x quantity): the
-     * line's total over its quantity. Unrounded on purpose -- a mixed-age party of
-     * 2 adults at $65 and a child at $35 is a $55 unit; rounding it would move the
-     * total by cents.
+     * line's total over the units the line holds (`line_quantity`, else `quantity`).
+     * Unrounded on purpose -- a mixed-age party of 2 adults at $65 and a child at $35
+     * is a $55 unit; rounding it would move the total by cents.
+     *
+     * A price for the whole party (a group price: the engine prices the party as one
+     * unit, quantity 1) is spread over the line's seats: 6 guests booked privately for
+     * $320 are a $53.33... unit, x 6 = $320.00. Divided by the price's own quantity it
+     * was a $320 unit, and WooCommerce charged 6 x $320 = $1,920 (Regular 1.0.80).
      */
     public static function averageUnit(array $line) {
-        return (float) $line['total'] / max(1, (int) $line['quantity']);
+        $units = isset($line['line_quantity']) ? (int) $line['line_quantity'] : (int) $line['quantity'];
+        return (float) $line['total'] / max(1, $units);
     }
 
     /**

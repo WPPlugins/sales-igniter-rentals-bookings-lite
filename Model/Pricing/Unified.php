@@ -116,7 +116,18 @@ final class Unified {
         }
         $party = null;
         if ( $guests ) {
-            $party = Party::fromArray( array_intersect_key( $guests, array_flip( [ 'guests', 'adults', 'children', 'infants', 'pets' ] ) ) );
+            $parts = array_intersect_key( $guests, array_flip( [ 'guests', 'adults', 'children', 'seniors', 'students', 'infants', 'pets' ] ) );
+            // the store's own types are the engine's custom types, by their key (type1 ...)
+            $custom = [];
+            foreach ( \Sibooking\Model\Guests::OWN as $own ) {
+                if ( ! empty( $guests[ $own ] ) ) {
+                    $custom[ $own ] = (int) $guests[ $own ];
+                }
+            }
+            if ( $custom ) {
+                $parts['custom'] = $custom;
+            }
+            $party = Party::fromArray( $parts );
         }
         $ctx = new Context(
             function_exists( 'get_woocommerce_currency' ) ? (string) get_woocommerce_currency() : 'USD',
@@ -225,7 +236,8 @@ final class Unified {
         $out = [];
         foreach ( $unitLines as $l ) {
             $amount = self::major( (int) $l->unitAmount, $r->decimals );
-            $kind   = in_array( $l->code, [ 'rate', 'increment', 'addon', 'prorata', 'departure' ], true ) ? 'rate' : ( $amount < 0 ? 'discount' : 'adjustment' );
+            // a group price (engine R56: one price for the whole party) is the rate itself
+            $kind   = in_array( $l->code, [ 'rate', 'increment', 'addon', 'prorata', 'departure', 'group' ], true ) ? 'rate' : ( $amount < 0 ? 'discount' : 'adjustment' );
             /**
              * The text of one engine line in the booking bar and the quote (unified pricing).
              * An add-on names what it owns: a departure, a location's price, a guest fee.
@@ -288,7 +300,7 @@ final class Unified {
         }
     }
 
-    /** "3 days", "2 × 3 hours", "1 week", "90 minutes" for $count of an engine period ("1d", "3h", "1w", "90min"). */
+    /** "3 days", "2 × 3 hours", "4 hours" (one block of 4h, never "1 × 4 hours"), "1 week", "90 minutes" for $count of an engine period ("1d", "3h", "1w", "90min"). */
     public static function periodText( $count, $period, $productId = 0 ) {
         $count = (int) $count;
         if ( ! preg_match( '/^(\d+)(min|h|d|w|mo|y)$/', (string) $period, $m ) ) {
@@ -317,7 +329,8 @@ final class Unified {
                     return sprintf( _n( '%d year', '%d years', $n, 'sales-igniter-rentals-bookings-lite' ), $n );
             }
         };
-        return 1 === $size ? $text( $count ) : $count . ' × ' . $text( $size );
+        // one block of a longer period is that period: "4 hours × $29.00", not "1 × 4 hours" (W09)
+        return 1 === $size || 1 === $count ? $text( 1 === $size ? $count : $size ) : $count . ' × ' . $text( $size );
     }
 
     private static function signed( $v ) {
@@ -341,6 +354,13 @@ final class Unified {
                 return __( 'Pet fee', 'sales-igniter-rentals-bookings-lite' );
             case 'children':
                 return __( 'Children', 'sales-igniter-rentals-bookings-lite' );
+            case 'seniors':
+                return __( 'Seniors', 'sales-igniter-rentals-bookings-lite' );
+            case 'students':
+                return __( 'Students', 'sales-igniter-rentals-bookings-lite' );
+            case 'guest_type':
+                $name = \Sibooking\Model\Guests::ownLabel( (string) ( $p['guestType'] ?? '' ) );
+                return '' !== $name ? $name : __( 'Other guests', 'sales-igniter-rentals-bookings-lite' );
             case 'route_fee':
                 return __( 'One-way fee', 'sales-igniter-rentals-bookings-lite' );
             case 'rounding':

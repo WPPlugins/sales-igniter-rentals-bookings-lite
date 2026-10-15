@@ -23,15 +23,38 @@ class LineStates {
     }
 
     /**
+     * Whether an order line is a rental that is handed over and comes back: it has a rental
+     * status (this class) and can be swapped for another item (Model\ItemSwap). True for
+     * every dated line unless a plugin says otherwise: a seat on a tour is used, not lent.
+     *
+     * @param \WC_Order_Item_Product $item
+     * @return bool
+     */
+    public static function goesOut( \WC_Order_Item_Product $item ) {
+        /**
+         * Whether an order line is a rental that goes out and comes back. A line that does
+         * not (a seat on a tour) has no rental status on the order screen or the customer's
+         * order page, and no "Swap item". An add-on that knows more about the line answers.
+         *
+         * @since 1.0.17
+         *
+         * @param bool                   $goesOut true
+         * @param \WC_Order_Item_Product $item    the order line
+         */
+        return (bool) apply_filters( 'sibooking_line_goes_out', true, $item );
+    }
+
+    /**
      * The states of a line's live booking rows: [ [ pill kind, label ], ... ], one per
-     * different label (a line is usually one row), or [] for a line with no live booking.
+     * different label (a line is usually one row), or [] for a line with no live booking
+     * or one that does not go out (goesOut()).
      *
      * @param \WC_Order_Item_Product $item
      * @return array<int, array{0: string, 1: string}>
      */
     public static function of( \WC_Order_Item_Product $item ) {
         $orderId = (int) $item->get_order_id();
-        if ( $orderId <= 0 || ! $item->get_id() ) {
+        if ( $orderId <= 0 || ! $item->get_id() || ! self::goesOut( $item ) ) {
             return [];
         }
         $products = array_values( array_filter( [ (int) $item->get_product_id(), (int) $item->get_variation_id() ] ) );

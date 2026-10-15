@@ -537,20 +537,10 @@ class DatesCart {
             return $item_data;
         }
 
-        $partOfBundle = false;
-        $partOfComposite = false;
-
-        // don't show dates if it's a bundle or part of a composite
-        if(function_exists('wc_cp_maybe_is_composited_cart_item')){
-            $partOfComposite = wc_cp_maybe_is_composited_cart_item($cart_item);
-        }
-
-        if(function_exists('wc_pb_maybe_is_bundled_cart_item')){
-            $partOfBundle = wc_pb_maybe_is_bundled_cart_item($cart_item);
-        }
-
+        // don't show dates on a part of a kit (a bundled item, a composite's component: Model\KitTypes):
+        // they show once, on the kit's own line
         // key is just for display only, the real key is already added (value)
-        if(!$partOfComposite && !$partOfBundle){
+        if ( ! \Sibooking\Model\KitTypes::isChildCartItem( $cart_item ) ) {
             // the store's date format, as the product page's date pickers word it (W-47)
             $item_data[] = array(
                 'key'     => __( 'Start Date', 'sales-igniter-rentals-bookings-lite' ),
@@ -640,7 +630,7 @@ class DatesCart {
 
         // the party: one "Guests" row carrying the breakdown, the breakdown keys themselves hidden
         $guests = \Sibooking\Model\Guests::fromOrderItem($item);
-        $hideGuestKeys = array_map(static function ($k) { return \Sibooking\Model\Guests::PREFIX . $k; }, ['adults', 'children', 'infants', 'pets']);
+        $hideGuestKeys = array_map(static function ($k) { return \Sibooking\Model\Guests::PREFIX . $k; }, array_diff(\Sibooking\Model\Guests::KEYS, ['guests']));
 
         foreach ( $meta_data as $id => $meta_array ) {
 

@@ -105,7 +105,7 @@ class CartAvailability {
         $problems  = [];
         $byProduct = [];
         foreach ( self::lines( $cart, $problems ) as $line ) {
-            $dateProblem = self::dateProblem( $line );
+            $dateProblem = self::dateProblem( $line, (array) $cart->get_cart_item( $line['key'] ) );
             if ( $dateProblem ) {
                 $problems[] = $dateProblem;
                 continue;
@@ -141,8 +141,8 @@ class CartAvailability {
             if ( ! $product ) {
                 continue; // WooCommerce removes lines of deleted products itself
             }
-            if ( $product->is_type( 'composite' ) || $product->is_type( 'bundle' ) ) {
-                continue; // its rentable children are lines of their own (Includes\Order books them, not the parent)
+            if ( \Sibooking\Model\KitTypes::isContainer( $product ) ) {
+                continue; // a kit's rentable children are lines of their own (Includes\Order books them, not the parent)
             }
             $name = ( isset( $item['data'] ) && $item['data'] instanceof \WC_Product ) ? $item['data']->get_name() : $product->get_name();
             if ( ! sibooking_is_booking( $product ) ) {
@@ -226,11 +226,13 @@ class CartAvailability {
      *
      * @return array|null
      */
-    private static function dateProblem( array $line ) {
+    private static function dateProblem( array $line, array $cartItem = [] ) {
         $reasons = \Sibooking\Model\Availability::check( $line['pid'], $line['from'], $line['to'], $line['qty'], [
             'source'   => 'cart_check',
             'skip'     => [ \Sibooking\Model\Availability::STOCK ],
             'stock_id' => $line['variation'] ? $line['variation'] : $line['pid'],
+            // the cart item, for `sibooking_availability_reasons` listeners that read their own line data
+            'line'     => $cartItem ?: null,
         ] );
         if ( isset( $reasons[ \Sibooking\Model\Availability::TOO_EARLY ] ) ) {
             return self::problem( $line, 'start', sprintf(

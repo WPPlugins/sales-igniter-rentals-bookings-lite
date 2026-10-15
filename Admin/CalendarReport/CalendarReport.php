@@ -121,11 +121,12 @@ $sibooking_ics_reset = \Sibooking\Includes\CsvIcsExport::can_reset();
 
         <div class="sib-panelfoot">
             <div class="sib-legend" id="sib-cal-legend">
-                <span><span class="sib-cal-key sib-out">↑ Out 3</span> <?php esc_html_e('units going out','sales-igniter-rentals-bookings-lite') ?></span>
-                <span><span class="sib-cal-key sib-in">↓ In 2</span> <?php esc_html_e('units coming back','sales-igniter-rentals-bookings-lite') ?></span>
+                <?php // the keys carry no number (W38: "Out 3 / In 2" read as the store's own counts); a day's own chip has its count ?>
+                <span><span class="sib-cal-key sib-out">↑ <?php esc_html_e('Out','sales-igniter-rentals-bookings-lite') ?></span> <?php esc_html_e('units going out','sales-igniter-rentals-bookings-lite') ?></span>
+                <span><span class="sib-cal-key sib-in">↓ <?php esc_html_e('In','sales-igniter-rentals-bookings-lite') ?></span> <?php esc_html_e('units coming back','sales-igniter-rentals-bookings-lite') ?></span>
                 <?php // a booking state's mark: shown by the script once the month has one ?>
                 <?php foreach ( $sibooking_booking_data['marks'] as $sibooking_mark ) : ?>
-                <span id="sib-cal-key-<?php echo esc_attr( $sibooking_mark['key'] ); ?>" data-sib-mark="<?php echo esc_attr( $sibooking_mark['key'] ); ?>" style="display:none"><span class="sib-cal-key <?php echo esc_attr( $sibooking_mark['css'] ); ?>"><?php echo esc_html( trim( $sibooking_mark['symbol'] . ' ' . $sibooking_mark['label'] ) ); ?> 1</span> <?php echo esc_html( $sibooking_mark['word'] ); ?></span>
+                <span id="sib-cal-key-<?php echo esc_attr( $sibooking_mark['key'] ); ?>" data-sib-mark="<?php echo esc_attr( $sibooking_mark['key'] ); ?>" style="display:none"><span class="sib-cal-key <?php echo esc_attr( $sibooking_mark['css'] ); ?>"><?php echo esc_html( trim( $sibooking_mark['symbol'] . ' ' . $sibooking_mark['label'] ) ); ?></span> <?php echo esc_html( $sibooking_mark['word'] ); ?></span>
                 <?php endforeach; ?>
                 <span><?php esc_html_e('Click a day to list the orders','sales-igniter-rentals-bookings-lite') ?></span>
             </div>

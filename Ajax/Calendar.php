@@ -191,15 +191,16 @@ class Calendar {
     }
 
     /**
-     * A composite or bundle product: its calendar's stock is the selection's, loaded by
-     * composite.js / bundle.js through sibooking_calendar() with the chosen parts.
+     * A kit's container product (a composite, a bundle, or a kind a plugin registers:
+     * Model\KitTypes): its calendar's stock is the selection's, loaded by composite.js /
+     * bundle.js (or the kind's own script) through sibooking_calendar() with the chosen parts.
      *
      * @param int $productId
      * @return bool
      */
     public static function selectionParent( $productId ) {
         $product = $productId ? wc_get_product( $productId ) : null;
-        return $product && ( $product->is_type( 'composite' ) || $product->is_type( 'bundle' ) );
+        return \Sibooking\Model\KitTypes::isContainer( $product );
     }
 
     /** A product's after-buffer (Model\Buffer) in exact minutes (Model\Turnover). */
@@ -462,7 +463,7 @@ class Calendar {
         ];
         // W-26: the days only a turnover buffer fills, titled "Preparation day" rather than
         // "Fully booked" by the picker
-        $data['buffer_days'] = $dated ? $this->bufferDays((int) $stockId > 0 ? (int) $stockId : (int) $productid, $excludeOrderIds, $stock['fullyBookedDates']) : [];
+        $data['buffer_days'] = $dated ? $this->bufferDays((int) $stockId > 0 ? (int) $stockId : (int) $productid, $excludeOrderIds, $stock['fullyBookedDates'], self::turnoverMinutes((int) $productid, true)) : [];
         $data = array_merge($data, self::turnoverMinutes((int) $productid, $timed || $dated));
         if ($data['nightly']) {
             $data = array_merge($data, $this->stayData((int) $productid, (int) $stockId > 0 ? (int) $stockId : (int) $productid, $excludeOrderIds));
@@ -694,19 +695,47 @@ class Calendar {
      * for the quantity asked (sibookingCalendarRules.js bufferDay()) and title it "Preparation
      * day" rather than "Fully booked". The buffers still block the day: only the words change.
      *
+     * "The rentals alone" are the stored rows with the product's turnover taken off again
+     * (start + before, end - after). Not the rentals' own start_datetime / end_datetime: a
+     * date-only rental stores its return day at 00:00 there, while it holds that day to 23:59
+     * (Model\Buffer), so every return day of a sold-out unit read as a preparation day, with
+     * no turnover at all (filming triage W25). No turnover, no preparation days. Rows written
+     * under a turnover since changed are read with today's (the words only).
+     *
      * @param int     $poolId
      * @param int[]   $excludeOrderIds
      * @param array[] $fullyBooked [ { date, quantity } ] with the buffers (Inventory::getFullyBookedDays())
+     * @param array   $turnover    turnoverMinutes(): turnoverBeforeMinutes, turnoverAfterMinutes
      * @return array[] [ { date, quantity } ] those of the days with fewer units out without the buffers
      */
-    private function bufferDays($poolId, array $excludeOrderIds, array $fullyBooked) {
-        if (!$fullyBooked || $poolId <= 0) {
+    private function bufferDays($poolId, array $excludeOrderIds, array $fullyBooked, array $turnover = []) {
+        $before = (int) ($turnover['turnoverBeforeMinutes'] ?? 0);
+        $after  = (int) ($turnover['turnoverAfterMinutes'] ?? 0);
+        if (!$fullyBooked || $poolId <= 0 || ($before <= 0 && $after <= 0)) {
             return [];
         }
         $first = min(array_column($fullyBooked, 'date'));
-        $rows  = (new \Sibooking\Model\Bookings())->getReservationsForProduct($poolId, $first . ' 00:00:00', '9999-12-31 23:59:59', $excludeOrderIds, 0, true);
-        $raw   = [];
-        foreach ($this->inventory->getFullyBookedDays($poolId, $this->inventoryArray->buildInventoryArrayFromReservations($rows)) as $day) {
+        $rows  = (new \Sibooking\Model\Bookings())->getReservationsForProduct($poolId, $first . ' 00:00:00', '9999-12-31 23:59:59', $excludeOrderIds);
+        foreach ($rows as $i => $row) {
+            // a rental's row ('o'); a closure or an add-on's row is left as it is
+            if ('o' !== ($row['t'] ?? 'o') || empty($row['s']) || empty($row['e'])) {
+                continue;
+            }
+            try {
+                $s = \Sibooking\Model\Turnover::walk(new \Sibooking\Vendor\Carbon\Carbon((string) $row['s']), $before, 1);
+                $e = \Sibooking\Model\Turnover::walk(new \Sibooking\Vendor\Carbon\Carbon((string) $row['e']), $after, -1);
+            } catch (\Throwable $ex) {
+                continue;
+            }
+            if ($e <= $s) {
+                unset($rows[$i]);
+                continue;
+            }
+            $rows[$i]['s'] = $s->format('Y-m-d H:i:s');
+            $rows[$i]['e'] = $e->format('Y-m-d H:i:s');
+        }
+        $raw = [];
+        foreach ($this->inventory->getFullyBookedDays($poolId, $this->inventoryArray->buildInventoryArrayFromReservations(array_values($rows))) as $day) {
             $raw[$day['date']] = (int) $day['quantity'];
         }
         $out = [];

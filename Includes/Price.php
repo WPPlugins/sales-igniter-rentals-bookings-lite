@@ -52,6 +52,8 @@ class Price {
         // Headline price: a product saved before the choice existed shows "Your own text"
         // when its custom price text is filled in, which is how it behaved then
         add_filter('acf/load_value/key=field_68d3c1a0b0010', [$this, 'price_display_value'], 10, 2);
+        // ... and its "From the rates" choice says what this product's rates headline is
+        add_filter('acf/prepare_field/key=field_68d3c1a0b0010', [$this, 'price_display_field']);
 
     }
 
@@ -68,6 +70,68 @@ class Price {
         }
         $text = get_post_meta((int) $postId, 'sibooking_custom_price_html_text', true);
         return (is_string($text) && trim($text) !== '') ? 'custom' : 'rates';
+    }
+
+    /**
+     * acf/prepare_field for "Headline price": the "From the rates" choice shows the headline
+     * this product's own rates give, "From the rates (From $18 / hour)", as the shop and the
+     * product page print it. Until 1.0.17 it read "(From $50 / day)" on every product, a
+     * fixed example that looked like a wrong price (filming triage W35). A product with no
+     * rate yet keeps the plain "From the rates".
+     *
+     * @param array|false $field
+     * @return array|false
+     */
+    public function price_display_field($field) {
+        if (!is_array($field) || !isset($field['choices']['rates'])) {
+            return $field;
+        }
+        $headline = self::headlineText(self::editedProductId());
+        if ('' !== $headline) {
+            /* translators: %s: the product's headline price, e.g. "From $18 / hour" */
+            $field['choices']['rates'] = sprintf(__('From the rates (%s)', 'sales-igniter-rentals-bookings-lite'), $headline);
+        }
+        return $field;
+    }
+
+    /** The product being edited on its edit screen, or 0. */
+    private static function editedProductId() {
+        global $post;
+        if ($post instanceof \WP_Post && 'product' === $post->post_type) {
+            return (int) $post->ID;
+        }
+        return 0;
+    }
+
+    /**
+     * A product's headline price as plain text, "From $18 / hour" or "$449 / week" (the card's
+     * own head: amount, period and whether "From" goes in front); '' when it has no rental
+     * price.
+     *
+     * @param int $productId
+     * @return string
+     */
+    public static function headlineText($productId) {
+        $product = $productId > 0 && function_exists('wc_get_product') ? wc_get_product((int) $productId) : null;
+        if (!$product instanceof \WC_Product) {
+            return '';
+        }
+        try {
+            $card = (new self())->pricingCardData($product, true);
+        } catch (\Throwable $e) {
+            return '';
+        }
+        if (!is_array($card) || !isset($card['from']['amount']) || (float) $card['from']['amount'] <= 0) {
+            return '';
+        }
+        $unit   = isset($card['from']['label']) ? $card['from']['label'] : (($card['from']['unit'] ?? 'day') === 'hour' ? __('hour', 'sales-igniter-rentals-bookings-lite') : __('day', 'sales-igniter-rentals-bookings-lite'));
+        $amount = html_entity_decode(wp_strip_all_tags(self::priceShort($card['from']['amount'])), ENT_QUOTES, 'UTF-8');
+        $from   = !isset($card['from']['prefix']) || $card['from']['prefix'];
+        return $from
+            /* translators: 1: price, 2: "day" or "hour" */
+            ? sprintf(_x('From %1$s / %2$s', 'admin product list price', 'sales-igniter-rentals-bookings-lite'), $amount, $unit)
+            /* translators: 1: price, 2: "day" or "hour" */
+            : sprintf(_x('%1$s / %2$s', 'admin product list price', 'sales-igniter-rentals-bookings-lite'), $amount, $unit);
     }
 
     /** @var array<int,bool> product ids whose card was printed on this page */
@@ -267,6 +331,37 @@ class Price {
             }
         }
         $amount = (float) $fromAmount;
+        if ('person' === $period) {
+            // what one guest pays for the shortest block they can book: "From $89 / person" for a
+            // four-hour tour, never that block spread over its hours ("$22.25", W07)
+            return [
+                'amount' => round((float) $shortest['price'], 2),
+                'period' => $period,
+                'label'  => self::periodName($period),
+                'prefix' => !('auto' !== self::productPeriod($id) && count($rows) === 1),
+            ];
+        }
+        if ('hour' === $period && 'hour' === $shortest['unit'] && (int) ($shortest['number'] ?? 1) > 1 && 'auto' === self::productPeriod($id)) {
+            $hourly = false;
+            foreach ($rows as $r) {
+                if (($r['period'] ?? '') === 'h' && (int) ($r['number'] ?? 0) === 1) {
+                    $hourly = true;
+                    break;
+                }
+            }
+            if (!$hourly) {
+                // sold by blocks of hours and no hourly rate: the shortest block at its price,
+                // "From $29 / 4 hours" -- the price a customer can book (W07); until 1.0.17 the
+                // block was spread over its hours, "From $7.25 / hour", a rate nobody could get
+                $label = (string) ($shortest['label'] ?? '');
+                return [
+                    'amount' => round((float) $shortest['price'], 2),
+                    'period' => 'length',
+                    'label'  => '' !== $label ? $label : $this->periodLabel((int) $shortest['number'], 'h'),
+                    'prefix' => true,
+                ];
+            }
+        }
         $exact  = null;
         $want   = ['hour' => ['h', 1], 'week' => ['w', 1], 'month' => ['m', 1]];
         if (isset($want[$period])) {
@@ -1104,7 +1199,11 @@ class Price {
             $perHead = $hasAddon ? __('Per day / extra', 'sales-igniter-rentals-bookings-lite') : __('Per day', 'sales-igniter-rentals-bookings-lite');
         }
         // the third column (the per-day equivalent, "then $20 / extra day") only when a row has one
-        $pers = [];
+        // a product priced per guest: its prices are each person's, and an hourly figure of
+        // a tour's price means nothing to anyone (W07)
+        $person = ($card['from']['period'] ?? '') === 'person';
+        $pers   = [];
+        $hourly = 0;
         foreach ($card['rows'] as $i => $r) {
             $per = '';
             if (!empty($r['addon'])) {
@@ -1113,7 +1212,8 @@ class Price {
                 $addonUnit = (new self())->periodWord(1, $addonPeriod);
                 $per = sprintf(/* translators: 1: add-on price, 2: add-on period */ __('then %1$s / extra %2$s', 'sales-igniter-rentals-bookings-lite'), wc_price($r['addon']['price']), ($r['addon']['number'] > 1 ? $r['addon']['number'] . ' ' : '') . $addonUnit);
             } elseif ($r['unit'] === 'hour') {
-                $per = $r['number'] > 1 ? sprintf(/* translators: %s: price */ __('%s / hour', 'sales-igniter-rentals-bookings-lite'), wc_price($r['price'] / max(1, $r['number']))) : '';
+                $per = $r['number'] > 1 && !$person ? sprintf(/* translators: %s: price */ __('%s / hour', 'sales-igniter-rentals-bookings-lite'), wc_price($r['price'] / max(1, $r['number']))) : '';
+                $hourly += '' !== $per ? 1 : 0;
             } elseif ($r['days'] > 1) {
                 $per = $night
                     ? sprintf(/* translators: %s: price */ __('%s / night', 'sales-igniter-rentals-bookings-lite'), wc_price($r['price'] / $r['days']))
@@ -1122,7 +1222,13 @@ class Price {
             $pers[$i] = $per;
         }
         $showPer = '' !== implode('', $pers);
-        $h .= '<table class="sib-rates' . ($showPer ? '' : ' sib-rates--two') . '"><thead><tr><th>' . esc_html__('Period', 'sales-igniter-rentals-bookings-lite') . '</th><th>' . esc_html__('Price', 'sales-igniter-rentals-bookings-lite') . '</th>' . ($showPer ? '<th>' . esc_html($perHead) . '</th>' : '') . '</tr></thead><tbody>';
+        if ($showPer && $hourly === count(array_filter($pers, 'strlen'))) {
+            // every figure in the column is an hourly one ("$12 / hour" beside "2 hours"): it is
+            // not a per-day column (W07)
+            $perHead = __('Per hour', 'sales-igniter-rentals-bookings-lite');
+        }
+        $priceHead = $person ? __('Per person', 'sales-igniter-rentals-bookings-lite') : __('Price', 'sales-igniter-rentals-bookings-lite');
+        $h .= '<table class="sib-rates' . ($showPer ? '' : ' sib-rates--two') . '"><thead><tr><th>' . esc_html__('Period', 'sales-igniter-rentals-bookings-lite') . '</th><th>' . esc_html($priceHead) . '</th>' . ($showPer ? '<th>' . esc_html($perHead) . '</th>' : '') . '</tr></thead><tbody>';
         foreach ($card['rows'] as $i => $r) {
             $h .= '<tr' . (!empty($r['best']) ? ' class="best"' : '') . '><td>' . esc_html($r['label']) . '</td><td>' . wc_price($r['price']) . '</td>' . ($showPer ? '<td class="per">' . wp_kses_post($pers[$i]) . '</td>' : '') . '</tr>';
         }

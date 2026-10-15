@@ -6,7 +6,8 @@ namespace Sibooking\Vendor\SalesIgniter\RentalPricing;
 
 /**
  * Why a request has no price (SPEC R26): no_rates, invalid_window, window_too_long,
- * feature_unavailable, invalid_quantity. Never an exception.
+ * feature_unavailable, invalid_quantity, amount_too_large, party_too_large (R56: larger than
+ * every group price band; reason `group_up_to_N`). Never an exception.
  */
 final class PriceError
 {
@@ -16,6 +17,7 @@ final class PriceError
     public const FEATURE_UNAVAILABLE = 'feature_unavailable';
     public const INVALID_QUANTITY = 'invalid_quantity';
     public const AMOUNT_TOO_LARGE = 'amount_too_large';
+    public const PARTY_TOO_LARGE = 'party_too_large';
 
     /** @param list<string> $reasons */
     public function __construct(

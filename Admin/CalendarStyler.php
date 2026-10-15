@@ -218,12 +218,70 @@ class CalendarStyler {
                 $in[ $name ] = sanitize_text_field( wp_unslash( $_POST[ $name ] ) );
             }
         }
-        $values = self::sanitize( $in );
-        foreach ( $values as $name => $value ) {
-            update_field( self::fields()[ $name ][0], $value, 'option' );
-        }
+        self::store( $in );
         wp_safe_redirect( add_query_arg( 'sib_saved', self::TAB, self::url() ) );
         exit;
+    }
+
+    /**
+     * Write what the shop changed on the screen, nothing else (W36). A setting the form
+     * showed and sent back as it was keeps what it has: no row where there was none, so a
+     * value that comes from elsewhere goes on coming from there (the theme's accent colour
+     * until the shop picks one, a theme's or a plugin's default for a setting, a stored date
+     * picker or layout of an add-on that is switched off for now). Saving the screen used
+     * to store every value it showed, so one save to change the layout froze all of them.
+     *
+     * @param array $in the form's values by option name, as save() reads them
+     * @return array<string, mixed> option name => value written
+     */
+    public static function store( array $in ) {
+        $values  = self::sanitize( $in );
+        $shown   = self::sanitize( self::shown() );
+        $fields  = self::fields();
+        $written = [];
+        foreach ( $values as $name => $value ) {
+            if ( ! isset( $fields[ $name ] ) || ( array_key_exists( $name, $shown ) && (string) $shown[ $name ] === (string) $value ) ) {
+                continue;
+            }
+            update_field( $fields[ $name ][0], $value, 'option' );
+            $written[ $name ] = $value;
+        }
+        return $written;
+    }
+
+    /**
+     * What the screen shows in each field now, by option name: the values render() fills
+     * the form with, so store() can tell a change from a value sent back as it was.
+     *
+     * @return array<string, mixed>
+     */
+    public static function shown() {
+        $s       = new CalendarStyle();
+        $layouts = CalendarStyle::layouts();
+        $saved   = (string) get_field( 'sibooking_product_layout', 'option' );
+        $out     = [
+            'sibooking_date_picker_style'        => $s->getPickerStyle(),
+            // the saved option rather than getLayout(), which a plugin may adjust for the
+            // picker in use: the card shows what is saved
+            'sibooking_product_layout'           => isset( $layouts[ $saved ] ) ? $saved : CalendarStyle::defaults()['layout'],
+            'sibooking_calendar_style'           => $s->getCalendarStyle(),
+            'sibooking_calendar_color'           => $s->getColor(),
+            'sibooking_calendar_radius'          => $s->getRadius(),
+            'sibooking_time_slot_interval'       => $s->getSlotInterval(),
+            'sibooking_calendar_show_units_left' => $s->showUnitsLeft() ? 1 : 0,
+            'sibooking_calendar_low_stock'       => $s->getLowStock(),
+            'sibooking_calendar_show_steps'      => $s->showSteps() ? 1 : 0,
+            'sibooking_calendar_show_prices'     => $s->showPrices() ? 1 : 0,
+        ] + $s->getStockColors();
+        foreach ( array_keys( CalendarStyle::labelDefaults() ) as $k ) {
+            $raw = get_field( 'sibooking_calendar_label_' . $k, 'option' );
+            $out[ 'sibooking_calendar_label_' . $k ] = is_string( $raw ) ? $raw : '';
+        }
+        foreach ( self::extras() as $name => $def ) {
+            $value        = get_option( 'options_' . $name, null );
+            $out[ $name ] = ( null === $value || '' === $value ) ? $def[2] : $value;
+        }
+        return $out;
     }
 
     /**
@@ -328,20 +386,18 @@ class CalendarStyler {
         $s       = new CalendarStyle();
         $pickers = CalendarStyle::pickers();
         $layouts = CalendarStyle::layouts();
-        $saved   = (string) get_field( 'sibooking_product_layout', 'option' );
+        $shown   = self::shown(); // what save() compares the form with (W36)
         $cur     = [
-            'picker'   => $s->getPickerStyle(),
-            // the saved option rather than getLayout(), which a plugin may adjust for the
-            // picker in use: the card shows what is saved
-            'layout'   => isset( $layouts[ $saved ] ) ? $saved : CalendarStyle::defaults()['layout'],
-            'style'    => $s->getCalendarStyle(),
-            'color'    => $s->getColor(),
-            'radius'   => $s->getRadius(),
-            'interval' => $s->getSlotInterval(),
-            'units'    => $s->showUnitsLeft(),
-            'low'      => $s->getLowStock(),
-            'steps'    => $s->showSteps(),
-            'prices'   => $s->showPrices(),
+            'picker'   => $shown['sibooking_date_picker_style'],
+            'layout'   => $shown['sibooking_product_layout'],
+            'style'    => $shown['sibooking_calendar_style'],
+            'color'    => $shown['sibooking_calendar_color'],
+            'radius'   => $shown['sibooking_calendar_radius'],
+            'interval' => $shown['sibooking_time_slot_interval'],
+            'units'    => (bool) $shown['sibooking_calendar_show_units_left'],
+            'low'      => $shown['sibooking_calendar_low_stock'],
+            'steps'    => (bool) $shown['sibooking_calendar_show_steps'],
+            'prices'   => (bool) $shown['sibooking_calendar_show_prices'],
         ] + $s->getStockColors();
         $styleHelp = [
             'airy'    => __( 'Rounded cells on a light card', 'sales-igniter-rentals-bookings-lite' ),
@@ -706,7 +762,7 @@ class CalendarStyler {
 </head>
 <body <?php body_class( 'sib-preview' ) ?>>
 <div id="sib-preview-root">
-    <p class="sib-preview-label"><?php esc_html_e( 'Preview · sample product, 3 in stock', 'sales-igniter-rentals-bookings-lite' ) ?></p>
+    <p class="sib-preview-label"><?php esc_html_e( 'Preview · a sample product with sample prices, 3 in stock', 'sales-igniter-rentals-bookings-lite' ) ?></p>
     <?php if ( $style->hasModernPricing() ) : ?>
         <?php // the pricing card with sample tiers (product #3461's real ones plus a 3-day tier), so the styler shows the whole column ?>
         <?php echo wp_kses( \Sibooking\Includes\Price::renderCard( \Sibooking\Includes\Price::sampleCard( $style ) ), \Sibooking\Includes\Price::cardAllowedHtml() ); ?>

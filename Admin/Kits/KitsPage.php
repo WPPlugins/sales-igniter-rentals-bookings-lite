@@ -213,6 +213,7 @@ class KitsPage {
 		echo '</tbody></table></div></section>';
 	}
 
+	/** A report line's pill colour: the admin design system's sib-ok / sib-out / sib-bad (Ui\Format::pill()). */
 	private static function pill_class( $status ) {
 		switch ( $status ) {
 			case Report::CREATED:
@@ -220,13 +221,13 @@ class KitsPage {
 			case Report::UPDATED:
 			case Report::RESTORED:
 			case Report::REMOVED:
-				return 'sib-pill-ok';
+				return 'sib-ok';
 			case Report::KEPT:
 			case Report::SKIPPED:
-				return 'sib-pill-warn';
+				return 'sib-out';
 			case Report::REFUSED:
 			case Report::ERROR:
-				return 'sib-pill-crit';
+				return 'sib-bad';
 		}
 		return '';
 	}
@@ -310,10 +311,12 @@ class KitsPage {
 		echo '<p class="sib-kit-meta">';
 		/* translators: %s: version number */
 		printf( '<span>%s</span>', esc_html( sprintf( __( 'Version %s', 'sales-igniter-rentals-bookings-lite' ), $kit->version() ) ) );
+		// the state pill in the admin's own colours, as Ui\Format::pill() draws them (W39 of the filming triage:
+		// "Imported" was drawn in the same grey as "Not imported": its old class had no style)
 		if ( $imported && $newer ) {
-			echo ' <span class="sib-pill sib-pill-warn">' . esc_html__( 'Update available', 'sales-igniter-rentals-bookings-lite' ) . '</span>';
+			echo ' <span class="sib-pill sib-out"><i></i>' . esc_html__( 'Update available', 'sales-igniter-rentals-bookings-lite' ) . '</span>';
 		} elseif ( $imported ) {
-			echo ' <span class="sib-pill sib-pill-ok">' . esc_html__( 'Imported', 'sales-igniter-rentals-bookings-lite' ) . '</span>';
+			echo ' <span class="sib-pill sib-ok"><i></i>' . esc_html__( 'Imported', 'sales-igniter-rentals-bookings-lite' ) . '</span>';
 		} else {
 			echo ' <span class="sib-pill">' . esc_html__( 'Not imported', 'sales-igniter-rentals-bookings-lite' ) . '</span>';
 		}
@@ -330,14 +333,19 @@ class KitsPage {
 		);
 		echo '</div><div class="sib-kit-actions">';
 		printf( '<a class="sib-btn sib-primary" href="%s">%s</a>', esc_url( self::url( [ 'kit' => $kit->id() ] ) ), esc_html( $imported ? ( $newer ? __( 'Update…', 'sales-igniter-rentals-bookings-lite' ) : __( 'Import again…', 'sales-igniter-rentals-bookings-lite' ) ) : __( 'Import…', 'sales-igniter-rentals-bookings-lite' ) ) );
+		// the buttons that fit the card's state: a theme with content on this site removes that content; one without
+		// can have its package deleted. Deleting the package of an imported theme would take its card, and with it the
+		// way to remove what it imported, off this screen.
 		if ( $imported || Tracker::posts( $kit->id() ) ) {
 			printf( '<a class="sib-btn sib-danger" href="%s">%s</a>', esc_url( self::url( [ 'kit' => $kit->id(), 'do' => 'remove' ] ) ), esc_html__( 'Remove theme content…', 'sales-igniter-rentals-bookings-lite' ) );
+		} else {
+			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="sib-kit-delete">';
+			wp_nonce_field( 'sibooking_kit_delete' );
+			printf( '<input type="hidden" name="action" value="sibooking_kit_delete"><input type="hidden" name="kit" value="%s">', esc_attr( $kit->id() ) );
+			printf( '<button type="submit" class="sib-btn sib-quiet" data-sib-confirm="delete">%s</button>', esc_html__( 'Delete package', 'sales-igniter-rentals-bookings-lite' ) );
+			echo '</form>';
 		}
-		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="sib-kit-delete">';
-		wp_nonce_field( 'sibooking_kit_delete' );
-		printf( '<input type="hidden" name="action" value="sibooking_kit_delete"><input type="hidden" name="kit" value="%s">', esc_attr( $kit->id() ) );
-		printf( '<button type="submit" class="sib-btn sib-quiet" data-sib-confirm="delete">%s</button>', esc_html__( 'Delete package', 'sales-igniter-rentals-bookings-lite' ) );
-		echo '</form></div></li>';
+		echo '</div></li>';
 	}
 
 	/* ---------------------------------------------------------------- import form */

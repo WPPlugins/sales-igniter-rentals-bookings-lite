@@ -377,9 +377,8 @@ class Order {
             if ( ! $order_item->is_type( 'line_item' ) || empty( $order_item->get_meta( 'sibooking-from' ) ) ) {
                 continue;
             }
-            $product = $order_item->get_product();
-            if ( $product && ( $product->is_type( 'composite' ) || $product->is_type( 'bundle' ) ) ) {
-                continue; // their rentable children are lines of their own
+            if ( \Sibooking\Model\KitTypes::isContainer( $order_item->get_product() ) ) {
+                continue; // a kit's rentable parts are lines of their own (Model\KitTypes)
             }
             $lines[] = $order_item;
         }
@@ -555,7 +554,8 @@ class Order {
     }
 
     /**
-     * The product a composite or bundle child line belongs to, 0 for any other line.
+     * The product a kit's part line belongs to (a composite's or bundle's child, or any kit kind's:
+     * Model\KitTypes), 0 for any other line.
      *
      * @param \WC_Order_Item_Product $item
      * @return int
@@ -568,8 +568,10 @@ class Order {
         if ( ! $order ) {
             return 0;
         }
-        foreach ( [ '_composite_parent' => '_composite_cart_key', '_bundled_by' => '_bundle_cart_key' ] as $childKey => $parentKey ) {
-            $ref = (string) $item->get_meta( $childKey, true );
+        foreach ( \Sibooking\Model\KitTypes::keys() as $keys ) {
+            $childKey  = $keys['child'];
+            $parentKey = $keys['key'];
+            $ref       = (string) $item->get_meta( $childKey, true );
             if ( '' === $ref ) {
                 continue;
             }

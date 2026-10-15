@@ -18,7 +18,9 @@ class Validation
 
     public function init()
     {
-        add_filter('woocommerce_add_to_cart_validation', [$this, 'date_validation'], 10, 4);
+        // 6 arguments: the Store API's add-item passes its cart item data last (an add-on's own
+        // choice for the line, which the product form posts instead)
+        add_filter('woocommerce_add_to_cart_validation', [$this, 'date_validation'], 10, 6);
     }
 
     public function __construct(){
@@ -27,7 +29,15 @@ class Validation
         $this->inventory = new Inventory();
     }
 
-    public function date_validation($passed, $productid, $quantity, $variationId = 0)
+    /**
+     * @param bool       $passed
+     * @param int        $productid
+     * @param int        $quantity
+     * @param int        $variationId
+     * @param array      $variation    the variation's attributes (unused)
+     * @param array|null $cartItemData the Store API's cart item data; null from the product form
+     */
+    public function date_validation($passed, $productid, $quantity, $variationId = 0, $variation = [], $cartItemData = null)
     {
         $product = wc_get_product($productid);
         $isbooking = sibooking_is_booking($product);
@@ -53,7 +63,28 @@ class Validation
                 wc_add_notice(__('Please enter the booking dates', 'sales-igniter-rentals-bookings-lite'), 'error');
                 $passed = false;
             } else {
-                $passed = $this->validate_guests_and_dates($dates, $productid, $quantity, (int) $variationId);
+                /**
+                 * Refuse this rental at add to cart for a reason of an add-on's own (how the
+                 * rental is handed over: a day the store cannot deliver or post it for, a time
+                 * slot that has gone). Return the messages to show; any message refuses it, and
+                 * the dates and stock are then not checked.
+                 *
+                 * @since 1.0.17
+                 *
+                 * @param string[] $messages    empty: nothing to refuse
+                 * @param int      $productid
+                 * @param string[] $dates       [ start, end ] as posted
+                 * @param int      $quantity
+                 * @param int      $variationId 0 for a simple product
+                 */
+                $refusals = array_filter(array_map('strval', (array) apply_filters('sibooking_validate_handover', [], (int) $productid, $dates, (int) $quantity, (int) $variationId)));
+                if ($refusals) {
+                    foreach ($refusals as $message) {
+                        wc_add_notice($message, 'error');
+                    }
+                    return false;
+                }
+                $passed = $this->validate_guests_and_dates($dates, $productid, $quantity, (int) $variationId, is_array($cartItemData) ? $cartItemData : null);
             }
 
         }
@@ -69,10 +100,10 @@ class Validation
      * there), so the seats are what is checked here -- a crafted request cannot
      * book five people for the price of one.
      */
-    public function validate_guests_and_dates($dates, $productid, $quantity, $variationId = 0) {
+    public function validate_guests_and_dates($dates, $productid, $quantity, $variationId = 0, $cartItemData = null) {
         $config = \Sibooking\Model\Guests::config($productid);
         if (\Sibooking\Model\Guests::MODE_OFF === $config['mode']) {
-            return $this->validate_dates($dates, $productid, $quantity, null, $variationId);
+            return $this->validate_dates($dates, $productid, $quantity, null, $variationId, $cartItemData);
         }
         $guests = \Sibooking\Model\Guests::resolve($config, $this->datesCart->postedGuests(), $quantity);
         $units  = \Sibooking\Model\Guests::MODE_PERSON === $config['mode'] ? \Sibooking\Model\Guests::seats($config, $guests) : max(1, (int) $quantity);
@@ -103,14 +134,16 @@ class Validation
                 return $e ? end($e) : __('Not enough inventory for the dates selected', 'sales-igniter-rentals-bookings-lite');
             };
         }
-        return $this->validate_dates($dates, $productid, $units, $shortMessage, $variationId);
+        return $this->validate_dates($dates, $productid, $units, $shortMessage, $variationId, $cartItemData);
     }
 
     /**
      * @param callable|null $shortMessage the notice when too few units are free, given the number free
      * @param int           $variationId  the variation added, whose pool of stock is checked (DATA-03)
+     * @param array|null    $cartItemData the Store API's cart item data (`cart_item_data` in the
+     *                                    availability context); null from the product form
      */
-    public function validate_dates($dates, $productid, $quantity, $shortMessage = null, $variationId = 0){
+    public function validate_dates($dates, $productid, $quantity, $shortMessage = null, $variationId = 0, $cartItemData = null){
         $passed = true;
         $product = wc_get_product($productid);
         $isbooking = sibooking_is_booking($product);
@@ -127,6 +160,7 @@ class Validation
                 'stock_id'       => (int) $variationId > 0 ? (int) $variationId : $productid,
                 'exclude_orders' => self::ownPendingOrderIds(),
                 'stock_message'  => is_callable($shortMessage) ? $shortMessage : null,
+                'cart_item_data' => is_array($cartItemData) ? $cartItemData : null,
             ]);
             foreach ($reasons as $message) {
                 wc_add_notice($message, 'error');
@@ -153,10 +187,40 @@ class Validation
      */
     public static function bufferedWindow($productid, $start, $end, $lineForBuffer = null, array $context = []) {
         $buffer = new \Sibooking\Model\Buffer();
-        return [
+        $window = [
             $buffer->calculateBufferBeforeStartDate($productid, $start, $context),
             $buffer->calculateBufferAfterEndDate($productid, $end, $context + ['start' => $start]),
         ];
+        /**
+         * The window a booking of these dates holds, buffers included, as the stock check
+         * counts it. An add-on whose rentals leave before their start or come back after
+         * their end (days on the way to the customer and back) widens it here, so the
+         * check covers the days the unit is away. Return [ start, end ], Y-m-d H:i:s; a
+         * window narrower than the buffered one is not used.
+         *
+         * @since 1.0.17
+         *
+         * @param string[]   $window    [ start with buffer, end with buffer ], Y-m-d H:i:s
+         * @param int        $productid
+         * @param string     $start     the rental's start
+         * @param string     $end       the rental's end
+         * @param mixed|null $line      the cart item or order line when there is one (null on add to cart)
+         * @param array      $context   the stay rule ('nightly', 'returnDayFree', 'parent'); 'source' from the availability check
+         */
+        $wider = apply_filters('sibooking_handover_window', $window, $productid, $start, $end, $lineForBuffer, $context);
+        if (is_array($wider) && count($wider) >= 2) {
+            $wider = array_values($wider);
+            $from  = (string) $wider[0];
+            $to    = (string) $wider[1];
+            // a window can only grow: a listener cannot let a booking hold less than its own days and buffers
+            if (strtotime($from) !== false && strtotime($to) !== false) {
+                $window = [
+                    strtotime($from) < strtotime($window[0]) ? $from : $window[0],
+                    strtotime($to) > strtotime($window[1]) ? $to : $window[1],
+                ];
+            }
+        }
+        return $window;
     }
 
     /**

@@ -86,6 +86,42 @@ class Stays {
         ];
     }
 
+    /**
+     * A check-in or check-out time as customers see it: a time the shop typed ("15:00",
+     * "3pm", "11:00 am") in the store's time format (Settings > General), so the calendar and
+     * the emails read "3:00 pm" like the rest of the shop (filming triage W33). Anything else
+     * the shop wrote ("noon", "after 4") is shown as written. times() and Api::stayTimes()
+     * keep the text as typed.
+     *
+     * @param string $time
+     * @return string
+     */
+    public static function shown( $time ) {
+        $time = trim( (string) $time );
+        if ( '' === $time || ! preg_match( '/^(\d{1,2})(?:[:.](\d{2}))?(?::\d{2})?\s*([ap])?\.?\s*(?:m\.?)?$/i', $time, $m ) ) {
+            return $time;
+        }
+        $hour   = (int) $m[1];
+        $minute = isset( $m[2] ) && '' !== $m[2] ? (int) $m[2] : 0;
+        $half   = isset( $m[3] ) ? strtolower( $m[3] ) : '';
+        if ( '' === $half && ( ! isset( $m[2] ) || '' === $m[2] ) ) {
+            return $time; // a bare number is not clearly a time
+        }
+        if ( '' !== $half ) {
+            if ( $hour < 1 || $hour > 12 ) {
+                return $time;
+            }
+            $hour = ( 12 === $hour ? 0 : $hour ) + ( 'p' === $half ? 12 : 0 );
+        }
+        if ( $hour > 23 || $minute > 59 ) {
+            return $time;
+        }
+        $format = (string) get_option( 'time_format' );
+        $utc    = new \DateTimeZone( 'UTC' );
+        $shown  = wp_date( '' !== $format ? $format : 'g:i a', gmmktime( $hour, $minute, 0, 1, 1, 2000 ), $utc );
+        return is_string( $shown ) && '' !== $shown ? $shown : $time;
+    }
+
     /* --------------------------------------------------------- the calendar */
 
     /**
@@ -112,8 +148,8 @@ class Stays {
         $data['ui']['labels'] = $labels;
         $times                = self::times( (int) $productId );
         $data['stay']         = array_merge( isset( $data['stay'] ) && is_array( $data['stay'] ) ? $data['stay'] : [], [
-            'checkIn'  => $times['in'],
-            'checkOut' => $times['out'],
+            'checkIn'  => self::shown( $times['in'] ),
+            'checkOut' => self::shown( $times['out'] ),
         ] );
         self::enqueue();
         return $data;
@@ -321,8 +357,8 @@ class Stays {
             'nights'         => (string) max( 1, Stay::nights( $start, $end ) ),
             'check_in_date'  => (string) $date( $start ),
             'check_out_date' => (string) $date( $end ),
-            'check_in_time'  => $times['in'],
-            'check_out_time' => $times['out'],
+            'check_in_time'  => self::shown( $times['in'] ),
+            'check_out_time' => self::shown( $times['out'] ),
         ];
     }
 
@@ -369,8 +405,8 @@ class Stays {
             'nights'         => '3',
             'check_in_date'  => \Sibooking\Model\Emails\MergeTags::date( $in ),
             'check_out_date' => \Sibooking\Model\Emails\MergeTags::date( $out ),
-            'check_in_time'  => '' !== $times['in'] ? $times['in'] : '3:00 pm',
-            'check_out_time' => '' !== $times['out'] ? $times['out'] : '11:00 am',
+            'check_in_time'  => self::shown( '' !== $times['in'] ? $times['in'] : '15:00' ),
+            'check_out_time' => self::shown( '' !== $times['out'] ? $times['out'] : '11:00' ),
         ] );
     }
 

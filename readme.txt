@@ -4,7 +4,7 @@ Tags: woocommerce rental, rental booking, booking calendar, equipment rental, re
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.0.16
+Stable tag: 1.0.17
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -25,7 +25,7 @@ Everything in this plugin works with no time limit and no licence key. It is use
 * **Popup Range Picker** on the product page: pick-up date, pick-up time, return date, return time, one step at a time, with a progress row so customers always know what to pick next
 * **Date rentals and date-and-time rentals**, with time slots grouped by morning, afternoon and evening
 * **Stays by the night** for holiday lets, rooms, cabins and campsites: customers pick a check-in and a check-out day, the check-out day stays free for the next guest, and prices, turnover and emails count nights
-* **Guests and party size**: a cottage that sleeps 4, rooms for 2 (5 guests need 3 rooms) or seats on a tour where each guest takes a place; ask for a single count or for adults, children, infants and pets, with age notes, limits per product and infants on a lap or in a free seat
+* **Guests and party size**: a cottage that sleeps 4, rooms for 2 (5 guests need 3 rooms) or seats on a tour where each guest takes a place; ask for a single count or for adults, children, seniors, students, up to three types of your own ("Youth 13-17"), infants and pets, with age notes, limits per product and infants on a lap or in a free seat
 * **Hours already booked**, and the turnaround after them, are greyed out in the time grid
 * **The rental total appears** as soon as the last step is done, before the customer reaches the cart
 * **Calendar Styler**: four looks (Airy, Card, Bold, Classic), your own accent colour, corner radius, slot interval, editable labels, price per day and units left inside each day
@@ -181,8 +181,8 @@ Bugs go to the WordPress.org support forum. Feature requests go to the [feature 
 
 == Changelog ==
 
-= 1.0.16 =
-* AI connections (MCP: assistants search rentals, check dates and prices, off until switched on), a shorter Rentals menu and settings grouped in a column, staff can overbook from the order screen with one confirm (new "Who can overbook" setting), Swap item, a last-unit checkout collision is refused before payment and pay links re-check the stock, admin date pickers show booked days in red, no express pay buttons for rentals (product page and cart), keyboard date picking, a settings search, clearer product page, cart and calendar wording, and fixes. Pricing engine 1.3.0, no price changes. [Full changelog](https://rentalbookingsoftware.com/docs/lite-changelog/)
+= 1.0.17 =
+* New guest types: Seniors, Students and up to three types of your own (Rentals > Settings > Guests), on the product page, in the cart, the order and the price breakdown. No WooPay button on rental product pages, and no express pay buttons on any product page while the cart holds a rental. Extension points for add-ons whose rentals travel to the customer and back (the stock check, add to cart, the date picker and the reminders count the days away). An extension point for kits of other product types: a plugin's own bundle products get the kit calendar, the order screen's date editor and Swap item, as composites and bundles do; and one for order lines that are not lent out (a seat on a tour has no rental status and no Swap item). Pricing engine 1.9.0, no price changes. Fixes: a party is charged exactly what its guests cost (two adults at $45 and a child at $25 are $115.00, not 3 × $38.33 = $114.99), and a price for the whole party is charged once, not once per guest; dates searched without times price the days the search showed, and a clock change adds no day to a rental; "From" prices of products sold by blocks of hours or per person; the booking fee shown above the product page total; price lines read "4 hours × $29.00"; a return day reads Fully booked, not Preparation day, and a closed day keeps its reason; the guests dialog and a closed day's reason stay readable on every style and column; searched dates that do not fit a product are not half applied; stay check-in and check-out times in the store's time format; the headline price choice "From the rates" shows the product's own headline; the Calendar Styler saves only what was changed; Theme Import / Export cards show what is imported; the product box summary follows your edits; Swap item searches names and SKUs; items added on the order screen keep their price (the save waits for the add); long notices wrap on a phone. Calls for add-ons: a product's bookings in a window, moving an order line's dates as the order screen does, and when a unit back early is free again; the availability check sees what a Store API add to cart chose for the line. [Full changelog](https://rentalbookingsoftware.com/docs/lite-changelog/)
 
 == Upgrade Notice ==
 

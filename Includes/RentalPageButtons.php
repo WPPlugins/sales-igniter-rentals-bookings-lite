@@ -18,9 +18,19 @@ if ( ! defined( 'ABSPATH' ) ) {
  * as a rental page: the buttons cannot tell its Rent view from its Buy view.
  * `sibooking_express_pay_on_rentals` brings them back. Covered: WooCommerce Stripe
  * (`wc_stripe_hide_payment_request_on_product_page`), WooPayments
- * (`wcpay_payment_request_is_product_supported`), WooCommerce PayPal Payments
- * (`woocommerce_paypal_payments_product_buttons_disabled`) and Braintree for WooCommerce
- * (its PayPal and Venmo "buy now" buttons, Apple Pay and Google Pay).
+ * (`wcpay_payment_request_is_product_supported` for Apple Pay, Google Pay and Amazon Pay,
+ * `wcpay_woopay_button_is_product_supported` for its WooPay button), WooCommerce PayPal
+ * Payments (`woocommerce_paypal_payments_product_buttons_disabled`) and Braintree for
+ * WooCommerce (its PayPal and Venmo "buy now" buttons, Apple Pay and Google Pay).
+ *
+ * The WooPay button (live demo, 2026-10-12) posts the rental's form with its dates to
+ * WooPayments, which puts the rental in the cart and hands it to WooPay's own checkout: the
+ * order is then placed there, through the Store API, without this store's checkout page.
+ *
+ * Any product page while the cart holds a rental (2026-10-12). Every plugin's product page
+ * button empties the cart before it adds that page's product, so a shopper who taps one loses
+ * the rental from the cart. They stay off every product page while a cart line is a rental,
+ * through the same switches and `sibooking_express_pay_in_rental_cart` (see below).
  *
  * Express pay in a cart that holds a rental (the owner, 2026-10-12). The same buttons in the
  * cart, the mini-cart, the Cart and Checkout blocks' express area and at the top of the
@@ -59,10 +69,12 @@ class RentalPageButtons {
 		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- the payment plugins' own hooks
 		add_filter( 'wc_stripe_hide_payment_request_on_product_page', [ $this, 'stripe_hide' ], 20, 2 );
 		add_filter( 'wcpay_payment_request_is_product_supported', [ $this, 'product_supported' ], 20, 2 );
+		add_filter( 'wcpay_woopay_button_is_product_supported', [ $this, 'product_supported' ], 20, 2 );
 		add_filter( 'woocommerce_paypal_payments_product_buttons_disabled', [ $this, 'paypal_disabled' ], 20, 2 );
 		add_filter( 'wc_braintree_paypal_product_buy_now_enabled', [ $this, 'buy_now_enabled' ], 20 );
 		add_filter( 'wc_braintree_venmo_product_buy_now_enabled', [ $this, 'buy_now_enabled' ], 20 );
 		add_filter( 'sv_wc_apple_pay_is_available', [ $this, 'buy_now_enabled' ], 20 );
+		add_action( 'wp', [ $this, 'braintree_buy_now_buttons' ], 99 );
 		add_filter( 'option_sv_wc_google_pay_display_locations', [ $this, 'display_locations' ], 20 );
 		add_filter( 'theme_mod_storefront_sticky_add_to_cart', [ $this, 'storefront_sticky_bar' ], 20 );
 
@@ -99,21 +111,22 @@ class RentalPageButtons {
 			return $hide;
 		}
 		$id = $post instanceof \WP_Post && 'product' === $post->post_type ? (int) $post->ID : self::pageProductId();
-		return $id && $this->hidesExpressPay( $id ) ? true : $hide;
+		return $id && $this->hidesExpressPayOnProductPage( $id ) ? true : $hide;
 	}
 
 	/**
-	 * WooPayments: whether its express buttons may buy this product from its page.
+	 * WooPayments: whether its express buttons (Apple Pay, Google Pay, Amazon Pay) and its
+	 * WooPay button may buy this product from its page.
 	 *
-	 * @param bool                  $supported
-	 * @param \WC_Product|null|mixed $product
+	 * @param bool                   $supported
+	 * @param \WC_Product|false|null $product
 	 * @return bool
 	 */
 	public function product_supported( $supported, $product = null ) {
 		if ( ! $supported || ! $product instanceof \WC_Product ) {
 			return $supported;
 		}
-		return $this->hidesExpressPay( $product ) ? false : $supported;
+		return $this->hidesExpressPayOnProductPage( $product ) ? false : $supported;
 	}
 
 	/**
@@ -128,12 +141,13 @@ class RentalPageButtons {
 			return $disabled;
 		}
 		$product = is_array( $context ) && ( $context['product'] ?? null ) instanceof \WC_Product ? $context['product'] : self::pageProductId();
-		return $product && $this->hidesExpressPay( $product ) ? true : $disabled;
+		return $product && $this->hidesExpressPayOnProductPage( $product ) ? true : $disabled;
 	}
 
 	/**
 	 * Braintree for WooCommerce: its PayPal and Venmo "buy now" buttons and Apple Pay on this
-	 * product page (each asks once per page, without the product).
+	 * product page (each asks once per page, without the product; PayPal and Venmo also ask
+	 * before the page is known: see braintree_buy_now_buttons()).
 	 *
 	 * @param bool $enabled
 	 * @return bool
@@ -143,7 +157,34 @@ class RentalPageButtons {
 			return $enabled;
 		}
 		$id = self::pageProductId();
-		return $id && $this->hidesExpressPay( $id ) ? false : $enabled;
+		return $id && $this->hidesExpressPayOnProductPage( $id ) ? false : $enabled;
+	}
+
+	/** Braintree for WooCommerce's PayPal and Venmo "buy now" buttons (their render() goes on the product form). */
+	const BRAINTREE_BUY_NOW = [ 'WC_Braintree\\PayPal\\Buttons\\Product', 'WC_Braintree\\Venmo\\Buttons\\Product' ];
+
+	/**
+	 * Braintree for WooCommerce decides its PayPal and Venmo "buy now" buttons when its gateways
+	 * load, before WordPress knows which page this is, so buy_now_enabled() cannot tell a
+	 * rental's page from any other there; it then puts them on the product form on `wp`. Once
+	 * the page is known (here, after that), a page that leaves express pay out takes them off
+	 * the form again (left alone, they printed an empty box and a script error).
+	 */
+	public function braintree_buy_now_buttons() {
+		global $wp_filter;
+		$hook = 'woocommerce_after_add_to_cart_button';
+		$id   = self::pageProductId();
+		if ( ! $id || empty( $wp_filter[ $hook ] ) || ! $this->hidesExpressPayOnProductPage( $id ) ) {
+			return;
+		}
+		foreach ( (array) $wp_filter[ $hook ]->callbacks as $priority => $callbacks ) {
+			foreach ( (array) $callbacks as $callback ) {
+				$fn = $callback['function'] ?? null;
+				if ( is_array( $fn ) && isset( $fn[0], $fn[1] ) && is_object( $fn[0] ) && 'render' === $fn[1] && in_array( get_class( $fn[0] ), self::BRAINTREE_BUY_NOW, true ) ) {
+					remove_action( $hook, $fn, $priority );
+				}
+			}
+		}
 	}
 
 	/**
@@ -157,7 +198,19 @@ class RentalPageButtons {
 			return $locations;
 		}
 		$id = self::pageProductId();
-		return $id && $this->hidesExpressPay( $id ) ? array_values( array_diff( $locations, [ 'product' ] ) ) : $locations;
+		return $id && $this->hidesExpressPayOnProductPage( $id ) ? array_values( array_diff( $locations, [ 'product' ] ) ) : $locations;
+	}
+
+	/**
+	 * Whether the express buttons stay off this product's page: the product is a rental (see
+	 * hidesExpressPay()), or the cart holds a rental (see hidesExpressPayInCart(): a product
+	 * page's button empties the cart before it adds its product).
+	 *
+	 * @param \WC_Product|int $product
+	 * @return bool
+	 */
+	public function hidesExpressPayOnProductPage( $product ) {
+		return $this->hidesExpressPay( $product ) || $this->hidesExpressPayInCart();
 	}
 
 	/**
@@ -178,10 +231,10 @@ class RentalPageButtons {
 		}
 		/**
 		 * Whether the payment plugins' express buttons (Apple Pay, Google Pay, Link, PayPal,
-		 * Venmo) show on a rental product's page. Off by default: they buy the product from
-		 * its page and skip the cart and checkout, where the rental's contract, waiver, ID
+		 * Venmo, WooPay) show on a rental product's page. Off by default: they buy the product
+		 * from its page and skip the cart and checkout, where the rental's contract, waiver, ID
 		 * check and notes are. A cart that holds a rental has its own switch,
-		 * `sibooking_express_pay_in_rental_cart`.
+		 * `sibooking_express_pay_in_rental_cart`, which also covers every product page.
 		 *
 		 * @since 1.0.16
 		 *
@@ -335,10 +388,11 @@ class RentalPageButtons {
 		}
 		/**
 		 * Whether the payment plugins' express buttons (Apple Pay, Google Pay, Link, PayPal,
-		 * Venmo, WooPay) show in the cart, the mini-cart, the Cart and Checkout blocks and at the
-		 * top of the checkout while the cart holds a rental. Off by default: they pay without the
-		 * checkout's hooks, where the rental's contract, deposit, consents, custom fields, ID
-		 * check and waiver are. The checkout's own payment methods always stay.
+		 * Venmo, WooPay) show in the cart, the mini-cart, the Cart and Checkout blocks, at the
+		 * top of the checkout and on every product page while the cart holds a rental. Off by
+		 * default: they pay without the checkout's hooks, where the rental's contract, deposit,
+		 * consents, custom fields, ID check and waiver are, and a product page's button empties
+		 * the cart first, rental included. The checkout's own payment methods always stay.
 		 *
 		 * @since 1.0.16
 		 *

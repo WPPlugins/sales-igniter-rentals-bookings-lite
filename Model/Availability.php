@@ -48,6 +48,9 @@ final class Availability {
 	 *     @type int[]      $exclude_orders orders whose rows do not count (the order being edited...)
 	 *     @type int        $exclude_booking a booking row that does not count (the one being extended)
 	 *     @type mixed      $line           cart item or order line, for `sibooking_end_datetime_for_buffer`
+	 *     @type array|null $cart_item_data at add to cart: the Store API's cart item data (an add-on's
+	 *                                      choice for the line, as its add-item request set it); null
+	 *                                      from the product form, whose fields are in the request (1.0.17)
 	 *     @type callable   $stock_message  fn( int $available ): string, the shortage message
 	 * }
 	 * @return string[] reason => message; empty when the rental can be booked
@@ -100,6 +103,10 @@ final class Availability {
 		$stay = array_key_exists( 'nightly', $context ) && null !== $context['nightly'] ? [ 'nightly' => (bool) $context['nightly'] ] : [];
 		if ( array_key_exists( 'returnDayFree', $context ) && null !== $context['returnDayFree'] ) {
 			$stay['returnDayFree'] = (bool) $context['returnDayFree'];
+		}
+		if ( isset( $context['source'] ) ) {
+			// for `sibooking_handover_window`: who is asking (the window itself does not depend on it)
+			$stay['source'] = (string) $context['source'];
 		}
 		[ $from, $to ] = Validation::bufferedWindow( $productId, $start, $end, $context['line'] ?? null, $stay );
 		$stockId = (int) ( $context['stock_id'] ?? 0 ) > 0 ? (int) $context['stock_id'] : (int) $productId;
