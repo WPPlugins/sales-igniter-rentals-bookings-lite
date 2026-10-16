@@ -43,7 +43,6 @@ td.sib-day.sib-today{outline:2px solid #2271b1;outline-offset:-2px}
 table.sib-grid .sib-rowmenu{float:inline-end}
 table.sib-grid .sib-rowmenu button{border:0;background:transparent;cursor:pointer}
 .sib-panelfoot{display:flex;flex-wrap:wrap;gap:12px;padding:8px 12px;border-top:1px solid #dcdcde;font-size:12px;color:#646970}
-.sib-panelfoot .sib-ics-help{margin:0;flex-basis:100%}
 .sib-legend{display:flex;flex-wrap:wrap;gap:10px}
 .sib-sw{display:inline-block;width:12px;height:12px;border:1px solid #c3c4c7;margin-inline-end:4px;vertical-align:middle}
 .sib-pager{margin-inline-start:auto;display:flex;align-items:center;gap:6px}
@@ -75,6 +74,17 @@ table.sib-grid .sib-rowmenu button{border:0;background:transparent;cursor:pointe
 .sib-savebar{display:flex;gap:8px;align-items:center;padding:10px 12px;border-top:1px solid #dcdcde;background:#f6f7f7}
 .sib-ics{display:inline-flex;align-items:center;gap:4px}
 .sib-ics .sib-lbl{font-size:11px;text-transform:uppercase;color:#646970}
+.sib-dialog{padding:0;border:1px solid #c3c4c7;inline-size:min(560px,calc(100vw - 32px));box-sizing:border-box}
+.sib-dialog::backdrop{background:rgba(0,0,0,.4)}
+.sib-dialog-head{display:flex;align-items:center;gap:8px;padding:10px 12px;border-block-end:1px solid #dcdcde}
+.sib-dialog-head h2{margin:0;font-size:14px}
+.sib-dialog-x{margin-inline-start:auto;border:0;background:none;font-size:20px;cursor:pointer}
+.sib-dialog-body{padding:12px}
+.sib-dialog-body .sib-ics{display:flex;inline-size:100%}
+.sib-dialog-body .sib-ics input{flex:1 1 auto;min-width:0}
+.sib-ics-status:empty{display:none}
+.sib-ics-steps{margin:0 0 8px;padding:0;list-style:none}
+.sib-dialog-foot{display:flex;justify-content:flex-end;padding:10px 12px;border-block-start:1px solid #dcdcde;background:#f6f7f7}
 .sib-cal-counts{display:flex;flex-direction:column;gap:2px;padding:0 4px 4px}
 .sib-cal-counts .sib-m{display:inline-flex;gap:3px;align-items:center;border:0;background:#f0f0f1;padding:1px 6px;font-size:11px;cursor:pointer;width:fit-content}
 .sib-cal-counts .sib-m.sib-out{background:#e7f2fb}

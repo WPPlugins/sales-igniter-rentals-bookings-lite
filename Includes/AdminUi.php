@@ -11,8 +11,9 @@ namespace Sibooking\Includes;
  * Admin\Ui\ListShell renders a plain list table and the other screens get a small
  * classic stylesheet that keeps their layout readable.
  *
- * The switch lives in the admin bar on our screens (and is a GET to admin-post.php,
- * so it works from any page without JavaScript).
+ * The switch is a Ctrl+K command ("Rentals: use the classic look" / "... modern look"), a GET
+ * to admin-post.php that returns to the page it was used on. The admin bar no longer carries it
+ * (1.0.18); a stored choice keeps working.
  */
 class AdminUi {
 
@@ -23,7 +24,7 @@ class AdminUi {
 
     public function init() {
         add_action( 'admin_post_' . self::ACTION, [ $this, 'save' ] );
-        add_action( 'admin_bar_menu', [ $this, 'admin_bar' ], 90 );
+        add_filter( 'sibooking_nav_commands', [ $this, 'commands' ] );
     }
 
     /** The current user's choice; modern unless they switched. Filterable site-wide. */
@@ -67,29 +68,22 @@ class AdminUi {
         exit;
     }
 
-    /** "UI: Modern ▾" in the admin bar, only on the plugin's screens. */
-    public function admin_bar( $bar ) {
-        if ( ! is_admin() || ! ( new LoadAssets() )->is_sibooking_screen() ) {
-            return;
+    /**
+     * `sibooking_nav_commands`: a Ctrl+K command that switches the current user to the other look
+     * (the admin bar no longer carries the switch).
+     */
+    public function commands( $commands ) {
+        $commands = (array) $commands;
+        if ( ! is_user_logged_in() ) {
+            return $commands;
         }
-        $mode = self::mode();
-        $bar->add_node( [
-            'id'    => 'sibooking-ui',
-            'title' => '<span class="ab-icon dashicons dashicons-layout" style="margin-top:2px"></span>' . esc_html( sprintf( /* translators: %s: Modern or Classic */ __( 'UI: %s', 'sales-igniter-rentals-bookings-lite' ), $mode === self::MODERN ? __( 'Modern', 'sales-igniter-rentals-bookings-lite' ) : __( 'Classic', 'sales-igniter-rentals-bookings-lite' ) ) ),
-            'href'  => '#',
-            'meta'  => [ 'title' => __( 'Switch between the modern and classic admin screens', 'sales-igniter-rentals-bookings-lite' ) ],
-        ] );
-        $bar->add_node( [
-            'parent' => 'sibooking-ui',
-            'id'     => 'sibooking-ui-modern',
-            'title'  => ( $mode === self::MODERN ? '✓ ' : '' ) . __( 'Modern UI', 'sales-igniter-rentals-bookings-lite' ),
-            'href'   => self::switch_url( self::MODERN ),
-        ] );
-        $bar->add_node( [
-            'parent' => 'sibooking-ui',
-            'id'     => 'sibooking-ui-classic',
-            'title'  => ( $mode === self::CLASSIC ? '✓ ' : '' ) . __( 'Classic UI', 'sales-igniter-rentals-bookings-lite' ),
-            'href'   => self::switch_url( self::CLASSIC ),
-        ] );
+        $classic    = self::mode() === self::CLASSIC;
+        $commands[] = [
+            'name'   => 'sibooking-ui/' . ( $classic ? self::MODERN : self::CLASSIC ),
+            'label'  => $classic ? __( 'Rentals: use the modern look', 'sales-igniter-rentals-bookings-lite' ) : __( 'Rentals: use the classic look', 'sales-igniter-rentals-bookings-lite' ),
+            'url'    => wp_specialchars_decode( self::switch_url( $classic ? self::MODERN : self::CLASSIC ) ), // (wp_nonce_url() escapes the &)
+            'search' => __( 'Classic Modern admin screens look', 'sales-igniter-rentals-bookings-lite' ),
+        ];
+        return $commands;
     }
 }

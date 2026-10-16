@@ -46,11 +46,60 @@
 				$('[data-sib-ics-reset]').on('click', (e) => {
 					if (!window.confirm(t.resetAsk)) { e.preventDefault(); }
 				});
+				this.icsDialog();
+			}
+
+			/**
+			 * The ICS feed's details in a modal dialog: the button opens it with the focus on the
+			 * link, Escape, Close, the × and a click outside close it, and the focus goes back to
+			 * the button.
+			 */
+			icsDialog() {
+				const dialog = document.getElementById('sib-ics-dialog');
+				const opener = document.getElementById('sib-ics-open');
+				if (!dialog || !opener) { return; }
+				const status = dialog.querySelector('.sib-ics-status');
+				const input = dialog.querySelector('#icsurl');
+				const native = typeof dialog.showModal === 'function';
+				const focusLink = () => { if (input) { input.focus(); input.select(); } };
+				const open = () => {
+					if (status) { status.textContent = ''; }
+					if (native) {
+						dialog.showModal();
+					} else {
+						dialog.setAttribute('open', '');
+					}
+					opener.setAttribute('aria-expanded', 'true');
+					focusLink();
+				};
+				const close = () => {
+					if (native) {
+						if (dialog.open) { dialog.close(); }
+					} else {
+						dialog.removeAttribute('open');
+						dialog.dispatchEvent(new Event('close'));
+					}
+				};
+				opener.setAttribute('aria-expanded', 'false');
+				opener.addEventListener('click', open);
+				dialog.addEventListener('close', () => {
+					opener.setAttribute('aria-expanded', 'false');
+					opener.focus();
+				});
+				dialog.querySelectorAll('[data-sib-dialog-close]').forEach((b) => b.addEventListener('click', close));
+				// a click on the backdrop (the dialog itself, outside its content) closes it
+				dialog.addEventListener('click', (e) => { if (e.target === dialog) { close(); } });
+				if (!native) {
+					dialog.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); close(); } });
+				}
 				if (window.ClipboardJS) {
-					const cb = new ClipboardJS('.icsurlbtn');
+					const cb = new ClipboardJS('.icsurlbtn', { container: dialog });
 					cb.on('success', (e) => {
 						const btn = $(e.trigger);
 						btn.text(t.copied);
+						if (status) { status.textContent = t.copied; }
+						e.clearSelection();
+						e.trigger.focus();
 						setTimeout(() => btn.text(t.copy), 1500);
 					});
 				}

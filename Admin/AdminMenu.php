@@ -231,7 +231,9 @@ class AdminMenu {
         /**
          * The tabs of Rentals > Reports (admin.php?page=sibooking-inventory-report&tab=<key>), in
          * order. A plugin adds a report: 'key' => [ 'label' => ..., 'callback' => callable that
-         * prints it, 'cap' => capability needed to see it ]. The first tab opens without &tab=.
+         * prints it, 'cap' => capability needed to see it, optional 'desc' => one line and 'icon' =>
+         * a navigation icon name (since 1.0.18, for the Rentals navigation) ]. The first tab opens
+         * without &tab=.
          *
          * @since 1.0.16
          *
@@ -249,6 +251,11 @@ class AdminMenu {
                 continue;
             }
             $out[ $key ] = [ 'label' => (string) $tab['label'], 'callback' => $tab['callback'], 'cap' => $tabCap ];
+            foreach ( [ 'desc', 'icon' ] as $extra ) {
+                if ( isset( $tab[ $extra ] ) && is_string( $tab[ $extra ] ) && '' !== $tab[ $extra ] ) {
+                    $out[ $key ][ $extra ] = $tab[ $extra ];
+                }
+            }
         }
         return $out;
     }
@@ -274,13 +281,15 @@ class AdminMenu {
     }
 
     /**
-     * The Reports tabs, printed by each report under its title (nothing when there is one).
+     * The Reports tabs, printed by each report under its title (nothing when there is one, or
+     * when the Rentals navigation printed them at the top of the page).
      *
      * @param string $current the report printing them
      */
     public static function report_nav( $current = '' ) {
         $tabs = self::report_tabs();
-        if ( count( $tabs ) < 2 ) {
+        // the Rentals navigation already printed them as the page's tabs
+        if ( count( $tabs ) < 2 || \Sibooking\Admin\Nav\Nav::drew_tabs() ) {
             return;
         }
         $current = '' !== $current ? $current : self::report_tab();

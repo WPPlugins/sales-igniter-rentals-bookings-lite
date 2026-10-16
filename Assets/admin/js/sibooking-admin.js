@@ -322,10 +322,14 @@
 			var reveal = function () {
 				var cur = nav.find('a.sib-current').first()[0], box = col[0];
 				if (!cur || box.scrollHeight <= box.clientHeight) { return; }
+				// the part of the column on screen (below a navigation bar it starts lower than its sticky top)
 				var r = cur.getBoundingClientRect(), b = box.getBoundingClientRect();
-				if (r.top < b.top + 8 || r.bottom > b.bottom - 8) { box.scrollTop += r.top - b.top - box.clientHeight / 3; }
+				var top = Math.max(b.top, 0), bottom = Math.min(b.bottom, window.innerHeight);
+				if (r.top < top + 8 || r.bottom > bottom - 8) { box.scrollTop += r.top - top - (bottom - top) / 3; }
 			};
 			afterShow.push(sync, reveal);
+			// once images above the column (the page's logo) have their height, the open entry may have moved
+			if (document.readyState === 'complete') { reveal(); } else { $(window).on('load', reveal); }
 		}
 		var extraActivate = activate;
 		activate = function (i, remember) { hideExtras(); extraActivate(i, remember); };
@@ -345,6 +349,17 @@
 		}
 		if (!wantExtra) { try { var st = window.localStorage.getItem('sibooking_settings_tab') || ''; if (st.indexOf('extra:') === 0 && extras[st.slice(6)]) { wantExtra = st.slice(6); } } catch (e) { /* ignore */ } }
 		if (wantExtra) { activateExtra(wantExtra); } else { activate(stored, false); }
+		// ?sib_field=<ACF field key> (with or without sib_tab) opens that field's tab, brings the field into
+		// view and marks it for a moment: a link to "that exact setting" from another screen
+		var fm = /[?&]sib_field=(field_[a-z0-9]+)/.exec(window.location.search);
+		var field = fm ? form.find('.acf-field[data-key="' + fm[1] + '"]').first() : $();
+		if (field.length) {
+			var fieldTab = accordions.index(field.closest('.acf-field-accordion'));
+			if (fieldTab > -1 && !wantExtra) { activate(fieldTab, false); }
+			field.addClass('sib-field-flash');
+			setTimeout(function () { field[0].scrollIntoView({ block: 'center' }); field.find(':input').not('[type="hidden"]').first().trigger('focus'); }, 0);
+			setTimeout(function () { field.removeClass('sib-field-flash'); }, 2600);
+		}
 		// ACF toggles accordions on click; the tabs own navigation now
 		form.on('click', '.acf-accordion-title', function (e) { e.stopImmediatePropagation(); e.preventDefault(); });
 		// a validation error in a hidden section would be invisible: jump to its tab

@@ -1022,4 +1022,26 @@ final class Api {
     public static function schemaFailure( $plugin ) {
         return Schema::failure( $plugin );
     }
+
+    /**
+     * An icon of the Rentals navigation (`Admin\Nav\Icons`: 'bookings', 'calendar', 'wrench', ...) as
+     * inline SVG, for an add-on's own screen to match it; an unknown name draws 'list'.
+     *
+     * @since api 1 (1.0.18)
+     * @return string SVG markup, safe to print
+     */
+    public static function navIcon( $name, $size = 18, $class = '' ) {
+        return \Sibooking\Admin\Nav\Icons::svg( (string) $name, (int) $size, (string) $class );
+    }
+
+    /**
+     * Whether the Rentals navigation already printed the open page's tabs above it: a screen
+     * then leaves out a tab strip of its own (the same pages, twice). False on pages outside it.
+     *
+     * @since api 1 (1.0.18)
+     * @return bool
+     */
+    public static function navTabsShown() {
+        return \Sibooking\Admin\Nav\Nav::drew_tabs();
+    }
 }

@@ -30,7 +30,7 @@
 	var _n = i18n ? i18n._n : function (s, p, n) { return n === 1 ? s : p; };
 	var sprintf = i18n ? i18n.sprintf : function (f) { var a = [].slice.call(arguments, 1), k = 0; return String(f).replace(/%(\d+\$)?[sd]/g, function (m, pos) { return String(a[pos ? parseInt(pos, 10) - 1 : k++]); }); };
 
-	var cfg = $.extend({ query: 'sib_search', minLength: 2, pages: [] }, window.sibookingSettingsSearch || {});
+	var cfg = $.extend({ query: 'sib_search', minLength: 2, pages: [], place: 'top' }, window.sibookingSettingsSearch || {});
 
 	// the rows of an extra panel that are searched one by one, outermost first
 	var ITEM = '[data-sib-search-item],tr,.sib-row,.sib-choice,li,fieldset,article,.card,dt,dd,p,label';
@@ -171,10 +171,11 @@
 		this.input.attr('placeholder', __('Search settings', 'sales-igniter-rentals-bookings-lite'));
 		this.clearBtn = box.find('.sib-ss-clear').attr('aria-label', __('Clear search', 'sales-igniter-rentals-bookings-lite'));
 		this.status = box.find('#sib-ss-status');
-		// the top of the grouped column (Rentals > Settings), else the title row
-		var slot = this.panel.find('.sib-scol-search').first();
+		// the title row at the top of the page; the top of the grouped column (Rentals > Settings)
+		// instead when the site asks for it (sibooking_settings_search_in_column)
+		var slot = cfg.place === 'column' ? this.panel.find('.sib-scol-search').first() : $();
 		var row = this.panel.children('.sib-titlerow').first();
-		if (slot.length) { slot.append(box); } else if (row.length) { row.append(box); } else { this.panel.prepend(box); }
+		if (slot.length) { slot.append(box); } else if (row.length) { row.append(box); this.panel.addClass('sib-ss-top'); } else { this.panel.prepend(box); }
 
 		this.bar = $('<div class="sib-ss-bar"><span class="sib-ss-sum"></span><span class="sib-ss-also"></span></div>').prependTo(this.body);
 		this.empty = $('<div class="sib-ss-empty"><p class="sib-ss-empty-title"></p><p class="sib-ss-empty-hint"></p></div>').insertAfter(this.bar);

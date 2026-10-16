@@ -53,7 +53,6 @@ body.sib-admin #screen-meta-links{float:none;display:flex;justify-content:flex-e
 .sib-panelfoot{display:flex;flex-wrap:wrap;align-items:center;gap:16px;padding:11px 16px;border-top:1px solid var(--sib-line);background:var(--sib-surface-2);font-size:11.5px;color:var(--sib-ink-2)}
 .sib-legend{display:flex;flex-wrap:wrap;gap:14px}
 .sib-legend span{display:inline-flex;align-items:center;gap:6px}
-.sib-panelfoot .sib-ics-help{margin:0;flex-basis:100%;color:var(--sib-ink-3)}
 .sib-sw{width:12px;height:12px;border-radius:3px;border:1px solid var(--sib-line-strong);display:inline-block;flex:none}
 .sib-pager{margin-inline-start:auto;display:flex;align-items:center;gap:8px;color:var(--sib-ink-3)}
 
@@ -178,7 +177,9 @@ body.sib-admin .sib-panel .notice,body.sib-admin .sib-panel .updated,body.sib-ad
 body.sib-admin #wpbody-content .notice,body.sib-admin #wpbody-content .updated,body.sib-admin #wpbody-content .error{overflow-wrap:anywhere}
 
 /* --------------------------------------------------------- matrix grid */
-.sib-scroll{overflow-x:auto}
+/* position:relative makes the scroller the containing block of absolutely placed descendants (the sortable
+   headers' screen-reader text): otherwise they escape the scroll box and widen the whole page */
+.sib-scroll{overflow-x:auto;position:relative}
 table.sib-grid{border-collapse:separate;border-spacing:0;width:100%;font-variant-numeric:tabular-nums;font-size:13px}
 table.sib-grid th,table.sib-grid td{padding:0;border-bottom:1px solid var(--sib-line)}
 /* .sib-scroll is the scroll container (overflow-x:auto makes it one), so sticky offsets
@@ -286,6 +287,29 @@ body.sib-admin .sib-ics{max-width:100%}
 body.sib-admin .sib-ics input{flex:1 1 auto;min-width:0}
 body.sib-admin .sib-ics button,.sib-ics .sib-lbl{white-space:nowrap}
 
+/* ---------------------------------------------------------------- dialog (the calendar's ICS feed) */
+.sib-dialog{padding:0;border:1px solid var(--sib-line);border-radius:12px;background:var(--sib-surface);color:var(--sib-ink);box-shadow:0 24px 60px rgba(16,36,61,.28);inline-size:min(560px,calc(100vw - 32px));max-inline-size:none;max-block-size:calc(100vh - 32px);box-sizing:border-box}
+.sib-dialog::backdrop{background:rgba(16,36,61,.45)}
+.sib-dialog:not([open]){display:none}
+.sib-dialog-in{display:flex;flex-direction:column;max-block-size:calc(100vh - 34px)}
+.sib-dialog-head{display:flex;align-items:center;gap:12px;padding-block:14px;padding-inline:18px;border-block-end:1px solid var(--sib-line)}
+body.sib-admin .sib-dialog h2{margin:0;padding:0;font-size:16px;line-height:1.3;font-weight:700;color:var(--sib-ink)}
+body.sib-admin .sib-dialog-x{margin-inline-start:auto;inline-size:32px;block-size:32px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:7px;background:transparent;color:var(--sib-ink-2);font-size:22px;line-height:1;cursor:pointer;padding:0}
+body.sib-admin .sib-dialog-x:hover{background:var(--sib-surface-2);color:var(--sib-ink)}
+.sib-dialog-body{padding-block:16px;padding-inline:18px;overflow:auto;display:flex;flex-direction:column;gap:10px}
+body.sib-admin .sib-dialog-body p{margin:0;font-size:13px;line-height:1.5;color:var(--sib-ink-2)}
+.sib-dialog-body .sib-ics-label{font-size:12px;font-weight:600;color:var(--sib-ink-2)}
+body.sib-admin .sib-dialog .sib-ics{display:flex;inline-size:100%;block-size:36px;box-sizing:border-box}
+body.sib-admin .sib-dialog .sib-ics input{inline-size:auto}
+body.sib-admin .sib-dialog .sib-ics-status:empty{display:none}
+body.sib-admin .sib-dialog .sib-ics-status{color:var(--sib-ok);font-weight:600}
+body.sib-admin .sib-dialog h3.sib-ics-how{margin:6px 0 0;padding:0;font-size:13px;font-weight:700;color:var(--sib-ink)}
+.sib-ics-steps{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--sib-ink-2)}
+.sib-ics-steps li{margin:0}
+.sib-ics-steps strong{color:var(--sib-ink)}
+body.sib-admin .sib-dialog .sib-ics-note{font-size:12px;color:var(--sib-ink-3)}
+.sib-dialog-foot{display:flex;justify-content:flex-end;gap:8px;padding-block:12px;padding-inline:18px;border-block-start:1px solid var(--sib-line);background:var(--sib-surface-2)}
+
 /* ---------------------------------------------------------------- dashboard */
 .sib-card{border:1px solid var(--sib-line);border-radius:8px;background:var(--sib-surface);overflow:hidden}
 .sib-card header{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--sib-line);background:var(--sib-surface-2)}
@@ -311,6 +335,8 @@ body.sib-admin .sib-snav a:focus-visible{outline:2px solid var(--sib-accent);out
 /* the tab strip and save bar are sticky; overflow:hidden on the panel would make it a scroll
    container and cancel that, overflow:clip only clips the rounded corners */
 .acf-settings-wrap .sib-panel{overflow:clip}
+/* a setting opened by ?sib_field= (sibooking-admin.js) is marked for a moment */
+.acf-settings-wrap .acf-field.sib-field-flash{outline:2px solid var(--sib-accent);outline-offset:-2px;border-radius:8px;background:var(--sib-accent-soft)}
 body.sib-admin .sib-snav a:hover{color:var(--sib-ink)}
 body.sib-admin .sib-snav a.sib-current{color:var(--sib-accent-ink);border-bottom-color:var(--sib-accent)}
 .sib-snav a .sib-n{font-family:var(--sib-mono);font-size:11px;color:var(--sib-ink-3)}
@@ -587,7 +613,9 @@ body.sib-admin .sib-ss .sib-field input[type="search"]{width:100%;min-width:0;-w
 .sib-ss-clear:hover{background:var(--sib-surface-2);color:var(--sib-ink)}
 .sib-ss-clear:focus-visible{outline:2px solid var(--sib-accent);outline-offset:1px}
 .sib-ss-clear[hidden]{display:none}
-@media screen and (max-width:782px){.sib-titlerow .sib-ss{flex:1 1 100%;margin-inline-start:0}}
+/* Rentals > Settings: the box at the top of the page, a little wider */
+.sib-ss-top>.sib-titlerow .sib-ss{flex-basis:360px}
+@media screen and (max-width:782px){.sib-titlerow .sib-ss,.sib-ss-top>.sib-titlerow .sib-ss{flex:1 1 100%;margin-inline-start:0}}
 
 .sib-ss-bar,.sib-ss-empty,.sib-ss-head,.sib-snav .sib-ss-n{display:none}
 .sib-searching .sib-ss-bar.sib-ss-shown{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;padding:10px 0 4px;font-size:12.5px;color:var(--sib-ink-2)}
@@ -643,6 +671,21 @@ body.sib-admin .sib-ss-note{margin:6px 0 0;font-size:12px;color:var(--sib-warn);
 .sib-ssel{display:none}
 .sib-settings.sib-grouped{display:grid;grid-template-columns:220px minmax(0,1fr);align-items:start}
 .sib-grouped .sib-scol{position:sticky;top:32px;max-height:calc(100vh - 32px - 60px);overflow-y:auto;overscroll-behavior:contain;padding:14px 10px 18px;border-inline-end:1px solid var(--sib-line);background:var(--sib-surface-2);align-self:stretch;box-sizing:border-box}
+/* the column scrolls on its own: a thin, light scrollbar (darker under the pointer), and soft fades
+   at the edge where more tabs are hidden (browsers with scroll-driven animations) */
+.sib-grouped .sib-scol{scrollbar-width:thin;scrollbar-color:var(--sib-line) transparent}
+.sib-grouped .sib-scol:hover,.sib-grouped .sib-scol:focus-within{scrollbar-color:var(--sib-line-strong) transparent}
+.sib-grouped .sib-scol::-webkit-scrollbar{width:6px}
+.sib-grouped .sib-scol::-webkit-scrollbar-track{background:transparent}
+.sib-grouped .sib-scol::-webkit-scrollbar-thumb{border-radius:6px;background:var(--sib-line)}
+.sib-grouped .sib-scol:hover::-webkit-scrollbar-thumb{background:var(--sib-line-strong)}
+@property --sib-fade-start{syntax:'<length>';inherits:false;initial-value:0px}
+@property --sib-fade-end{syntax:'<length>';inherits:false;initial-value:0px}
+@keyframes sib-scol-fade{0%{--sib-fade-start:0px;--sib-fade-end:28px}8%,92%{--sib-fade-start:28px;--sib-fade-end:28px}100%{--sib-fade-start:28px;--sib-fade-end:0px}}
+@supports (animation-timeline:scroll()){
+.sib-grouped .sib-scol{animation:sib-scol-fade linear both;animation-timeline:scroll(self);-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 var(--sib-fade-start),#000 calc(100% - var(--sib-fade-end)),transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 var(--sib-fade-start),#000 calc(100% - var(--sib-fade-end)),transparent 100%)}
+}
+@media (prefers-reduced-motion:reduce){.sib-grouped .sib-scol{animation:none;-webkit-mask-image:none;mask-image:none}}
 .sib-grouped .sib-scol-search .sib-ss{display:flex;margin:0 0 6px;padding:0 2px}
 .sib-grouped .sib-scol-search .sib-ss .sib-ss-field{background:var(--sib-surface)}
 body.sib-admin .sib-grouped .sib-snav{display:block;position:static;padding:0;border:0;background:transparent}
@@ -662,7 +705,7 @@ body.sib-admin .sib-searching .sib-grouped .sib-snav a.sib-current{background:tr
 .sib-searching .sib-grouped .sib-snav a .sib-ss-n{margin-inline-start:auto}
 @media screen and (max-width:959px){
 .sib-settings.sib-grouped{display:block}
-.sib-grouped .sib-scol{position:static;max-height:none;overflow:visible;padding:12px 16px;border-inline-end:0;border-bottom:1px solid var(--sib-line)}
+.sib-grouped .sib-scol{position:static;max-height:none;overflow:visible;padding:12px 16px;border-inline-end:0;border-bottom:1px solid var(--sib-line);animation:none;-webkit-mask-image:none;mask-image:none}
 body.sib-admin .sib-grouped .sib-snav{display:none}
 .sib-grouped .sib-ssel{display:flex;align-items:center;gap:10px;margin-block-start:10px}
 body.sib-admin .sib-grouped .sib-ssel label{flex:none;font-size:13px;font-weight:600;color:var(--sib-ink)}

@@ -35,6 +35,7 @@ final class Services {
             'Sibooking\\Admin\\AiConnectionsSettings'    => self::ADMIN, // Rentals > Settings > AI connections: the public tools' switch
             'Sibooking\\Admin\\DataRemovalSettings'      => self::ADMIN,
             'Sibooking\\Admin\\Kits\\KitsPage'           => self::ADMIN, // Theme Import / Export, from Rentals > Settings > Advanced (rental themes, kit format)
+            'Sibooking\\Admin\\Nav\\Nav'                => self::ADMIN, // the Rentals navigation: top bar, side column, tabs, shorter WordPress submenu, Ctrl+K commands
             'Sibooking\\Admin\\ProductBox'               => self::ADMIN, // the product screen's Rentals & Bookings box: summary chips, first in the column (W-35)
             'Sibooking\\Admin\\RemindersSummary'         => self::ADMIN,
             'Sibooking\\Admin\\SettingsGroups'           => self::ADMIN, // Rentals > Settings: the grouped column of tabs (Option B)

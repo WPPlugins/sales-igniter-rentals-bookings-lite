@@ -1,0 +1,969 @@
+/*
+ * The Rentals navigation (Admin\Nav\Nav): the side column ("M1"), the top bar ("M3") and the
+ * tab strip they share. Loaded only on pages that are in the navigation. Logical properties
+ * only (RtlLayoutTest). No web fonts: WordPress's own system font stack.
+ *
+ * Layout per user (body classes): sibnav-both (column + bar), sibnav-m3 (bar), sibnav-m1
+ * (column), sibnav-rail (the column folded to icons). The column sits inside #wpcontent,
+ * next to WordPress's menu; #wpbody, the bar and the tabs move over by its width.
+ */
+
+body.sibnav {
+	--sibnav-colw: 256px;
+	--sibnav-pad: 20px;
+	--sibnav-ember: #C73E0C;
+	--sibnav-blush: #FFF1EB;
+	--sibnav-navy: #10243D;
+	--sibnav-ink: #111111;
+	--sibnav-text: #242424;
+	--sibnav-muted: #5B5F66;
+	--sibnav-line: #E4E9F0;
+	--sibnav-line-2: #EEF2F6;
+	--sibnav-bg: #F6F8FB;
+	--sibnav-field: #CBD5E1;
+	--sibnav-focus: #F85112;
+	--sibnav-bad-bg: #FCEDEB;
+	--sibnav-bad: #B3271F;
+	--sibnav-top: var(--wp-admin--admin-bar--height, 32px);
+}
+body.sibnav-m3,
+body.sibnav-m3.sibnav-rail {
+	--sibnav-colw: 0px;
+}
+body.sibnav-rail {
+	--sibnav-colw: 60px;
+}
+/* both bars below 1440px: the column folds to icons by itself, so the top bar keeps room for its search */
+@media screen and (max-width: 1439px) {
+	body.sibnav-both {
+		--sibnav-colw: 60px;
+	}
+}
+@media screen and (max-width: 1099px) {
+	body.sibnav-m1 {
+		--sibnav-colw: 60px;
+	}
+}
+
+body.sibnav #wpcontent {
+	position: relative;
+}
+body.sibnav #wpbody {
+	margin-inline-start: var(--sibnav-colw);
+}
+body.sibnav #wpfooter {
+	padding-inline-start: calc(20px + var(--sibnav-colw));
+}
+
+.sibnav-wrap {
+	display: flow-root; /* the tab header's top margin stays inside: the column does not move down */
+	color: var(--sibnav-text);
+	font-size: 14px;
+	line-height: 1.45;
+}
+.sibnav-wrap *,
+.sibnav-wrap *::before,
+.sibnav-wrap *::after {
+	box-sizing: border-box;
+}
+.sibnav-wrap a {
+	color: inherit;
+	text-decoration: none;
+}
+.sibnav-wrap a:focus,
+.sibnav-wrap button:focus {
+	box-shadow: none;
+	outline: none;
+}
+.sibnav-wrap a:focus-visible,
+.sibnav-wrap button:focus-visible,
+.sibnav-wrap input:focus-visible {
+	outline: 2px solid var(--sibnav-focus);
+	outline-offset: 2px;
+}
+.sibnav-ic {
+	flex: 0 0 auto;
+	display: block;
+}
+.sibnav-wrap ul,
+.sibnav-wrap p {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.sibnav-tile {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 auto;
+	width: 34px;
+	height: 34px;
+	border-radius: 10px;
+	background: var(--sibnav-navy);
+	color: #FFFFFF;
+}
+.sibnav-badge {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 20px;
+	height: 20px;
+	padding: 0 6px;
+	border-radius: 999px;
+	background: var(--sibnav-bad-bg);
+	color: var(--sibnav-bad);
+	font-size: 12px;
+	font-weight: 700;
+	line-height: 1;
+	flex: 0 0 auto;
+}
+.sibnav-wrap kbd {
+	font-family: inherit;
+	font-size: 11px;
+	font-weight: 600;
+	color: var(--sibnav-muted);
+	background: var(--sibnav-bg);
+	border: 1px solid var(--sibnav-line);
+	border-radius: 6px;
+	padding: 1px 6px;
+	margin: 0;
+	line-height: 1.5;
+}
+
+/* ------------------------------------------------------------------ buttons shared by both */
+
+.sibnav-new {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	height: 40px;
+	padding: 0 16px;
+	border-radius: 10px;
+	background: var(--sibnav-ember);
+	color: #FFFFFF !important;
+	font-weight: 600;
+	white-space: nowrap;
+}
+.sibnav-new:hover {
+	background: #A8340A;
+}
+.sibnav-ib {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	min-width: 32px;
+	height: 32px;
+	padding: 0 6px;
+	border: 0;
+	border-radius: 8px;
+	background: transparent;
+	color: var(--sibnav-muted);
+	font: inherit;
+	cursor: pointer;
+}
+.sibnav-ib:hover {
+	background: var(--sibnav-bg);
+	color: var(--sibnav-ink);
+}
+
+/* the search box (a plain form to the list page) */
+.sibnav-search {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	height: 40px;
+	padding-block: 0;
+	padding-inline: 12px 6px;
+	border: 1px solid var(--sibnav-field);
+	border-radius: 10px;
+	background: var(--sibnav-bg);
+	min-width: 0;
+}
+.sibnav-search:focus-within {
+	border-color: var(--sibnav-ember);
+	background: #FFFFFF;
+}
+.sibnav-search-ic {
+	color: var(--sibnav-muted);
+}
+.sibnav-search input[type="search"] {
+	flex: 1 1 auto;
+	min-width: 0;
+	height: 36px;
+	border: 0;
+	padding: 0;
+	background: transparent;
+	box-shadow: none;
+	font: inherit;
+	font-size: 14px;
+	color: var(--sibnav-ink);
+}
+.sibnav-search input[type="search"]:focus {
+	box-shadow: none;
+	outline: none;
+}
+.sibnav-kbd {
+	display: inline-flex;
+	gap: 3px;
+	border: 0;
+	padding: 2px;
+	background: transparent;
+	cursor: pointer;
+	border-radius: 6px;
+}
+.sibnav-kbd[hidden] {
+	display: none;
+}
+
+/* the layout switch: three small buttons */
+.sibnav-switch {
+	margin: 0;
+}
+.sibnav-switch-in {
+	display: inline-flex;
+	gap: 2px;
+	padding: 3px;
+	border-radius: 10px;
+	background: var(--sibnav-line-2);
+}
+.sibnav-sw {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 30px;
+	height: 28px;
+	border: 0;
+	border-radius: 7px;
+	background: transparent;
+	color: var(--sibnav-muted);
+	cursor: pointer;
+}
+.sibnav-sw:hover {
+	color: var(--sibnav-ink);
+}
+.sibnav-sw[aria-pressed="true"] {
+	background: #FFFFFF;
+	color: var(--sibnav-ember);
+	box-shadow: 0 1px 2px rgba(16, 36, 61, .1), 0 0 0 1px var(--sibnav-line);
+}
+
+/* ------------------------------------------------------------------ M1: the side column */
+
+.sibnav-col {
+	position: absolute;
+	inset-block: 0;
+	inset-inline-start: 0;
+	z-index: 20;
+	width: var(--sibnav-colw);
+	background: #FFFFFF;
+	border-inline-end: 1px solid var(--sibnav-line);
+}
+body.sibnav-m3 .sibnav-col {
+	display: none;
+}
+.sibnav-col-in {
+	position: sticky;
+	inset-block-start: var(--sibnav-top);
+	max-height: calc(100vh - var(--sibnav-top));
+	overflow-y: auto;
+	overflow-x: hidden;
+	padding: 14px 12px;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	scrollbar-width: thin;
+}
+.sibnav-col-head {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding-block: 2px 12px;
+	padding-inline: 4px 2px;
+	border-block-end: 1px solid var(--sibnav-line-2);
+	margin-block-end: 6px;
+}
+.sibnav-col-name {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	flex: 1 1 auto;
+}
+.sibnav-col-t {
+	font-weight: 700;
+	font-size: 15px;
+	color: var(--sibnav-ink);
+}
+.sibnav-col-d {
+	font-size: 12px;
+	color: var(--sibnav-muted);
+}
+.sibnav-fold-open,
+.sibnav-pages {
+	display: none;
+}
+.sibnav-col-tools {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin-block-end: 6px;
+}
+/* with the top bar on screen, its search and button are enough */
+body.sibnav-both .sibnav-col-tools {
+	display: none;
+}
+.sibnav-col-new {
+	width: 100%;
+}
+.sibnav-grp {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+.sibnav-gh {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 10px 10px 4px;
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--sibnav-muted);
+}
+.sibnav-list {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+.sibnav-item {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	padding: 8px 10px;
+	border-radius: 10px;
+	color: var(--sibnav-text);
+}
+.sibnav-item .sibnav-ic {
+	margin-block-start: 1px;
+	color: var(--sibnav-muted);
+}
+.sibnav-item:hover {
+	background: var(--sibnav-bg);
+	color: var(--sibnav-ink);
+}
+.sibnav-item[aria-current="page"] {
+	background: var(--sibnav-blush);
+}
+.sibnav-item[aria-current="page"] .sibnav-ic,
+.sibnav-item[aria-current="page"] .sibnav-lb-t {
+	color: var(--sibnav-ember);
+}
+.sibnav-lb {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	flex: 1 1 auto;
+}
+.sibnav-lb-t {
+	font-weight: 600;
+	color: var(--sibnav-text);
+}
+.sibnav-lb-d {
+	font-size: 12px;
+	color: var(--sibnav-muted);
+	line-height: 1.35;
+}
+.sibnav-col-foot {
+	margin-block-start: auto;
+	padding: 12px 6px 2px;
+	border-block-start: 1px solid var(--sibnav-line-2);
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+.sibnav-others {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+.sibnav-other {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 6px;
+	border-radius: 8px;
+	font-weight: 600;
+	color: var(--sibnav-text);
+}
+.sibnav-other:hover {
+	background: var(--sibnav-bg);
+}
+.sibnav-other .sibnav-ic {
+	color: var(--sibnav-muted);
+}
+.sibnav-hint {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	flex-wrap: wrap;
+	font-size: 12px;
+	color: var(--sibnav-muted);
+}
+.sibnav-hint span {
+	margin-inline-start: 4px;
+}
+/* the column's own switch only when the top bar is not on screen */
+body.sibnav-both .sibnav-switch-col,
+body.sibnav-m3 .sibnav-switch-col {
+	display: none;
+}
+
+/* the rail: icons only (folded by the user, or both bars on a narrower screen) */
+body.sibnav-rail .sibnav-col-in {
+	padding: 12px 8px;
+	align-items: center;
+}
+body.sibnav-rail .sibnav-col-head {
+	flex-direction: column;
+	padding: 0 0 10px;
+	gap: 8px;
+}
+body.sibnav-rail .sibnav-col-name,
+body.sibnav-rail .sibnav-col-tools,
+body.sibnav-rail .sibnav-gh span,
+body.sibnav-rail .sibnav-lb,
+body.sibnav-rail .sibnav-hint,
+body.sibnav-rail .sibnav-other span,
+body.sibnav-rail .sibnav-col-foot .sibnav-switch {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+body.sibnav-rail .sibnav-fold-close {
+	display: none;
+}
+body.sibnav-rail .sibnav-fold-open {
+	display: block;
+}
+body.sibnav-rail .sibnav-gh {
+	justify-content: center;
+	padding: 6px 0 2px;
+	border-block-start: 1px solid var(--sibnav-line-2);
+	margin-block-start: 4px;
+	width: 40px;
+}
+body.sibnav-rail .sibnav-item {
+	position: relative;
+	justify-content: center;
+	width: 42px;
+	padding: 10px 0;
+}
+body.sibnav-rail .sibnav-item .sibnav-badge {
+	position: absolute;
+	inset-block-start: 2px;
+	inset-inline-end: 0;
+	min-width: 16px;
+	height: 16px;
+	font-size: 10px;
+	padding: 0 4px;
+}
+body.sibnav-rail .sibnav-col-foot {
+	padding: 10px 0 2px;
+	align-items: center;
+}
+@media screen and (max-width: 1439px) {
+	body.sibnav-both .sibnav-col-in {
+		padding: 12px 8px;
+		align-items: center;
+	}
+	body.sibnav-both .sibnav-col-head {
+		flex-direction: column;
+		padding: 0 0 10px;
+		gap: 8px;
+	}
+	body.sibnav-both .sibnav-col-name,
+	body.sibnav-both .sibnav-gh span,
+	body.sibnav-both .sibnav-lb,
+	body.sibnav-both .sibnav-hint,
+	body.sibnav-both .sibnav-other span,
+	body.sibnav-both .sibnav-fold {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+	body.sibnav-both .sibnav-gh {
+		justify-content: center;
+		padding: 6px 0 2px;
+		border-block-start: 1px solid var(--sibnav-line-2);
+		margin-block-start: 4px;
+		width: 40px;
+	}
+	body.sibnav-both .sibnav-item {
+		position: relative;
+		justify-content: center;
+		width: 42px;
+		padding: 10px 0;
+	}
+	body.sibnav-both .sibnav-item .sibnav-badge {
+		position: absolute;
+		inset-block-start: 2px;
+		inset-inline-end: 0;
+		min-width: 16px;
+		height: 16px;
+		font-size: 10px;
+		padding: 0 4px;
+	}
+	body.sibnav-both .sibnav-col-foot {
+		padding: 10px 0 2px;
+		align-items: center;
+	}
+}
+@media screen and (max-width: 1099px) {
+	body.sibnav-m1 .sibnav-col-in {
+		padding: 12px 8px;
+		align-items: center;
+	}
+	body.sibnav-m1 .sibnav-col-head {
+		flex-direction: column;
+		padding: 0 0 10px;
+		gap: 8px;
+	}
+	body.sibnav-m1 .sibnav-col-name,
+	body.sibnav-m1 .sibnav-col-tools,
+	body.sibnav-m1 .sibnav-gh span,
+	body.sibnav-m1 .sibnav-lb,
+	body.sibnav-m1 .sibnav-hint,
+	body.sibnav-m1 .sibnav-other span,
+	body.sibnav-m1 .sibnav-fold,
+	body.sibnav-m1 .sibnav-col-foot .sibnav-switch {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+	body.sibnav-m1 .sibnav-gh {
+		justify-content: center;
+		padding: 6px 0 2px;
+		border-block-start: 1px solid var(--sibnav-line-2);
+		margin-block-start: 4px;
+		width: 40px;
+	}
+	body.sibnav-m1 .sibnav-item {
+		position: relative;
+		justify-content: center;
+		width: 42px;
+		padding: 10px 0;
+	}
+	body.sibnav-m1 .sibnav-item .sibnav-badge {
+		position: absolute;
+		inset-block-start: 2px;
+		inset-inline-end: 0;
+		min-width: 16px;
+		height: 16px;
+		font-size: 10px;
+		padding: 0 4px;
+	}
+	body.sibnav-m1 .sibnav-col-foot {
+		padding: 10px 0 2px;
+		align-items: center;
+	}
+}
+
+/* ------------------------------------------------------------------ M3: the top bar */
+
+.sibnav-bar {
+	position: relative;
+	z-index: 30;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 10px;
+	padding: 10px 24px;
+	margin-inline-start: calc(var(--sibnav-colw) - var(--sibnav-pad));
+	background: #FFFFFF;
+	border-block-end: 1px solid var(--sibnav-line);
+}
+body.sibnav-m1 .sibnav-bar {
+	display: none;
+}
+.sibnav-brand {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	margin-inline-end: 8px;
+	font-weight: 700;
+	font-size: 16px;
+	color: var(--sibnav-ink) !important;
+}
+.sibnav-topnav {
+	flex: 0 0 auto;
+}
+.sibnav-top {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 2px;
+}
+/* one row on a desktop screen: the search box gives up width before anything wraps */
+@media screen and (min-width: 783px) {
+	.sibnav-bar,
+	.sibnav-top {
+		flex-wrap: nowrap;
+	}
+	.sibnav-bar-end {
+		flex: 1 1 auto;
+		justify-content: flex-end;
+		min-width: 0;
+	}
+	.sibnav-bar .sibnav-search {
+		flex: 0 1 300px;
+		min-width: 120px;
+	}
+}
+.sibnav-dd {
+	position: relative;
+}
+.sibnav-tn {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	height: 40px;
+	padding: 0 12px;
+	border: 0;
+	border-radius: 10px;
+	background: transparent;
+	color: var(--sibnav-text);
+	font: inherit;
+	font-size: 14px;
+	font-weight: 600;
+	white-space: nowrap;
+	cursor: pointer;
+}
+.sibnav-tn .sibnav-ic {
+	color: var(--sibnav-muted);
+}
+.sibnav-tn:hover,
+.sibnav-tn[aria-expanded="true"] {
+	background: var(--sibnav-line-2);
+	color: var(--sibnav-ink);
+}
+.sibnav-tn[aria-current="page"],
+.sibnav-tn.is-here {
+	background: var(--sibnav-blush);
+	color: var(--sibnav-ember);
+}
+.sibnav-tn[aria-current="page"] .sibnav-ic,
+.sibnav-tn.is-here .sibnav-ic {
+	color: var(--sibnav-ember);
+}
+.sibnav-dot {
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: var(--sibnav-bad);
+}
+.sibnav-chev {
+	transition: transform .15s;
+}
+.sibnav-tn[aria-expanded="true"] .sibnav-chev {
+	transform: rotate(180deg);
+}
+.sibnav-panel {
+	position: absolute;
+	inset-block-start: calc(100% + 8px);
+	inset-inline-start: 0;
+	z-index: 40;
+	width: 400px;
+	max-width: calc(100vw - 32px);
+	padding: 10px;
+	background: #FFFFFF;
+	border: 1px solid var(--sibnav-line);
+	border-radius: 14px;
+	box-shadow: 0 16px 40px rgba(16, 36, 61, .14), 0 2px 6px rgba(16, 36, 61, .06);
+}
+.sibnav-panel[hidden] {
+	display: none;
+}
+.sibnav-panel-cap {
+	display: flex !important;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 10px 8px !important;
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--sibnav-muted);
+}
+.sibnav-ddi {
+	display: flex;
+	align-items: flex-start;
+	gap: 12px;
+	padding: 10px;
+	border-radius: 10px;
+	color: var(--sibnav-text);
+}
+.sibnav-ddi:hover,
+.sibnav-ddi:focus-visible {
+	background: var(--sibnav-bg);
+}
+.sibnav-ddi[aria-current="page"] {
+	background: var(--sibnav-blush);
+}
+.sibnav-ddi .sibnav-tile {
+	width: 36px;
+	height: 36px;
+	background: var(--sibnav-blush);
+	color: var(--sibnav-ember);
+}
+.sibnav-ddi .sibnav-lb-t {
+	color: var(--sibnav-ink);
+}
+.sibnav-ddi .sibnav-lb-d {
+	font-size: 13px;
+}
+.sibnav-bar-end {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-inline-start: auto;
+}
+/* with the column on screen, it already names the menu */
+body.sibnav-both .sibnav-brand {
+	display: none;
+}
+body.sibnav-both .sibnav-bar {
+	padding-inline: 16px;
+}
+@media screen and (max-width: 1279px) {
+	.sibnav-tn {
+		padding: 0 10px;
+	}
+	/* the icon is enough here: the link keeps its name (aria-label) and its title */
+	.sibnav-bar .sibnav-new {
+		width: 40px;
+		padding: 0;
+	}
+	.sibnav-bar .sibnav-new span {
+		display: none;
+	}
+}
+@media screen and (max-width: 1099px) {
+	.sibnav-tn > .sibnav-ic {
+		display: none;
+	}
+	.sibnav-tn {
+		padding: 0 8px;
+	}
+}
+
+/* ------------------------------------------------------------------ the tab strip (both) */
+
+.sibnav-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px 20px;
+	margin-block: 18px 0;
+	margin-inline: calc(var(--sibnav-colw) + 2px) 20px;
+}
+.sibnav-head-t {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-width: 0;
+}
+.sibnav-head .sibnav-tile {
+	background: var(--sibnav-blush);
+	color: var(--sibnav-ember);
+	width: 40px;
+	height: 40px;
+	border-radius: 12px;
+}
+.sibnav-head-txt {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+.sibnav-crumb {
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--sibnav-muted);
+}
+.sibnav-head-d {
+	font-size: 14px;
+	color: var(--sibnav-text);
+}
+.sibnav-tabs {
+	/* relative: the scroller holds its tabs' screen-reader text too, or that text widens the page */
+	position: relative;
+	max-width: 100%;
+	overflow-x: auto;
+	scrollbar-width: thin;
+}
+.sibnav-tabs ul {
+	display: flex !important;
+	gap: 4px;
+	padding: 4px !important;
+	background: var(--sibnav-line-2);
+	border-radius: 12px;
+	width: max-content;
+}
+.sibnav-tab {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	padding: 7px 13px;
+	border-radius: 8px;
+	color: var(--sibnav-muted) !important;
+	font-weight: 600;
+	white-space: nowrap;
+}
+.sibnav-tab:hover {
+	color: var(--sibnav-ink) !important;
+}
+.sibnav-tab[aria-current="page"] {
+	background: #FFFFFF;
+	color: var(--sibnav-ink) !important;
+	box-shadow: 0 1px 2px rgba(16, 36, 61, .08), 0 0 0 1px var(--sibnav-line);
+}
+.sibnav-tab[aria-current="page"] .sibnav-ic {
+	color: var(--sibnav-ember);
+}
+.sibnav-ext {
+	opacity: .7;
+}
+
+/* ------------------------------------------------------------------ phones and small tablets */
+
+@media screen and (max-width: 782px) {
+	body.sibnav {
+		--sibnav-colw: 0px;
+		--sibnav-pad: 10px;
+	}
+	body.sibnav #wpfooter {
+		padding-inline-start: 10px;
+	}
+	.sibnav-col {
+		position: static;
+		width: auto;
+		margin-inline: calc(-1 * var(--sibnav-pad)) 0;
+		border-inline-end: 0;
+		border-block-end: 1px solid var(--sibnav-line);
+	}
+	.sibnav-col-in {
+		position: static;
+		max-height: none;
+		overflow: visible;
+		padding: 10px 12px;
+	}
+	.sibnav-col-head {
+		border-block-end: 0;
+		padding: 0;
+		margin: 0;
+	}
+	.sibnav-fold {
+		display: none !important;
+	}
+	.sibnav-pages {
+		display: inline-flex;
+		height: 40px;
+		padding: 0 12px;
+		border: 1px solid var(--sibnav-field);
+		font-weight: 600;
+		color: var(--sibnav-text);
+	}
+	.sibnav-pages[aria-expanded="true"] .sibnav-ic {
+		transform: rotate(180deg);
+	}
+	/* body.js is set by WordPress before the page is drawn: the list starts closed, nothing jumps */
+	body.js .sibnav-col-list,
+	body.js .sibnav-col-foot {
+		display: none;
+	}
+	body.js .sibnav-col.is-open .sibnav-col-list,
+	body.js .sibnav-col.is-open .sibnav-col-foot {
+		display: flex;
+		flex-direction: column;
+	}
+	body.no-js .sibnav-pages {
+		display: none;
+	}
+	.sibnav-item,
+	.sibnav-ddi,
+	.sibnav-other {
+		min-height: 44px;
+	}
+	.sibnav-bar {
+		padding: 10px 12px;
+	}
+	.sibnav-topnav {
+		order: 3;
+		flex: 1 1 100%;
+	}
+	.sibnav-dd {
+		position: static;
+	}
+	.sibnav-panel {
+		inset-inline: 0;
+		width: auto;
+		max-width: none;
+		inset-block-start: auto;
+		margin-block-start: 6px;
+	}
+	.sibnav-bar-end {
+		flex: 1 1 auto;
+		justify-content: flex-end;
+	}
+	.sibnav-bar .sibnav-search {
+		width: auto;
+		flex: 1 1 140px;
+	}
+	.sibnav-bar .sibnav-switch,
+	.sibnav-kbd {
+		display: none !important;
+	}
+	.sibnav-new span {
+		display: none;
+	}
+	.sibnav-col-tools .sibnav-new span {
+		display: inline;
+	}
+	.sibnav-new {
+		padding: 0 12px;
+	}
+	.sibnav-head {
+		margin-inline: 0 10px;
+	}
+	/* the side column says it all on a phone: one list */
+	body.sibnav-both .sibnav-col-tools {
+		display: none;
+	}
+}
+@media screen and (max-width: 600px) {
+	/* WordPress pins the toolbar out of the flow here and pads #wpbody instead */
+	body.sibnav .sibnav-wrap {
+		padding-block-start: 46px;
+	}
+	body.sibnav #wpbody {
+		padding-block-start: 0;
+	}
+}
+
+/* ------------------------------------------------------------------ pages under the navigation */
+
+/* the column narrows the page: a wide list scrolls inside its panel instead of being cut off */
+body.sibnav .sib-panel {
+	overflow-x: auto;
+}
+/* the settings panel stays a clip box: its tab column and save bar are sticky */
+body.sibnav .acf-settings-wrap .sib-panel {
+	overflow: clip;
+}

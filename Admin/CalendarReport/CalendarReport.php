@@ -91,14 +91,11 @@ $sibooking_ics_reset = \Sibooking\Includes\CsvIcsExport::can_reset();
                     <?php esc_html_e('Filters','sales-igniter-rentals-bookings-lite') ?>
                 </button>
                 <span class="sib-grow"></span>
-                <span class="sib-ics">
-                    <span class="sib-lbl"><?php esc_html_e('ICS feed','sales-igniter-rentals-bookings-lite') ?></span>
-                    <input id="icsurl" type="text" dir="ltr" readonly value="<?php echo esc_url( $sibooking_ics_url ); ?>" aria-label="<?php esc_attr_e('ICS subscription URL', 'sales-igniter-rentals-bookings-lite') ?>">
-                    <button type="button" class="icsurlbtn" data-clipboard-target="#icsurl"><?php esc_html_e('Copy','sales-igniter-rentals-bookings-lite') ?></button>
-                    <?php if ( $sibooking_ics_reset ) : ?>
-                    <button type="submit" form="sib-ics-reset" data-sib-ics-reset><?php esc_html_e( 'Reset link', 'sales-igniter-rentals-bookings-lite' ); ?></button>
-                    <?php endif; ?>
-                </span>
+                <?php // the feed's link sits in a dialog: a button here, the details only when asked for ?>
+                <button type="button" class="sib-btn" id="sib-ics-open" aria-haspopup="dialog" aria-controls="sib-ics-dialog">
+                    <?php echo \Sibooking\Admin\Nav\Icons::svg( 'calendar', 14 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG markup ?>
+                    <?php esc_html_e( 'ICS feed', 'sales-igniter-rentals-bookings-lite' ); ?>
+                </button>
             </div>
 
             <div class="sib-filters">
@@ -130,7 +127,37 @@ $sibooking_ics_reset = \Sibooking\Includes\CsvIcsExport::can_reset();
                 <?php endforeach; ?>
                 <span><?php esc_html_e('Click a day to list the orders','sales-igniter-rentals-bookings-lite') ?></span>
             </div>
-            <p class="sib-ics-help"><?php esc_html_e( 'ICS feed: subscribe to it in Google Calendar, Outlook or Apple Calendar. Anyone with the link can read your bookings; Reset link makes a new one.', 'sales-igniter-rentals-bookings-lite' ); ?></p>
         </div>
     </div>
+
+    <dialog class="sib-dialog" id="sib-ics-dialog" aria-labelledby="sib-ics-title" aria-describedby="sib-ics-desc">
+        <div class="sib-dialog-in">
+            <div class="sib-dialog-head">
+                <h2 id="sib-ics-title"><?php esc_html_e( 'ICS feed', 'sales-igniter-rentals-bookings-lite' ); ?></h2>
+                <button type="button" class="sib-dialog-x" data-sib-dialog-close aria-label="<?php esc_attr_e( 'Close', 'sales-igniter-rentals-bookings-lite' ); ?>"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="sib-dialog-body">
+                <p class="sib-ics-help" id="sib-ics-desc"><?php esc_html_e( 'Subscribe to this link in Google Calendar, Outlook or Apple Calendar to see your bookings there. Anyone with the link can read your bookings; Reset link makes a new one.', 'sales-igniter-rentals-bookings-lite' ); ?></p>
+                <label class="sib-ics-label" for="icsurl"><?php esc_html_e( 'Feed link', 'sales-igniter-rentals-bookings-lite' ); ?></label>
+                <span class="sib-ics">
+                    <input id="icsurl" type="text" dir="ltr" readonly autofocus value="<?php echo esc_url( $sibooking_ics_url ); ?>">
+                    <button type="button" class="icsurlbtn" data-clipboard-target="#icsurl"><?php esc_html_e( 'Copy', 'sales-igniter-rentals-bookings-lite' ); ?></button>
+                    <?php if ( $sibooking_ics_reset ) : ?>
+                    <button type="submit" form="sib-ics-reset" data-sib-ics-reset><?php esc_html_e( 'Reset link', 'sales-igniter-rentals-bookings-lite' ); ?></button>
+                    <?php endif; ?>
+                </span>
+                <p class="sib-ics-status" role="status" aria-live="polite"></p>
+                <h3 class="sib-ics-how"><?php esc_html_e( 'How to subscribe', 'sales-igniter-rentals-bookings-lite' ); ?></h3>
+                <ul class="sib-ics-steps">
+                    <li><strong><?php esc_html_e( 'Google Calendar', 'sales-igniter-rentals-bookings-lite' ); ?></strong> <?php esc_html_e( 'Other calendars, +, From URL: paste the link.', 'sales-igniter-rentals-bookings-lite' ); ?></li>
+                    <li><strong><?php esc_html_e( 'Outlook', 'sales-igniter-rentals-bookings-lite' ); ?></strong> <?php esc_html_e( 'Add calendar, Subscribe from web: paste the link.', 'sales-igniter-rentals-bookings-lite' ); ?></li>
+                    <li><strong><?php esc_html_e( 'Apple Calendar', 'sales-igniter-rentals-bookings-lite' ); ?></strong> <?php esc_html_e( 'File, New Calendar Subscription: paste the link.', 'sales-igniter-rentals-bookings-lite' ); ?></li>
+                </ul>
+                <p class="sib-ics-note"><?php esc_html_e( 'Calendars fetch the feed on their own schedule, so a new booking can take a few hours to show there.', 'sales-igniter-rentals-bookings-lite' ); ?></p>
+            </div>
+            <div class="sib-dialog-foot">
+                <button type="button" class="sib-btn" data-sib-dialog-close><?php esc_html_e( 'Close', 'sales-igniter-rentals-bookings-lite' ); ?></button>
+            </div>
+        </div>
+    </dialog>
 </div>

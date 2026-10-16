@@ -57,7 +57,24 @@ class SettingsSearch {
             'query'     => self::QUERY,
             'minLength' => self::MIN_LENGTH,
             'pages'     => self::index( $page ),
+            'place'     => self::in_column() ? 'column' : 'top',
         ] );
+    }
+
+    /**
+     * Whether the search box sits at the top of the settings' tab column (Rentals > Settings)
+     * instead of in the page's title row, at the top of the page (the default).
+     */
+    public static function in_column() {
+        /**
+         * Whether the settings search box sits at the top of the tab column on Rentals > Settings,
+         * where it was until 1.0.18, instead of in the title row at the top of the page.
+         *
+         * @since 1.0.18
+         *
+         * @param bool $in_column false: the top of the page
+         */
+        return (bool) apply_filters( 'sibooking_settings_search_in_column', false );
     }
 
     /**
