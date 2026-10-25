@@ -430,8 +430,8 @@ class AdminOrderDates {
 
     public function uses_time( $product_id ) {
         /**
-         * Whether the order screen's date editor (and Api::moveRentalLine()) reads and keeps the
-         * times of a product's lines. Default: whether its rental type asks the shopper for a time.
+         * Whether the order screen's date editor, Api::moveRentalLine() and the cart's duration
+         * keep the times of a product's lines. Default: whether its rental type asks the shopper for a time.
          * A type whose times come from somewhere else (set departures) answers true.
          *
          * @since 1.0.17

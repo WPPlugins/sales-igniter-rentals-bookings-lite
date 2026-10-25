@@ -23,7 +23,7 @@ final class Spec
      */
     public const VERSION = '2.8';
     /** The package release (semver, tagged without a "v"). */
-    public const PACKAGE = '1.9.0';
+    public const PACKAGE = '1.10.0';
     /** The snapshot format. */
     public const SNAPSHOT = 1;
     /**

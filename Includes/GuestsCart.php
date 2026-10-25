@@ -25,6 +25,8 @@ class GuestsCart {
 		add_filter( 'woocommerce_add_to_cart_quantity', [ $this, 'seats_as_quantity' ], 10, 3 );
 		add_filter( 'woocommerce_update_cart_validation', [ $this, 'validate_cart_update' ], 10, 4 );
 		add_filter( 'woocommerce_cart_item_quantity', [ $this, 'fixed_quantity_html' ], 10, 3 );
+		add_filter( 'woocommerce_checkout_cart_item_quantity', [ $this, 'checkout_quantity_html' ], 10, 3 );
+		add_filter( 'woocommerce_widget_cart_item_quantity', [ $this, 'widget_quantity_html' ], 10, 3 );
 		add_filter( 'woocommerce_store_api_product_quantity_editable', [ $this, 'store_api_editable' ], 10, 3 );
 		add_filter( 'woocommerce_store_api_product_quantity_minimum', [ $this, 'store_api_minimum' ], 10, 3 );
 		add_filter( 'woocommerce_cart_item_price', [ $this, 'price_breakdown_html' ], 20, 3 );
@@ -162,8 +164,35 @@ class GuestsCart {
 			return $html;
 		}
 		$qty = (int) ( $cartItem['quantity'] ?? 1 );
-		return '<span class="sib-seats">' . esc_html( (string) $qty ) . '</span>'
+		return '<span class="sib-seats">' . esc_html( $this->seat_label( $qty ) ) . '</span>'
 			. '<input type="hidden" name="cart[' . esc_attr( $cartItemKey ) . '][qty]" value="' . esc_attr( (string) $qty ) . '" />';
+	}
+
+	/** The classic checkout and mini-cart label their quantity as seats, not extra bookings. */
+	public function checkout_quantity_html( $html, $cartItem, $cartItemKey = '' ) {
+		$qty = $this->person_quantity( $cartItem );
+		return null === $qty ? $html : '<strong class="product-quantity">' . esc_html( $this->seat_label( $qty ) ) . '</strong>';
+	}
+
+	public function widget_quantity_html( $html, $cartItem, $cartItemKey = '' ) {
+		$qty = $this->person_quantity( $cartItem );
+		if ( null === $qty || empty( $cartItem['data'] ) || ! $cartItem['data'] instanceof \WC_Product || ! WC()->cart ) {
+			return $html;
+		}
+		return '<span class="quantity">' . esc_html( $this->seat_label( $qty ) ) . ' &times; ' . wp_kses_post( WC()->cart->get_product_price( $cartItem['data'] ) ) . '</span>';
+	}
+
+	private function person_quantity( $cartItem ) {
+		if ( ! is_array( $cartItem ) || ! Guests::fromCartItem( $cartItem ) ) {
+			return null;
+		}
+		$id = ! empty( $cartItem['variation_id'] ) ? $cartItem['variation_id'] : ( $cartItem['product_id'] ?? 0 );
+		return Guests::MODE_PERSON === Guests::mode( $id ) ? (int) ( $cartItem['quantity'] ?? 1 ) : null;
+	}
+
+	private function seat_label( $quantity ) {
+		/* translators: %d: number of seated guests */
+		return sprintf( _n( '%d seat', '%d seats', $quantity, 'sales-igniter-rentals-bookings-lite' ), $quantity );
 	}
 
 	/** Block cart: a person-mode line's quantity cannot be edited. */

@@ -606,7 +606,7 @@ class DatesCart {
         }
         $productId = (int) ($cart_item['product_id'] ?? 0);
         $pid       = !empty($cart_item['variation_id']) ? (int) $cart_item['variation_id'] : $productId;
-        $useTime   = $productId && \Sibooking\Model\RentalTypes::usesTime(\Sibooking\Model\RentalTypes::of($productId));
+        $useTime   = $productId && (new AdminOrderDates())->uses_time($productId);
         // a stay of nights has its own "Nights" row (Includes\Stays::cart_dates())
         $length    = $pid && \Sibooking\Model\Stay::nightly($pid) ? '' : AdminOrderDates::lengthText($from, $to, $useTime, $productId);
         /**

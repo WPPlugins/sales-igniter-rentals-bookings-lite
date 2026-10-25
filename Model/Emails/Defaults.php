@@ -68,6 +68,7 @@ class Defaults {
 		'fr_FR', 'de_DE', 'es_ES', 'it_IT', 'nl_NL', 'pt_BR', 'pt_PT',
 		'zh_CN', 'hi_IN', 'ar', 'ru_RU', 'tr_TR', 'ro_RO',
 		'pl_PL', 'ja', 'ko_KR',
+		'sv_SE', 'da_DK', 'fi', 'el', 'cs_CZ',
 		'de_CH', 'fr_CH', 'it_CH',
 	];
 
