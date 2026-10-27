@@ -39,6 +39,7 @@ class ComposerStaticInitbf19b7fa29a9ed7d851d60c7667acd6a
         'Sibooking\\Admin\\RemindersSummary' => __DIR__ . '/../..' . '/Admin/RemindersSummary.php',
         'Sibooking\\Admin\\SettingsGroups' => __DIR__ . '/../..' . '/Admin/SettingsGroups.php',
         'Sibooking\\Admin\\SettingsSearch' => __DIR__ . '/../..' . '/Admin/SettingsSearch.php',
+        'Sibooking\\Admin\\TextTab' => __DIR__ . '/../..' . '/Admin/TextTab.php',
         'Sibooking\\Admin\\Ui\\Format' => __DIR__ . '/../..' . '/Admin/Ui/Format.php',
         'Sibooking\\Admin\\Ui\\ListShell' => __DIR__ . '/../..' . '/Admin/Ui/ListShell.php',
         'Sibooking\\Admin\\Upgrade' => __DIR__ . '/../..' . '/Admin/Upgrade.php',

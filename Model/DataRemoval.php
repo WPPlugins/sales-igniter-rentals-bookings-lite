@@ -151,6 +151,25 @@ final class DataRemoval {
     }
 
     /**
+     * Whether the shop's wording (Settings > Text) may go with the base data: the text library is shared with the
+     * standalone add-ons, so it stays while another installed plugin carries a copy of it.
+     *
+     * @param string $pluginDir WP_PLUGIN_DIR (a test passes its own)
+     * @return bool
+     */
+    public static function textDataMayGo( $pluginDir = null ) {
+        $pluginDir = rtrim( null === $pluginDir ? WP_PLUGIN_DIR : $pluginDir, '/' );
+        $own       = realpath( SIBOOKING_PLUGIN_ROOT );
+        foreach ( (array) glob( $pluginDir . '/*/vendor-prefixed/salesigniter/text-overrides/load.php' ) as $copy ) {
+            $root = realpath( dirname( $copy, 4 ) );
+            if ( $root && $root !== $own && false === strpos( (string) $own, $root . '/' ) ) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * What uninstall.php runs, per site of a network.
      *
      * @param string $deleting 'lite' (this plugin) | 'bundle' (a plugin carrying a copy of it)
@@ -211,7 +230,12 @@ final class DataRemoval {
         }
         if ( ! empty( $what['base'] ) ) {
             // options: the plugin's own, its ACF settings, the reminder emails' settings, transients
-            foreach ( [ 'sibooking\_%', 'sibookinglite\_%', 'options\_sibooking\_%', '\_options\_sibooking\_%', 'woocommerce\_sibooking\_%', '\_transient\_sibooking%', '\_transient\_timeout\_sibooking%', '\_site\_transient\_sibooking%', '\_site\_transient\_timeout\_sibooking%', '\_transient\_sibookinglite%', '\_transient\_timeout\_sibookinglite%' ] as $like ) {
+            $option_likes = [ 'sibooking\_%', 'sibookinglite\_%', 'options\_sibooking\_%', '\_options\_sibooking\_%', 'woocommerce\_sibooking\_%', '\_transient\_sibooking%', '\_transient\_timeout\_sibooking%', '\_site\_transient\_sibooking%', '\_site\_transient\_timeout\_sibooking%', '\_transient\_sibookinglite%', '\_transient\_timeout\_sibookinglite%' ];
+            // the shop's own wording (Settings > Text): only when no other plugin carries a copy of the text library
+            if ( self::textDataMayGo() ) {
+                $option_likes[] = 'salesigniter\_text\_%';
+            }
+            foreach ( $option_likes as $like ) {
                 $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE option_name LIKE %s', $t['options'], $like ) );
             }
             // product rental fields (ACF stores the value under the name and a key reference under _name)

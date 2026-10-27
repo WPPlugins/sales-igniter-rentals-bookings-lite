@@ -4,7 +4,7 @@ Tags: woocommerce rental, rental booking, booking calendar, equipment rental, re
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.0.20
+Stable tag: 1.0.21
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -31,6 +31,7 @@ Everything in this plugin works with no time limit and no licence key. It is use
 * **Calendar Styler**: four looks (Airy, Card, Bold, Classic), your own accent colour, corner radius, slot interval, editable labels, price per day and units left inside each day
 * A **global availability calendar shortcode** for category pages and the homepage
 * **Follows the site language** and start of week, right-to-left included
+* **Your own wording** on Rentals › Settings › Text: search every word customers see (calendar, cart and checkout, emails, My Account), type your own, and each language keeps its own wording
 
 **Real inventory**
 
@@ -92,7 +93,7 @@ Support for Lite is on the WordPress.org forum.
 
 = Languages =
 
-The plugin is fully translatable, the calendar's own texts and the reminder emails included, and lays the admin and the booking calendar out right to left for right-to-left languages. Translations come from [translate.wordpress.org](https://translate.wordpress.org/projects/wp-plugins/sales-igniter-rentals-bookings-lite/). Translation files made for the standalone Sales Igniter Bookings & Tours plugin (text domain sibooking) keep working.
+The plugin is fully translatable, the calendar's own texts and the reminder emails included, and lays the admin and the booking calendar out right to left for right-to-left languages. Translations come from [translate.wordpress.org](https://translate.wordpress.org/projects/wp-plugins/sales-igniter-rentals-bookings-lite/). To change the wording without translating, use Rentals › Settings › Text. Translation files made for the standalone Sales Igniter Bookings & Tours plugin (text domain sibooking) keep working.
 
 == External services ==
 
@@ -156,6 +157,10 @@ No, and it cannot end on one either, but it can run through one. A weekend closu
 
 Yes. Set the product to Date and Time and enter an hourly price. Customers pick a start and end time from the slot grid, and hours inside an existing booking or its turnaround are greyed out.
 
+= How do I change the wording customers see? =
+
+Go to Rentals › Settings › Text. Search for the words, for example "select your dates", and type your own wording in the box next to them. Leave a box empty to keep the default. It works for the booking calendar, the cart and checkout and the emails, and each language keeps its own wording. Export and Import copy your wording to another site. Step by step, with screenshots: [Adjusting site text](https://rentalbookingsoftware.com/docs/adjusting-site-text/).
+
 = Where do I report a bug or ask for a feature? =
 
 Bugs go to the WordPress.org support forum. Feature requests go to the [feature requests and roadmap page](https://rentalbookingsoftware.com/woocommerce-rental-feature-requests/), where you can vote on what others have asked for.
@@ -181,8 +186,8 @@ Bugs go to the WordPress.org support forum. Feature requests go to the [feature 
 
 == Changelog ==
 
-= 1.0.20 =
-* Improved: person-priced quantities read "3 seats" in the classic cart, checkout and mini-cart, and a two-hour preset booking reads "2 hours" in the cart. Pricing engine 1.10.0, no price changes. [Full changelog](https://rentalbookingsoftware.com/docs/lite-changelog/)
+= 1.0.21 =
+* New: Rentals > Settings > Text: search the wording customers see (calendar, cart and checkout, emails, My Account), type your own, and each language keeps its own wording. [Full changelog](https://rentalbookingsoftware.com/docs/lite-changelog/)
 
 == Upgrade Notice ==
 

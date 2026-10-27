@@ -54,6 +54,7 @@ final class Services {
 
             // everywhere
             'Sibooking\\Admin\\CalendarStyler'           => self::ALL, // its live preview is a storefront URL
+            'Sibooking\\Admin\\TextTab'                  => self::ALL, // Rentals > Settings > Text: hosts the text library; its REST capability and the cache key are needed everywhere
             'Sibooking\\Admin\\EmailSettings'            => self::ALL, // the emails' ACF bridge, read from cron
             'Sibooking\\Ajax\\Calendar'                  => self::ALL,
             'Sibooking\\Ajax\\CalendarGlobal'            => self::ALL,

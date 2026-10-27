@@ -2,14 +2,14 @@
 # This file is distributed under the GPL-2.0+.
 msgid ""
 msgstr ""
-"Project-Id-Version: Sales Igniter Rentals & Bookings Lite 1.0.19\n"
+"Project-Id-Version: Sales Igniter Rentals & Bookings Lite 1.0.21\n"
 "Report-Msgid-Bugs-To: https://rentalbookingsoftware.com/support/\n"
 "Last-Translator: Sales Igniter <support@rentalbookingsoftware.com>\n"
 "Language-Team: Sales Igniter <support@rentalbookingsoftware.com>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-10-25T09:45:33+05:45\n"
+"POT-Creation-Date: 2026-10-27T07:46:54+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: sales-igniter-rentals-bookings-lite\n"
@@ -196,6 +196,7 @@ msgid "Add booking"
 msgstr ""
 
 #: Admin/Bookings/Bookings.php:69
+#: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:117
 msgid "All"
 msgstr ""
 
@@ -593,6 +594,7 @@ msgstr ""
 #. translators: %d: number of settings
 #: Admin/CalendarStyler.php:109
 #: Admin/CalendarStyler.php:414
+#: Admin/TextTab.php:58
 #: Model/Kits/Importer.php:198
 #: Model/Kits/Importer.php:200
 #: Model/Kits/Remover.php:48
@@ -752,56 +754,61 @@ msgstr ""
 msgid "Shown on the progress legend, the field labels and the calendar headings. Leave a field empty to keep the default. With WPML String Translation or Polylang the texts are registered under the \"sibooking\" domain, so they can be translated per language."
 msgstr ""
 
-#: Admin/CalendarStyler.php:590
+#: Admin/CalendarStyler.php:585
+msgid "More text on the product page…"
+msgstr ""
+
+#: Admin/CalendarStyler.php:593
+#: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:136
 msgid "Save changes"
 msgstr ""
 
-#: Admin/CalendarStyler.php:591
+#: Admin/CalendarStyler.php:594
 msgid "Reset to defaults"
 msgstr ""
 
-#: Admin/CalendarStyler.php:598
+#: Admin/CalendarStyler.php:601
 msgid "Live preview"
 msgstr ""
 
-#: Admin/CalendarStyler.php:599
+#: Admin/CalendarStyler.php:602
 msgid "Preview width"
 msgstr ""
 
-#: Admin/CalendarStyler.php:600
+#: Admin/CalendarStyler.php:603
 msgid "Product column"
 msgstr ""
 
-#: Admin/CalendarStyler.php:601
+#: Admin/CalendarStyler.php:604
 msgid "Phone"
 msgstr ""
 
-#: Admin/CalendarStyler.php:602
+#: Admin/CalendarStyler.php:605
 msgid "Wide"
 msgstr ""
 
-#: Admin/CalendarStyler.php:606
-#: Admin/CalendarStyler.php:760
+#: Admin/CalendarStyler.php:609
+#: Admin/CalendarStyler.php:763
 msgid "Calendar preview"
 msgstr ""
 
-#: Admin/CalendarStyler.php:608
+#: Admin/CalendarStyler.php:611
 msgid "Color and radius update instantly; changing the picker or style reloads the preview. Nothing is saved until you click Save changes."
 msgstr ""
 
-#: Admin/CalendarStyler.php:675
+#: Admin/CalendarStyler.php:678
 msgid "This preview link has expired. Reload the Calendar Styler and try again."
 msgstr ""
 
-#: Admin/CalendarStyler.php:678
+#: Admin/CalendarStyler.php:681
 msgid "You are not allowed to see the calendar preview."
 msgstr ""
 
-#: Admin/CalendarStyler.php:765
+#: Admin/CalendarStyler.php:768
 msgid "Preview · a sample product with sample prices, 3 in stock"
 msgstr ""
 
-#: Admin/CalendarStyler.php:773
+#: Admin/CalendarStyler.php:776
 #: Includes/Calendar.php:104
 #: Includes/Category.php:20
 #: Includes/Category.php:64
@@ -1274,6 +1281,7 @@ msgstr ""
 #: Admin/Kits/KitsPage.php:467
 #: Includes/AdminOrderDates.php:138
 #: Includes/AdminOrderSwap.php:84
+#: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:156
 msgid "Cancel"
 msgstr ""
 
@@ -1765,6 +1773,30 @@ msgstr ""
 #: Admin/SettingsGroups.php:187
 #, php-format
 msgid "%s (another page)"
+msgstr ""
+
+#: Admin/TextTab.php:58
+#: Admin/TextTab.php:59
+#: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:72
+#: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:81
+msgid "Text"
+msgstr ""
+
+#: Admin/TextTab.php:79
+#: Languages/acf-strings.php:21
+msgid "Rentals & Bookings"
+msgstr ""
+
+#: Admin/TextTab.php:164
+#: Admin/TextTab.php:165
+#: Admin/TextTab.php:166
+#: Admin/TextTab.php:167
+msgid "Calendar Styler › Labels"
+msgstr ""
+
+#: Admin/TextTab.php:168
+#: Admin/TextTab.php:169
+msgid "Calendar Styler › Labels (nightly stays)"
 msgstr ""
 
 #: Admin/Ui/Format.php:74
@@ -2274,31 +2306,31 @@ msgstr ""
 msgid "Rate adjustment"
 msgstr ""
 
-#: bootstrap.php:97
+#: bootstrap.php:99
 msgid "Activate Secure Custom Fields"
 msgstr ""
 
-#: bootstrap.php:105
+#: bootstrap.php:107
 msgid "Install Secure Custom Fields"
 msgstr ""
 
-#: bootstrap.php:115
+#: bootstrap.php:117
 msgid "Sales Igniter Rentals & Bookings is not running yet."
 msgstr ""
 
-#: bootstrap.php:116
+#: bootstrap.php:118
 msgid "It needs the free Secure Custom Fields plugin for its product fields and settings. Install and activate it first; the rentals plugin starts by itself once it is there."
 msgstr ""
 
-#: bootstrap.php:119
+#: bootstrap.php:121
 msgid "About Secure Custom Fields"
 msgstr ""
 
-#: bootstrap.php:129
+#: bootstrap.php:131
 msgid "Sales Igniter Rentals & Bookings needs WooCommerce."
 msgstr ""
 
-#: bootstrap.php:130
+#: bootstrap.php:132
 msgid "Install and activate WooCommerce, then the rentals plugin starts by itself."
 msgstr ""
 
@@ -3280,13 +3312,13 @@ msgstr ""
 
 #: Includes/Emails/Pickup.php:44
 #: Languages/acf-strings.php:212
-#: Model/Emails/Defaults.php:177
+#: Model/Emails/Defaults.php:178
 #: Model/Reminders/Rule.php:149
 msgid "Pickup reminder"
 msgstr ""
 
 #: Includes/Emails/Pickup.php:45
-#: Model/Emails/Defaults.php:188
+#: Model/Emails/Defaults.php:189
 msgid "Sent before the rental starts."
 msgstr ""
 
@@ -3363,13 +3395,13 @@ msgstr ""
 
 #: Includes/Emails/Reminder.php:41
 #: Languages/acf-strings.php:220
-#: Model/Emails/Defaults.php:179
+#: Model/Emails/Defaults.php:180
 #: Model/Reminders/Rule.php:151
 msgid "Return reminder"
 msgstr ""
 
 #: Includes/Emails/Reminder.php:42
-#: Model/Emails/Defaults.php:190
+#: Model/Emails/Defaults.php:191
 msgid "Sent before the rental is due back."
 msgstr ""
 
@@ -3969,10 +4001,6 @@ msgstr ""
 
 #: Integrations/MakeOffer.php:26
 msgid "Offers"
-msgstr ""
-
-#: Languages/acf-strings.php:21
-msgid "Rentals & Bookings"
 msgstr ""
 
 #: Languages/acf-strings.php:22
@@ -4660,6 +4688,7 @@ msgid "Key"
 msgstr ""
 
 #: Languages/acf-strings.php:211
+#: vendor-prefixed/salesigniter/text-overrides/src/Catalogue.php:51
 msgid "Emails"
 msgstr ""
 
@@ -4732,6 +4761,7 @@ msgid "Add a language"
 msgstr ""
 
 #: Languages/acf-strings.php:234
+#: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:115
 msgid "Language"
 msgstr ""
 
@@ -4954,7 +4984,7 @@ msgstr ""
 msgid "Invalid booking"
 msgstr ""
 
-#: Model/Emails/Defaults.php:131
+#: Model/Emails/Defaults.php:132
 msgid ""
 "Hi {customer_first_name},\n"
 "\n"
@@ -4967,7 +4997,7 @@ msgid ""
 "<a href=\"{map_link}\">Map to the Store</a>"
 msgstr ""
 
-#: Model/Emails/Defaults.php:136
+#: Model/Emails/Defaults.php:137
 msgid ""
 "Hi {customer_first_name},\n"
 "\n"
@@ -4980,19 +5010,19 @@ msgid ""
 "<a href=\"{map_link}\">Map to the Store</a>"
 msgstr ""
 
-#: Model/Emails/Defaults.php:155
+#: Model/Emails/Defaults.php:156
 msgid "[{site_title}]: Your rental is ready for pickup — order #{order_number}"
 msgstr ""
 
-#: Model/Emails/Defaults.php:157
+#: Model/Emails/Defaults.php:158
 msgid "[{site_title}]: Your rental is due back soon — order #{order_number}"
 msgstr ""
 
-#: Model/Emails/Defaults.php:166
+#: Model/Emails/Defaults.php:167
 msgid "Your rental is ready for pickup"
 msgstr ""
 
-#: Model/Emails/Defaults.php:168
+#: Model/Emails/Defaults.php:169
 msgid "Your rental is due back soon"
 msgstr ""
 
@@ -6131,6 +6161,240 @@ msgid "Each one fits up to %d guest."
 msgid_plural "Each one fits up to %d guests."
 msgstr[0] ""
 msgstr[1] ""
+
+#: vendor-prefixed/salesigniter/text-overrides/src/Catalogue.php:48
+msgid "Product page and calendar"
+msgstr ""
+
+#: vendor-prefixed/salesigniter/text-overrides/src/Catalogue.php:49
+msgid "Delivery and pick-up"
+msgstr ""
+
+#: vendor-prefixed/salesigniter/text-overrides/src/Catalogue.php:50
+msgid "Cart and checkout"
+msgstr ""
+
+#: vendor-prefixed/salesigniter/text-overrides/src/Catalogue.php:52
+msgid "My Account"
+msgstr ""
+
+#: vendor-prefixed/salesigniter/text-overrides/src/Catalogue.php:64
+msgid "Other"
+msgstr ""
+
+#: vendor-prefixed/salesigniter/text-overrides/src/Rest.php:181
+msgid "Nothing to save."
+msgstr ""
+
+#: vendor-prefixed/salesigniter/text-overrides/src/Rest.php:197
+msgid "This text is no longer in the plugin."
+msgstr ""
+
+#. translators: %s: where the setting is, such as "Calendar Styler › Labels".
+#: vendor-prefixed/salesigniter/text-overrides/src/Rest.php:203
+#, php-format
+msgid "Change this in %s."
+msgstr ""
+
+#: vendor-prefixed/salesigniter/text-overrides/src/Rest.php:323
+msgid "This is not a text export file."
+msgstr ""
+
+#: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:106
+msgid "Change the words customers see on product pages, the cart and checkout, emails and My Account. Leave a box empty to keep the default. Each language keeps its own wording."
+msgstr ""
+
+#: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:107
+#: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:114
+msgid "Loading the text list…"
+msgstr ""
+
+#: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:116
+msgid "Find text, for example time slot"
+msgstr ""
+
+#: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:118
+msgid "All plugins"
+msgstr ""
+
+#. translators: %d: how many strings have new wording.
+#: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:120
+#, php-format
+msgid "Changed only (%d)"
+msgstr ""
+
+#: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:121
+msgid "Export"
+msgstr ""
+
+#: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:122
+msgid "Import"
+msgstr ""
+
+#: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:123
+msgid "Default wording"
+msgstr ""
+
+#: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:124
+msgid "Your wording"
+msgstr ""
+
+#: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:125
+msgid "Reset"
+msgstr ""
+
+#. translators: %s: where the setting is.
+#: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:127
+#, php-format
+msgid "Set in %s"
+msgstr ""
+
+#. translators: %s: where the setting is.
+#: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:129
+#, php-format
+msgid "Where %s sets this label, that setting wins."
+msgstr ""
+
+#. translators: %s: the setting's current value.
+#: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:131
+#, php-format
+msgid "Now: %s"
+msgstr ""
+
+#. translators: %d: how many places use the string.
+#: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:133
+#, php-format
+msgid "used in %d places"
+msgstr ""
+
+#. translators: %s: example numbers such as 2, 3, 4.
+#: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:135
+#, php-format
+msgid "For %s"
+msgstr ""
+
+#. translators: %d: how many rows were edited and not saved yet.
+#: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:138
+#, php-format
+msgid "%d unsaved"
+msgstr ""
+
+#: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:139
+msgid "Saved 1 change."
+msgstr ""
+
+#. translators: %d: how many changes were saved (2 or more).
+#: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:141
+#, php-format
+msgid "Saved %d changes."
+msgstr ""
+
+#. translators: %s: names of caching plugins.
+#: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:143
+#, php-format
+msgid "Cleared the page cache (%s)."
+msgstr ""
+
+#: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:144
+msgid "Clear your page cache to see the change."
+msgstr ""
+
+#: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:145
+msgid "Some rows were not saved: see the notes under them."
+msgstr ""
+
+#: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:146
+msgid "Show more"
+msgstr ""
+
+#. translators: 1: rows shown, 2: rows found.
+#: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:148
+#, php-format
+msgid "%1$d of %2$d"
+msgstr ""
+
+#: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:149
+msgid "No text matches."
+msgstr ""
+
+#: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:150
+msgid "The list could not be loaded. Reload the page to try again."
+msgstr ""
+
+#: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:151
+msgid "Import wording"
+msgstr ""
+
+#. translators: 1: new, 2: changed, 3: unchanged, 4: unknown to this site, 5: refused.
+#: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:153
+#, php-format
+msgid "New: %1$d · Changed: %2$d · Unchanged: %3$d · Not used now: %4$d · Refused: %5$d"
+msgstr ""
+
+#: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:154
+msgid "Merge"
+msgstr ""
+
+#: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:155
+msgid "Replace"
+msgstr ""
+
+#: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:157
+msgid "This language"
+msgstr ""
+
+#: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:158
+msgid "All languages"
+msgstr ""
+
+#: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:159
+msgid "You have unsaved text changes."
+msgstr ""
+
+#. translators: %d: the longest allowed length.
+#: vendor-prefixed/salesigniter/text-overrides/src/Validator.php:57
+#, php-format
+msgid "Keep it under %d characters."
+msgstr ""
+
+#: vendor-prefixed/salesigniter/text-overrides/src/Validator.php:62
+msgid "Use either numbered placeholders or plain ones, not both."
+msgstr ""
+
+#. translators: %s: a placeholder such as %s or %1$s.
+#: vendor-prefixed/salesigniter/text-overrides/src/Validator.php:68
+#, php-format
+msgid "Keep %s: it is replaced by a value such as a name, date or number."
+msgstr ""
+
+#. translators: %s: a placeholder such as %s or %1$s.
+#: vendor-prefixed/salesigniter/text-overrides/src/Validator.php:72
+#, php-format
+msgid "Keep %s as it is."
+msgstr ""
+
+#. translators: %s: a placeholder such as %s or %1$s.
+#: vendor-prefixed/salesigniter/text-overrides/src/Validator.php:78
+#, php-format
+msgid "Remove %s: the original has no such value."
+msgstr ""
+
+#. translators: shown as typed: %% is how a percent sign is written, not replaced.
+#: vendor-prefixed/salesigniter/text-overrides/src/Validator.php:83
+msgid "Write a percent sign as %%."
+msgstr ""
+
+#. translators: %s: merge tags such as {order_number}.
+#: vendor-prefixed/salesigniter/text-overrides/src/Validator.php:91
+#, php-format
+msgid "Left out: %s."
+msgstr ""
+
+#. translators: %s: merge tags such as {order_number}.
+#: vendor-prefixed/salesigniter/text-overrides/src/Validator.php:95
+#, php-format
+msgid "Not in the original, may show as typed: %s."
+msgstr ""
 
 #: Assets/admin/js/InventoryReport.js:91
 msgid "No bookable products match these filters"

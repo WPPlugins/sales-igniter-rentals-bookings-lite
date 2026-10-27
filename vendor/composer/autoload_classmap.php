@@ -24,6 +24,7 @@ return array(
     'Sibooking\\Admin\\RemindersSummary' => $baseDir . '/Admin/RemindersSummary.php',
     'Sibooking\\Admin\\SettingsGroups' => $baseDir . '/Admin/SettingsGroups.php',
     'Sibooking\\Admin\\SettingsSearch' => $baseDir . '/Admin/SettingsSearch.php',
+    'Sibooking\\Admin\\TextTab' => $baseDir . '/Admin/TextTab.php',
     'Sibooking\\Admin\\Ui\\Format' => $baseDir . '/Admin/Ui/Format.php',
     'Sibooking\\Admin\\Ui\\ListShell' => $baseDir . '/Admin/Ui/ListShell.php',
     'Sibooking\\Admin\\Upgrade' => $baseDir . '/Admin/Upgrade.php',

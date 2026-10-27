@@ -581,6 +581,9 @@ class CalendarStyler {
                                 </div>
                                 <?php endforeach ?>
                                 <p class="description"><?php esc_html_e( 'Shown on the progress legend, the field labels and the calendar headings. Leave a field empty to keep the default. With WPML String Translation or Polylang the texts are registered under the "sibooking" domain, so they can be translated per language.', 'sales-igniter-rentals-bookings-lite' ) ?></p>
+                                <?php if ( did_action( 'salesigniter_text_booted' ) ) : ?>
+                                <p class="description"><a href="<?php echo esc_url( add_query_arg( 'sit_q', rawurlencode( 'date' ), TextTab::url() ) ) ?>"><?php esc_html_e( 'More text on the product page…', 'sales-igniter-rentals-bookings-lite' ) ?></a></p>
+                                <?php endif ?>
                                 <?php if ( \Sibooking\Model\Stay::storeUsesNights() ) : ?>
                                 <p class="description sib-labels-nights"><?php echo esc_html( self::nightsLabelNote() ) ?></p>
                                 <?php endif ?>
