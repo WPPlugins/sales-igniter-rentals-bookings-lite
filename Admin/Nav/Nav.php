@@ -496,6 +496,20 @@ final class Nav {
         return sprintf( '<span class="sibnav-badge" aria-hidden="true">%1$d</span><span class="screen-reader-text">(%2$s)</span>', $count, esc_html( $label ) );
     }
 
+    /**
+     * What `wp_kses()` lets through of the fragments built before they are printed (an entry link, the
+     * other menus' links, a count bubble): the icon's SVG plus the links and spans around it.
+     *
+     * @return array<string, array<string, true>>
+     */
+    private static function allowed_html() {
+        return Icons::allowed_html() + [
+            'li'   => [],
+            'a'    => [ 'class' => true, 'href' => true, 'title' => true, 'aria-current' => true ],
+            'span' => [ 'class' => true, 'aria-hidden' => true ],
+        ];
+    }
+
     /** The current page's address (for the switch's no-JavaScript form). */
     private static function here() {
         return isset( $_SERVER['REQUEST_URI'] ) ? esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : admin_url();
@@ -524,7 +538,7 @@ final class Nav {
                 esc_attr( $key ),
                 $key === $mode ? 'true' : 'false',
                 esc_attr( $m[0] ),
-                Icons::svg( $m[1], 16 ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts
+                wp_kses( Icons::svg( $m[1], 16 ), Icons::allowed_html() ),
                 esc_html( $m[0] )
             );
         }
@@ -543,7 +557,7 @@ final class Nav {
             esc_attr( $search['page'] ),
             esc_attr( $id ),
             esc_html( (string) ( $search['label'] ?? '' ) ),
-            Icons::svg( 'search', 16, 'sibnav-search-ic' ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts
+            wp_kses( Icons::svg( 'search', 16, 'sibnav-search-ic' ), Icons::allowed_html() ),
             esc_attr( (string) ( $search['placeholder'] ?? '' ) ),
             esc_attr__( 'Jump to any page or tab (Ctrl K)', 'sales-igniter-rentals-bookings-lite' )
         );
@@ -559,7 +573,7 @@ final class Nav {
             '<a class="%1$s" href="%2$s" title="%4$s" aria-label="%4$s">%3$s<span>%4$s</span></a>',
             esc_attr( $class ),
             esc_url( $action['url'] ),
-            Icons::svg( $action['icon'] ?? 'plus', 16 ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts
+            wp_kses( Icons::svg( $action['icon'] ?? 'plus', 16 ), Icons::allowed_html() ),
             esc_html( $action['label'] )
         );
     }
@@ -588,14 +602,14 @@ final class Nav {
         echo '<div class="sibnav-col-in">';
         printf(
             '<div class="sibnav-col-head"><span class="sibnav-tile">%1$s</span><span class="sibnav-col-name"><span class="sibnav-col-t">%2$s</span><span class="sibnav-col-d">%3$s</span></span><button type="button" class="sibnav-ib sibnav-fold" aria-controls="sibnav-col" aria-expanded="%4$s" title="%5$s">%6$s%7$s<span class="screen-reader-text">%5$s</span></button><button type="button" class="sibnav-ib sibnav-pages" aria-controls="sibnav-col-list" aria-expanded="false">%8$s<span>%9$s</span></button></div>',
-            Icons::svg( $menu['icon'], 18 ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts
+            wp_kses( Icons::svg( $menu['icon'], 18 ), Icons::allowed_html() ),
             esc_html( $menu['label'] ),
             esc_html( $menu['desc'] ),
             $rail ? 'false' : 'true',
             esc_attr( $rail ? __( 'Show this menu', 'sales-igniter-rentals-bookings-lite' ) : __( 'Hide this menu', 'sales-igniter-rentals-bookings-lite' ) ),
-            Icons::svg( 'panelClose', 18, 'sibnav-fold-close' ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts
-            Icons::svg( 'panelOpen', 18, 'sibnav-fold-open' ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts
-            Icons::svg( 'chevron', 16 ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts
+            wp_kses( Icons::svg( 'panelClose', 18, 'sibnav-fold-close' ), Icons::allowed_html() ),
+            wp_kses( Icons::svg( 'panelOpen', 18, 'sibnav-fold-open' ), Icons::allowed_html() ),
+            wp_kses( Icons::svg( 'chevron', 16 ), Icons::allowed_html() ),
             esc_html__( 'Pages', 'sales-igniter-rentals-bookings-lite' )
         );
         echo '<div class="sibnav-col-tools">';
@@ -606,7 +620,7 @@ final class Nav {
         if ( $tree['top'] ) {
             echo '<ul class="sibnav-list">';
             foreach ( $tree['top'] as $eid => $e ) {
-                echo '<li>' . self::entry_link( $e, self::is_current( $tree, $eid, $e, $place ), 'sibnav-item' ) . '</li>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts
+                echo '<li>' . wp_kses( self::entry_link( $e, self::is_current( $tree, $eid, $e, $place ), 'sibnav-item' ), self::allowed_html() ) . '</li>';
             }
             echo '</ul>';
         }
@@ -616,11 +630,11 @@ final class Nav {
                 '<div class="sibnav-grp"><div class="sibnav-gh" id="%1$s" title="%2$s">%3$s<span>%4$s</span></div><ul class="sibnav-list" aria-labelledby="%1$s">',
                 esc_attr( $hid ),
                 esc_attr( $group['desc'] ),
-                Icons::svg( $group['icon'], 14 ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts
+                wp_kses( Icons::svg( $group['icon'], 14 ), Icons::allowed_html() ),
                 esc_html( $group['label'] )
             );
             foreach ( $group['entries'] as $eid => $e ) {
-                echo '<li>' . self::entry_link( $e, self::is_current( $tree, $eid, $e, $place ), 'sibnav-item' ) . '</li>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts
+                echo '<li>' . wp_kses( self::entry_link( $e, self::is_current( $tree, $eid, $e, $place ), 'sibnav-item' ), self::allowed_html() ) . '</li>';
             }
             echo '</ul></div>';
         }
@@ -651,7 +665,7 @@ final class Nav {
             );
         }
         if ( $links ) {
-            printf( '<ul class="sibnav-others" aria-label="%s">%s</ul>', esc_attr__( 'Other menus', 'sales-igniter-rentals-bookings-lite' ), implode( '', $links ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts
+            printf( '<ul class="sibnav-others" aria-label="%s">%s</ul>', esc_attr__( 'Other menus', 'sales-igniter-rentals-bookings-lite' ), wp_kses( implode( '', $links ), self::allowed_html() ) );
         }
     }
 
@@ -659,7 +673,7 @@ final class Nav {
     private function render_bar( array $tree, array $place ) {
         $menu = $tree['menu'];
         $home = self::first_entry( $tree );
-        printf( '<div class="sibnav-bar" id="sibnav-bar"><a class="sibnav-brand" href="%1$s"><span class="sibnav-tile">%2$s</span><span>%3$s</span></a>', esc_url( $home['target'] ), Icons::svg( $menu['icon'], 18 ), esc_html( $menu['label'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts
+        printf( '<div class="sibnav-bar" id="sibnav-bar"><a class="sibnav-brand" href="%1$s"><span class="sibnav-tile">%2$s</span><span>%3$s</span></a>', esc_url( $home['target'] ), wp_kses( Icons::svg( $menu['icon'], 18 ), Icons::allowed_html() ), esc_html( $menu['label'] ) );
         printf( '<nav class="sibnav-topnav" aria-label="%s"><ul class="sibnav-top">', esc_attr( $menu['label'] ) );
         foreach ( $tree['top'] as $eid => $e ) {
             printf(
@@ -667,9 +681,9 @@ final class Nav {
                 esc_url( $e['target'] ),
                 self::is_current( $tree, $eid, $e, $place ) ? ' aria-current="page"' : '',
                 esc_attr( $e['desc'] ),
-                Icons::svg( $e['icon'], 16 ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts
+                wp_kses( Icons::svg( $e['icon'], 16 ), Icons::allowed_html() ),
                 esc_html( $e['label'] ),
-                self::badge_html( $e ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts
+                wp_kses( self::badge_html( $e ), self::allowed_html() )
             );
         }
         foreach ( $tree['groups'] as $gid => $group ) {
@@ -685,22 +699,22 @@ final class Nav {
                 $here ? ' is-here' : '',
                 esc_attr( $pid ),
                 esc_attr( $group['desc'] ),
-                Icons::svg( $group['icon'], 16 ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts
+                wp_kses( Icons::svg( $group['icon'], 16 ), Icons::allowed_html() ),
                 esc_html( $group['label'] ),
                 $sum > 0 ? '<span class="sibnav-dot" aria-hidden="true"></span>' : '',
-                Icons::svg( 'chevron', 14, 'sibnav-chev' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts
+                wp_kses( Icons::svg( 'chevron', 14, 'sibnav-chev' ), Icons::allowed_html() )
             );
-            printf( '<div class="sibnav-panel" id="%1$s" hidden><p class="sibnav-panel-cap">%2$s<span>%3$s</span></p><ul>', esc_attr( $pid ), Icons::svg( $group['icon'], 14 ), esc_html( '' !== $group['desc'] ? $group['label'] . ' · ' . $group['desc'] : $group['label'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts
+            printf( '<div class="sibnav-panel" id="%1$s" hidden><p class="sibnav-panel-cap">%2$s<span>%3$s</span></p><ul>', esc_attr( $pid ), wp_kses( Icons::svg( $group['icon'], 14 ), Icons::allowed_html() ), esc_html( '' !== $group['desc'] ? $group['label'] . ' · ' . $group['desc'] : $group['label'] ) );
             foreach ( $items as $item ) {
                 printf(
                     '<li><a class="sibnav-ddi" href="%1$s"%2$s><span class="sibnav-tile">%3$s</span><span class="sibnav-lb"><span class="sibnav-lb-t">%4$s%7$s</span><span class="sibnav-lb-d">%5$s</span></span>%6$s</a></li>',
                     esc_url( $item['target'] ),
                     $item['current'] ? ' aria-current="page"' : '',
-                    Icons::svg( $item['icon'], 18 ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts
+                    wp_kses( Icons::svg( $item['icon'], 18 ), Icons::allowed_html() ),
                     esc_html( $item['label'] ),
                     esc_html( $item['desc'] ),
-                    self::badge_html( $item ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts
-                    $item['external'] ? Icons::svg( 'external', 12, 'sibnav-ext' ) . '<span class="screen-reader-text">' . esc_html__( '(another menu)', 'sales-igniter-rentals-bookings-lite' ) . '</span>' : '' // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts
+                    wp_kses( self::badge_html( $item ), self::allowed_html() ),
+                    $item['external'] ? wp_kses( Icons::svg( 'external', 12, 'sibnav-ext' ), Icons::allowed_html() ) . '<span class="screen-reader-text">' . esc_html__( '(another menu)', 'sales-igniter-rentals-bookings-lite' ) . '</span>' : ''
                 );
             }
             echo '</ul></div></li>';
@@ -735,7 +749,7 @@ final class Nav {
         self::$drew_tabs = true;
         printf(
             '<div class="sibnav-head"><div class="sibnav-head-t"><span class="sibnav-tile">%1$s</span><span class="sibnav-head-txt"><span class="sibnav-crumb">%2$s<span aria-hidden="true"> › </span><span class="screen-reader-text">, </span>%3$s</span><span class="sibnav-head-d">%4$s</span></span></div>',
-            Icons::svg( $entry['icon'], 18 ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts
+            wp_kses( Icons::svg( $entry['icon'], 18 ), Icons::allowed_html() ),
             esc_html( $tree['menu']['label'] ),
             esc_html( $entry['label'] ),
             esc_html( $desc )
@@ -748,10 +762,10 @@ final class Nav {
                 esc_url( self::tab_url( $tab ) ),
                 $tid === $place['tab'] ? ' aria-current="page"' : '',
                 esc_attr( $tab['desc'] ),
-                Icons::svg( $tab['icon'], 16 ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts
+                wp_kses( Icons::svg( $tab['icon'], 16 ), Icons::allowed_html() ),
                 esc_html( $tab['label'] ),
                 $badge > 0 ? '<span class="sibnav-badge">' . (int) $badge . '</span>' : '',
-                $tab['external'] ? Icons::svg( 'external', 12, 'sibnav-ext' ) . '<span class="screen-reader-text">' . esc_html__( '(another page)', 'sales-igniter-rentals-bookings-lite' ) . '</span>' : '' // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts
+                $tab['external'] ? wp_kses( Icons::svg( 'external', 12, 'sibnav-ext' ), Icons::allowed_html() ) . '<span class="screen-reader-text">' . esc_html__( '(another page)', 'sales-igniter-rentals-bookings-lite' ) . '</span>' : ''
             );
         }
         echo '</ul></nav></div>';

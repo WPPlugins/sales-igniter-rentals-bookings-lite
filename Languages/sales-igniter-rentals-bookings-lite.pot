@@ -2,14 +2,14 @@
 # This file is distributed under the GPL-2.0+.
 msgid ""
 msgstr ""
-"Project-Id-Version: Sales Igniter Rentals & Bookings Lite 1.0.21\n"
+"Project-Id-Version: Sales Igniter Rentals & Bookings Lite 1.0.22\n"
 "Report-Msgid-Bugs-To: https://rentalbookingsoftware.com/support/\n"
 "Last-Translator: Sales Igniter <support@rentalbookingsoftware.com>\n"
 "Language-Team: Sales Igniter <support@rentalbookingsoftware.com>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-10-27T07:46:54+00:00\n"
+"POT-Creation-Date: 2026-11-04T08:35:18+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: sales-igniter-rentals-bookings-lite\n"
@@ -306,8 +306,8 @@ msgid "Booking #%1$d was added over the stock on purpose by %2$s (Rentals > Book
 msgstr ""
 
 #: Admin/Bookings/BookingsEdit.php:187
-#: Includes/AdminOrderDates.php:950
-#: Includes/AdminOrderDates.php:1322
+#: Includes/AdminOrderDates.php:987
+#: Includes/AdminOrderDates.php:1359
 #: Model/ItemSwap.php:564
 #: Model/Overbooking.php:174
 #: Model/Overbooking.php:215
@@ -488,12 +488,12 @@ msgid "The ICS feed has a new link. The old one no longer works: give the new li
 msgstr ""
 
 #: Admin/CalendarReport/CalendarReport.php:79
-#: Assets/public/js/sibookingCalendarUi.js:437
+#: Assets/public/js/sibookingCalendarUi.js:443
 msgid "Previous month"
 msgstr ""
 
 #: Admin/CalendarReport/CalendarReport.php:81
-#: Assets/public/js/sibookingCalendarUi.js:437
+#: Assets/public/js/sibookingCalendarUi.js:443
 msgid "Next month"
 msgstr ""
 
@@ -1011,7 +1011,7 @@ msgstr ""
 #: Includes/AdminOrderDates.php:146
 #: Includes/BookingEditAssets.php:142
 #: Model/ItemSwap.php:217
-#: Assets/public/js/sibookingCalendarUi.js:738
+#: Assets/public/js/sibookingCalendarUi.js:758
 msgid "Fully booked"
 msgstr ""
 
@@ -1454,12 +1454,12 @@ msgid "Please log in first"
 msgstr ""
 
 #: Admin/Nav/Nav.php:358
-#: Admin/Nav/Nav.php:595
+#: Admin/Nav/Nav.php:609
 msgid "Hide this menu"
 msgstr ""
 
 #: Admin/Nav/Nav.php:359
-#: Admin/Nav/Nav.php:595
+#: Admin/Nav/Nav.php:609
 msgid "Show this menu"
 msgstr ""
 
@@ -1471,66 +1471,66 @@ msgid_plural "%d need attention"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Admin/Nav/Nav.php:508
-#: Admin/Nav/Nav.php:832
+#: Admin/Nav/Nav.php:522
+#: Admin/Nav/Nav.php:846
 msgid "Top bar and side menu"
 msgstr ""
 
-#: Admin/Nav/Nav.php:509
-#: Admin/Nav/Nav.php:833
+#: Admin/Nav/Nav.php:523
+#: Admin/Nav/Nav.php:847
 msgid "Top bar only"
 msgstr ""
 
-#: Admin/Nav/Nav.php:510
-#: Admin/Nav/Nav.php:834
+#: Admin/Nav/Nav.php:524
+#: Admin/Nav/Nav.php:848
 msgid "Side menu only"
 msgstr ""
 
-#: Admin/Nav/Nav.php:519
+#: Admin/Nav/Nav.php:533
 msgid "Menu layout"
 msgstr ""
 
-#: Admin/Nav/Nav.php:548
+#: Admin/Nav/Nav.php:562
 msgid "Jump to any page or tab (Ctrl K)"
 msgstr ""
 
 #. translators: %s: a menu, e.g. Rentals
-#: Admin/Nav/Nav.php:587
+#: Admin/Nav/Nav.php:601
 #, php-format
 msgid "%s pages"
 msgstr ""
 
-#: Admin/Nav/Nav.php:599
+#: Admin/Nav/Nav.php:613
 msgid "Pages"
 msgstr ""
 
-#: Admin/Nav/Nav.php:630
+#: Admin/Nav/Nav.php:644
 msgid "jumps to any page or tab"
 msgstr ""
 
-#: Admin/Nav/Nav.php:654
+#: Admin/Nav/Nav.php:668
 msgid "Other menus"
 msgstr ""
 
-#: Admin/Nav/Nav.php:703
+#: Admin/Nav/Nav.php:717
 msgid "(another menu)"
 msgstr ""
 
 #. translators: %s: a page, e.g. Send & Return
-#: Admin/Nav/Nav.php:743
+#: Admin/Nav/Nav.php:757
 #, php-format
 msgid "%s tabs"
 msgstr ""
 
-#: Admin/Nav/Nav.php:754
+#: Admin/Nav/Nav.php:768
 msgid "(another page)"
 msgstr ""
 
-#: Admin/Nav/Nav.php:830
+#: Admin/Nav/Nav.php:844
 msgid "Rentals menu"
 msgstr ""
 
-#: Admin/Nav/Nav.php:847
+#: Admin/Nav/Nav.php:861
 msgid "Fold the side menu to icons"
 msgstr ""
 
@@ -1538,9 +1538,9 @@ msgstr ""
 #. translators: 1: the part's name (a component or bundled item), 2: what is wrong
 #. translators: 1: a product name, 2: why it could not be added to the cart
 #. translators: 1: a product name, 2: why it cannot be booked ("Only 2 left on your dates")
-#: Admin/Nav/Nav.php:884
-#: Includes/AdminOrderDates.php:1168
-#: Includes/AdminOrderDates.php:1195
+#: Admin/Nav/Nav.php:898
+#: Includes/AdminOrderDates.php:1205
+#: Includes/AdminOrderDates.php:1232
 #: Includes/GroupedRentals.php:512
 #: Assets/public/js/sibooking-grouped.js:116
 #: Assets/public/js/sibooking-grouped.js:156
@@ -1549,13 +1549,13 @@ msgid "%1$s: %2$s"
 msgstr ""
 
 #. translators: 1: a menu (Rentals), 2: one of its pages (Send & Return), 3: a tab of that page (Pick list)
-#: Admin/Nav/Nav.php:899
+#: Admin/Nav/Nav.php:913
 #, php-format
 msgid "%1$s: %2$s › %3$s"
 msgstr ""
 
 #. translators: 1: what is searched (Find a booking), 2: the words typed
-#: Admin/Nav/Nav.php:956
+#: Admin/Nav/Nav.php:970
 #, php-format
 msgid "%1$s: “%2$s”"
 msgstr ""
@@ -2115,7 +2115,7 @@ msgstr ""
 msgid "Try the live demo store"
 msgstr ""
 
-#: Ajax/Calendar.php:848
+#: Ajax/Calendar.php:872
 msgid "Closed for stocktake"
 msgstr ""
 
@@ -2266,9 +2266,9 @@ msgstr ""
 #: Ajax/InventoryReport.php:257
 #: Includes/Price.php:269
 #: Model/Reminders/Rule.php:140
-#: Assets/public/js/sibookingCalendarUi.js:1422
-#: Assets/public/js/sibookingCalendarUi.js:1454
-#: Assets/public/js/sibookingCalendarUi.js:1458
+#: Assets/public/js/sibookingCalendarUi.js:1442
+#: Assets/public/js/sibookingCalendarUi.js:1474
+#: Assets/public/js/sibookingCalendarUi.js:1478
 #, php-format,js-format
 msgid "%d day"
 msgid_plural "%d days"
@@ -2338,15 +2338,41 @@ msgstr ""
 msgid "Help"
 msgstr ""
 
-#: Includes/AdminOrder.php:107
+#. translators: 1: the order line's name, 2: what the stock lacks, as "Booth B1: 1 needed, 0 free."
+#: Includes/AdminOrder.php:173
+#, php-format
+msgid "%1$s was not booked: another part of its kit is not free for those dates. %2$s Its dates are kept aside on the line: Set dates to pick other dates."
+msgstr ""
+
+#. translators: 1: the order line's name, 2: what the stock lacks, as "Booth B1: 1 needed, 0 free."
+#: Includes/AdminOrder.php:176
+#, php-format
+msgid "%1$s was not booked: this order's other lines already take every unit for those dates. %2$s Its dates are kept aside on the line: Set dates to pick other dates."
+msgstr ""
+
+#. translators: 1: the order line's name, 2: what the stock lacks, as "Booth B1: 1 needed, 0 free."
+#: Includes/AdminOrder.php:179
+#, php-format
+msgid "%1$s was not booked: another order booked it after it was added. %2$s Its dates are kept aside on the line: Set dates to pick other dates."
+msgstr ""
+
+#. translators: %s: what the stock lacks, as "Booth B1: 1 needed, 0 free."
+#: Includes/AdminOrder.php:230
+#, php-format
+msgid "This order is flagged as a double booking: %s It cannot be paid until the line is fixed: Edit dates to a free time, or Swap item to a free unit."
+msgid_plural "This order is flagged as a double booking: %s It cannot be paid until the lines are fixed: Edit dates to a free time, or Swap item to a free unit."
+msgstr[0] ""
+msgstr[1] ""
+
+#: Includes/AdminOrder.php:298
 msgid "Dates for items you add"
 msgstr ""
 
-#: Includes/AdminOrder.php:175
+#: Includes/AdminOrder.php:366
 msgid "Rental items you add with Add item(s) get these dates. They start as this order's dates; pick others before you add an item to change them."
 msgstr ""
 
-#: Includes/AdminOrder.php:176
+#: Includes/AdminOrder.php:367
 msgid "Rental items you add with Add item(s) get these dates."
 msgstr ""
 
@@ -2591,9 +2617,9 @@ msgstr ""
 #: Includes/GroupedRentals.php:470
 #: Model/Pricing/Unified.php:318
 #: Model/Reminders/Rule.php:134
-#: Assets/public/js/sibookingCalendarUi.js:1423
-#: Assets/public/js/sibookingCalendarUi.js:1450
-#: Assets/public/js/sibookingCalendarUi.js:1455
+#: Assets/public/js/sibookingCalendarUi.js:1443
+#: Assets/public/js/sibookingCalendarUi.js:1470
+#: Assets/public/js/sibookingCalendarUi.js:1475
 #, php-format,js-format
 msgid "%d hour"
 msgid_plural "%d hours"
@@ -2613,15 +2639,15 @@ msgstr ""
 msgid "Those dates could not be read"
 msgstr ""
 
-#: Includes/AdminOrderDates.php:752
-#: Includes/AdminOrderDates.php:1675
+#: Includes/AdminOrderDates.php:789
+#: Includes/AdminOrderDates.php:1712
 #: Model/ItemSwap.php:454
 msgid "The start or end date falls on a closed day"
 msgstr ""
 
 #. translators: 1: units available, 2: units needed
-#: Includes/AdminOrderDates.php:777
-#: Includes/AdminOrderDates.php:1201
+#: Includes/AdminOrderDates.php:814
+#: Includes/AdminOrderDates.php:1238
 #, php-format
 msgid "Only %1$d of the %2$d units needed is free for these dates"
 msgid_plural "Only %1$d of the %2$d units needed are free for these dates"
@@ -2629,77 +2655,77 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: 1: line item name, 2: old party, 3: new party, 4: user
-#: Includes/AdminOrderDates.php:956
+#: Includes/AdminOrderDates.php:993
 #, php-format
 msgid "Guests for %1$s changed from %2$s to %3$s by %4$s."
 msgstr ""
 
-#: Includes/AdminOrderDates.php:958
+#: Includes/AdminOrderDates.php:995
 msgid "(none)"
 msgstr ""
 
 #. translators: 1 item name, 2 old dates, 3 new dates, 4 user
-#: Includes/AdminOrderDates.php:966
+#: Includes/AdminOrderDates.php:1003
 #, php-format
 msgid "Rental dates for %1$s changed from %2$s to %3$s by %4$s."
 msgstr ""
 
-#: Includes/AdminOrderDates.php:968
-#: Includes/AdminOrderDates.php:1334
+#: Includes/AdminOrderDates.php:1005
+#: Includes/AdminOrderDates.php:1371
 msgid "(no dates)"
 msgstr ""
 
 #. translators: 1: line item name, 2: user name
-#: Includes/AdminOrderDates.php:976
-#: Includes/AdminOrderDates.php:1351
+#: Includes/AdminOrderDates.php:1013
+#: Includes/AdminOrderDates.php:1388
 #, php-format
 msgid "Rental line %1$s re-priced by %2$s."
 msgstr ""
 
 #. translators: 1: old total, 2: new total
-#: Includes/AdminOrderDates.php:982
-#: Includes/AdminOrderDates.php:1356
+#: Includes/AdminOrderDates.php:1019
+#: Includes/AdminOrderDates.php:1393
 #: Model/ItemSwap.php:654
 #, php-format
 msgid "Line total %1$s → %2$s."
 msgstr ""
 
 #. translators: 1: current total, 2: price for the new dates
-#: Includes/AdminOrderDates.php:984
-#: Includes/AdminOrderDates.php:1358
+#: Includes/AdminOrderDates.php:1021
+#: Includes/AdminOrderDates.php:1395
 #, php-format
 msgid "Line total left at %1$s (price for the new dates would be %2$s)."
 msgstr ""
 
-#: Includes/AdminOrderDates.php:1313
+#: Includes/AdminOrderDates.php:1350
 msgid "The new dates could not be saved, so nothing was changed. Try again."
 msgstr ""
 
 #. translators: 1: the composite's or bundle's line name, 2: its parts, e.g. "Kayak × 2, Paddle set × 2", 3: old dates, 4: new dates, 5: user
-#: Includes/AdminOrderDates.php:1331
+#: Includes/AdminOrderDates.php:1368
 #, php-format
 msgid "Rental dates for %1$s and its parts (%2$s) changed from %3$s to %4$s by %5$s."
 msgstr ""
 
-#: Includes/AdminOrderDates.php:1339
+#: Includes/AdminOrderDates.php:1376
 msgid "Parts that were on other dates now follow it."
 msgstr ""
 
 #. translators: 1: the parts that were on other dates, 2: the composite's or bundle's line name, 3: its dates, 4: user
-#: Includes/AdminOrderDates.php:1344
+#: Includes/AdminOrderDates.php:1381
 #, php-format
 msgid "Rental dates for %1$s put back on the dates of %2$s (%3$s) by %4$s."
 msgstr ""
 
 #. translators: %d: number of order lines
-#: Includes/AdminOrderDates.php:1758
+#: Includes/AdminOrderDates.php:1795
 #, php-format
 msgid "Rental dates updated on %d line."
 msgid_plural "Rental dates updated on %d lines."
 msgstr[0] ""
 msgstr[1] ""
 
-#: Includes/AdminOrderDates.php:1761
+#: Includes/AdminOrderDates.php:1798
 msgid "Rental dates not changed —"
 msgstr ""
 
@@ -3549,13 +3575,13 @@ msgid ""
 msgstr ""
 
 #. translators: 1: product name, 2: the rental dates
-#: Includes/Order.php:1017
+#: Includes/Order.php:1019
 #, php-format
 msgid "The rental booking for %1$s (%2$s) could not be saved, so these dates are not reserved. Add the booking by hand under Rentals > Bookings, or edit the dates on this order to try again."
 msgstr ""
 
 #. translators: %d: order number
-#: Includes/Order.php:1021
+#: Includes/Order.php:1023
 #, php-format
 msgid "A rental booking could not be saved for order #%d, so its dates are not reserved. The order has a note with the details."
 msgstr ""
@@ -3569,19 +3595,25 @@ msgid "Only an administrator can overbook. Choose other dates or another item."
 msgstr ""
 
 #. translators: 1: product name, 2: rental dates
-#: Includes/PayAvailability.php:107
+#: Includes/PayAvailability.php:112
 #, php-format
 msgid "%1$s is no longer available for %2$s. Please contact us."
 msgstr ""
 
+#. translators: %s: what is over the stock, e.g. "Kayak: 1 needed, 0 free. Booked (turnover included): Fri 20 Nov → Sun 22 Nov."
+#: Includes/PayAvailability.php:137
+#, php-format
+msgid "Payment refused on the pay link: %s The order is flagged as a double booking. The order stays unpaid; fix the line first (Edit dates to a free time, or Swap item to a free unit), then the customer can pay."
+msgstr ""
+
 #. translators: %s: what is no longer free, e.g. "Kayak: 1 needed, 0 free. Booked (turnover included): Fri 20 Nov → Sun 22 Nov."
-#: Includes/PayAvailability.php:130
+#: Includes/PayAvailability.php:139
 #, php-format
 msgid "Payment refused on the pay link: %s Other orders booked the units after this order released them. The order stays unpaid; contact the customer to change the dates, or free a unit."
 msgstr ""
 
 #. translators: %s: order number
-#: Includes/PayAvailability.php:133
+#: Includes/PayAvailability.php:143
 #, php-format
 msgid "The customer of order #%s tried to pay, but its rentals are no longer available. The payment was refused; see the order note."
 msgstr ""
@@ -3656,8 +3688,8 @@ msgstr ""
 
 #. translators: %d: number of nights
 #: Includes/Price.php:267
-#: Assets/public/js/sibookingCalendarUi.js:1457
-#: Assets/public/js/sibookingCalendarUi.js:1464
+#: Assets/public/js/sibookingCalendarUi.js:1477
+#: Assets/public/js/sibookingCalendarUi.js:1484
 #, php-format,js-format
 msgid "%d night"
 msgid_plural "%d nights"
@@ -6118,7 +6150,7 @@ msgstr ""
 
 #: templates/single-product/add-to-cart/calendar.php:66
 #: templates/single-product/add-to-cart/calendar.php:70
-#: Assets/public/js/sibookingCalendarUi.js:1564
+#: Assets/public/js/sibookingCalendarUi.js:1584
 msgid "Select your dates"
 msgstr ""
 
@@ -6524,12 +6556,12 @@ msgid "Also in:"
 msgstr ""
 
 #: Assets/public/js/sibooking-grouped.js:227
-#: Assets/public/js/sibookingCalendarUi.js:1372
+#: Assets/public/js/sibookingCalendarUi.js:1392
 msgid "The price for these dates could not be loaded."
 msgstr ""
 
 #: Assets/public/js/sibooking-grouped.js:228
-#: Assets/public/js/sibookingCalendarUi.js:1373
+#: Assets/public/js/sibookingCalendarUi.js:1393
 msgid "Try again"
 msgstr ""
 
@@ -6630,124 +6662,132 @@ msgid_plural "%1$d nights selected, check-out %2$s"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Assets/public/js/sibookingCalendarUi.js:192
+#: Assets/public/js/sibookingCalendarUi.js:196
 msgid "Morning"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:193
+#: Assets/public/js/sibookingCalendarUi.js:197
 msgid "Afternoon"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:194
+#: Assets/public/js/sibookingCalendarUi.js:198
 msgid "Evening"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:218
+#: Assets/public/js/sibookingCalendarUi.js:222
 msgid "Pick a date first"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:232
+#: Assets/public/js/sibookingCalendarUi.js:236
 #, js-format
 msgid "Open %1$s – %2$s"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:257
+#: Assets/public/js/sibookingCalendarUi.js:261
 msgid "before pick-up"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:258
+#: Assets/public/js/sibookingCalendarUi.js:263
+msgid "The rental from this time runs into a booking"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:264
 msgid "same as pick-up"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:265
+#: Assets/public/js/sibookingCalendarUi.js:271
 msgid "No times left on this day"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:267
+#: Assets/public/js/sibookingCalendarUi.js:273
 msgid "Greyed times are booked or inside the turnover buffer."
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:568
-#: Assets/public/js/sibookingCalendarUi.js:906
+#: Assets/public/js/sibookingCalendarUi.js:574
+#: Assets/public/js/sibookingCalendarUi.js:926
 msgid "Please first select your booking dates"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:571
+#: Assets/public/js/sibookingCalendarUi.js:577
 msgid "Please select your pick-up and return times"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:592
+#: Assets/public/js/sibookingCalendarUi.js:581
+msgid "Please select your pick-up time"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:605
 #, js-format
 msgid "There is not %d free on those dates. Please pick your dates again."
 msgid_plural "There are not %d free on those dates. Please pick your dates again."
 msgstr[0] ""
 msgstr[1] ""
 
-#: Assets/public/js/sibookingCalendarUi.js:724
+#: Assets/public/js/sibookingCalendarUi.js:744
 msgid "Disabled"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:736
+#: Assets/public/js/sibookingCalendarUi.js:756
 msgid "Preparation day"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:747
+#: Assets/public/js/sibookingCalendarUi.js:767
 msgid "Too close to the next booking to start"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:763
+#: Assets/public/js/sibookingCalendarUi.js:783
 #, js-format
 msgid "%d left"
 msgstr ""
 
 #. translators: 1: the first day searched, 2: the last day searched
-#: Assets/public/js/sibookingCalendarUi.js:882
+#: Assets/public/js/sibookingCalendarUi.js:902
 #, js-format
 msgid "Not available on your dates, %1$s to %2$s. Please choose other dates."
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:919
+#: Assets/public/js/sibookingCalendarUi.js:939
 msgid "Booking dates updated"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:923
+#: Assets/public/js/sibookingCalendarUi.js:943
 msgid "Your dates could not be saved. Check your connection and try again."
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1066
+#: Assets/public/js/sibookingCalendarUi.js:1086
 msgid "Your booking"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1071
+#: Assets/public/js/sibookingCalendarUi.js:1091
 #, js-format
 msgid "Pick-up %s"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1115
+#: Assets/public/js/sibookingCalendarUi.js:1135
 msgid "Tap a day to continue. Greyed days are booked, closed, or too close to the next booking."
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1116
+#: Assets/public/js/sibookingCalendarUi.js:1136
 msgid "Days before pick-up and past the next booking cannot be picked."
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1117
+#: Assets/public/js/sibookingCalendarUi.js:1137
 msgid "Choosing a time moves straight to the return date."
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1189
+#: Assets/public/js/sibookingCalendarUi.js:1209
 msgid "Choose"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1193
+#: Assets/public/js/sibookingCalendarUi.js:1213
 msgid "Change"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1268
+#: Assets/public/js/sibookingCalendarUi.js:1288
 msgid "Total for your dates"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1416
+#: Assets/public/js/sibookingCalendarUi.js:1436
 #, js-format
 msgid "for %d hour"
 msgid_plural "for %d hours"
@@ -6755,47 +6795,47 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: 1: "1 day", 2: "3 hours"
-#: Assets/public/js/sibookingCalendarUi.js:1421
+#: Assets/public/js/sibookingCalendarUi.js:1441
 #, js-format
 msgid "for %1$s %2$s"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1426
+#: Assets/public/js/sibookingCalendarUi.js:1446
 #, js-format
 msgid "for %d night"
 msgid_plural "for %d nights"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1428
+#: Assets/public/js/sibookingCalendarUi.js:1448
 #, js-format
 msgid "for %d day"
 msgid_plural "for %d days"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1466
+#: Assets/public/js/sibookingCalendarUi.js:1486
 msgid "1 day"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1466
+#: Assets/public/js/sibookingCalendarUi.js:1486
 #, js-format
 msgid "%d days"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1497
+#: Assets/public/js/sibookingCalendarUi.js:1517
 msgid "1 hour"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1497
+#: Assets/public/js/sibookingCalendarUi.js:1517
 #, js-format
 msgid "%s hours"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1514
+#: Assets/public/js/sibookingCalendarUi.js:1534
 msgid "Start over"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1527
+#: Assets/public/js/sibookingCalendarUi.js:1547
 msgid "Select your dates to see the booking summary"
 msgstr ""

@@ -16,7 +16,13 @@ class Bookings {
     // through %i, every value through %d / %s, an IN () list as one %d per id built
     // inline. An optional filter is written into the literal as "( <off> OR <test> )",
     // with the switch passed as a value -- MariaDB / MySQL fold the constant half away,
-    // so the index use is the same as a hand-built WHERE.
+    // so the index use is the same as a hand-built WHERE. A date test that is off still
+    // gets a real datetime (SqlDate::OFF), never '': MySQL 8 refuses the whole statement
+    // when a datetime column meets '', switch or no switch (RBS-1010), and every read
+    // goes through checked(), which logs a refused one.
+
+    /** @var array<string, true> the read failures already logged in this request (checked()) */
+    private static $failed = [];
 
     public function init() {
 
@@ -81,7 +87,21 @@ class Bookings {
      */
     public function getReservationsForProduct($productId, $start = null, $end = null, array $excludeOrderIds = [], $excludeBookingId = 0, $withoutBuffers = false) {
         global $wpdb;
-        $inWindow = ( $start !== null && $end !== null ) ? 1 : 0;
+        // The window as real datetimes. Without one (or with half of one) every row counts,
+        // and the window's test gets a real datetime anyway: MySQL 8 refuses the whole
+        // statement over '' even with the test switched off (RBS-1010), and every
+        // availability read then saw no bookings at all. A bound that is not a date counts
+        // as no window, which counts more rows, never fewer.
+        $from     = null === $start ? null : SqlDate::value( is_object( $start ) && method_exists( $start, '__toString' ) ? (string) $start : $start );
+        $to       = null === $end ? null : SqlDate::value( is_object( $end ) && method_exists( $end, '__toString' ) ? (string) $end : $end );
+        $inWindow = ( null !== $from && null !== $to ) ? 1 : 0;
+        if ( ! $inWindow && ( ( null !== $start && null === $from ) || ( null !== $end && null === $to ) ) ) {
+            Log::warning( 'An availability read was given a window that is not a date: every booking of the product counts', [
+                'product_id' => (int) $productId,
+                'start'      => is_scalar( $start ) ? (string) $start : gettype( $start ),
+                'end'        => is_scalar( $end ) ? (string) $end : gettype( $end ),
+            ] );
+        }
         $excludeOrderIds = array_values(array_filter(array_map('intval', $excludeOrderIds)));
         // the rows that share this product's pool of stock: a variation with its own
         // stock, a parent's pool, or a plain product (Model\StockPool, review DATA-03)
@@ -89,7 +109,7 @@ class Bookings {
         $orders  = $excludeOrderIds ? $excludeOrderIds : [ 0 ];
         if ( self::hasVariationColumn() ) {
             // Own table, prepared, not cached (see the note at the top of this class).
-            $rows = $wpdb->get_results( $wpdb->prepare(
+            $rows = self::checked( 'reservations', $wpdb->get_results( $wpdb->prepare(
                 'SELECT booking_id, start_with_buffer_datetime, end_with_buffer_datetime, start_datetime, end_datetime, quantity FROM %i
                   WHERE ( product_id IN (' . implode( ',', array_fill( 0, count( $scope['ids'] ), '%d' ) ) . ')
                           OR ( product_id = %d
@@ -106,12 +126,12 @@ class Bookings {
                     $scope['variations'],
                     [ $scope['mode'] ],
                     $scope['exclude'],
-                    [ (int) $excludeBookingId, $inWindow, (string) $end, (string) $start, count( $excludeOrderIds ) ],
+                    [ (int) $excludeBookingId, $inWindow, $inWindow ? $to : SqlDate::OFF, $inWindow ? $from : SqlDate::OFF, count( $excludeOrderIds ) ],
                     $orders
                 )
-            ) );
+            ) ) );
         } else {
-            $rows = $wpdb->get_results( $wpdb->prepare(
+            $rows = self::checked( 'reservations', $wpdb->get_results( $wpdb->prepare(
                 'SELECT booking_id, start_with_buffer_datetime, end_with_buffer_datetime, start_datetime, end_datetime, quantity FROM %i
                   WHERE product_id IN (' . implode( ',', array_fill( 0, count( $scope['ids'] ), '%d' ) ) . ')
                     AND is_booked = 1 AND delete_status = 0 AND booking_id <> %d
@@ -121,10 +141,10 @@ class Bookings {
                 array_merge(
                     [ $this->table() ],
                     $scope['ids'],
-                    [ (int) $excludeBookingId, $inWindow, (string) $end, (string) $start, count( $excludeOrderIds ) ],
+                    [ (int) $excludeBookingId, $inWindow, $inWindow ? $to : SqlDate::OFF, $inWindow ? $from : SqlDate::OFF, count( $excludeOrderIds ) ],
                     $orders
                 )
-            ) );
+            ) ) );
         }
         $found = array_map( static function ( $row ) {
             return (int) $row->booking_id;
@@ -298,7 +318,7 @@ class Bookings {
         if ( 'count' === $what ) {
             // Own table, prepared, not cached (see the note at the top of this class).
             // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- the values come as one array, built by filterValues() and listScope() in placeholder order
-            return $wpdb->get_var( $wpdb->prepare(
+            return self::checked( 'bookings list (' . $what . ')', $wpdb->get_var( $wpdb->prepare(
                 'SELECT COUNT(*) FROM %i b LEFT JOIN %i p ON p.ID = b.product_id
                   WHERE ( %s = \'\' OR b.order_id LIKE %s OR p.post_title LIKE %s OR b.notes LIKE %s )
                     AND ( %s = \'\'
@@ -308,18 +328,18 @@ class Bookings {
                        OR ( %d = 1 AND b.booking_id IN (' . implode( ',', array_fill( 0, count( $st['or_in'][1] ), '%d' ) ) . ') ) )
                     AND ( %d = 0 OR b.product_id = %d )
                     AND ( %d = 0 OR b.order_id = %d )
-                    AND ( %s = \'\' OR b.end_with_buffer_datetime > %s )
-                    AND ( %s = \'\' OR b.start_with_buffer_datetime < %s )
+                    AND ( %d = 0 OR b.end_with_buffer_datetime > %s )
+                    AND ( %d = 0 OR b.start_with_buffer_datetime < %s )
                     AND ( %d < 0 OR b.is_booked = %d )
                     AND ( %d = 0 OR b.order_id > 0 )
                     AND ( %d = 0 OR b.booking_id IN (' . implode( ',', array_fill( 0, count( $inIds ), '%d' ) ) . ') )
                     AND ( %d = 0 OR b.booking_id NOT IN (' . implode( ',', array_fill( 0, count( $notIds ), '%d' ) ) . ') )',
                 array_merge( $tables, $values )
-            ) );
+            ) ) );
         }
         if ( 'order_count' === $what ) {
             // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- the values come as one array, built by filterValues() and listScope() in placeholder order
-            return $wpdb->get_var( $wpdb->prepare(
+            return self::checked( 'bookings list (' . $what . ')', $wpdb->get_var( $wpdb->prepare(
                 'SELECT COUNT(DISTINCT b.order_id) FROM %i b LEFT JOIN %i p ON p.ID = b.product_id
                   WHERE ( %s = \'\' OR b.order_id LIKE %s OR p.post_title LIKE %s OR b.notes LIKE %s )
                     AND ( %s = \'\'
@@ -329,18 +349,18 @@ class Bookings {
                        OR ( %d = 1 AND b.booking_id IN (' . implode( ',', array_fill( 0, count( $st['or_in'][1] ), '%d' ) ) . ') ) )
                     AND ( %d = 0 OR b.product_id = %d )
                     AND ( %d = 0 OR b.order_id = %d )
-                    AND ( %s = \'\' OR b.end_with_buffer_datetime > %s )
-                    AND ( %s = \'\' OR b.start_with_buffer_datetime < %s )
+                    AND ( %d = 0 OR b.end_with_buffer_datetime > %s )
+                    AND ( %d = 0 OR b.start_with_buffer_datetime < %s )
                     AND ( %d < 0 OR b.is_booked = %d )
                     AND ( %d = 0 OR b.order_id > 0 )
                     AND ( %d = 0 OR b.booking_id IN (' . implode( ',', array_fill( 0, count( $inIds ), '%d' ) ) . ') )
                     AND ( %d = 0 OR b.booking_id NOT IN (' . implode( ',', array_fill( 0, count( $notIds ), '%d' ) ) . ') )',
                 array_merge( $tables, $values )
-            ) );
+            ) ) );
         }
         if ( 'orders' === $what ) {
             // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- the values come as one array, built by filterValues() and listScope() in placeholder order
-            return $wpdb->get_results( $wpdb->prepare(
+            return self::checked( 'bookings list (' . $what . ')', $wpdb->get_results( $wpdb->prepare(
                 'SELECT b.order_id, MIN(b.start_datetime) AS first_start FROM %i b LEFT JOIN %i p ON p.ID = b.product_id
                   WHERE ( %s = \'\' OR b.order_id LIKE %s OR p.post_title LIKE %s OR b.notes LIKE %s )
                     AND ( %s = \'\'
@@ -350,8 +370,8 @@ class Bookings {
                        OR ( %d = 1 AND b.booking_id IN (' . implode( ',', array_fill( 0, count( $st['or_in'][1] ), '%d' ) ) . ') ) )
                     AND ( %d = 0 OR b.product_id = %d )
                     AND ( %d = 0 OR b.order_id = %d )
-                    AND ( %s = \'\' OR b.end_with_buffer_datetime > %s )
-                    AND ( %s = \'\' OR b.start_with_buffer_datetime < %s )
+                    AND ( %d = 0 OR b.end_with_buffer_datetime > %s )
+                    AND ( %d = 0 OR b.start_with_buffer_datetime < %s )
                     AND ( %d < 0 OR b.is_booked = %d )
                     AND ( %d = 0 OR b.order_id > 0 )
                     AND ( %d = 0 OR b.booking_id IN (' . implode( ',', array_fill( 0, count( $inIds ), '%d' ) ) . ') )
@@ -360,13 +380,13 @@ class Bookings {
                   ORDER BY CASE WHEN %d = 1 THEN MIN(b.start_datetime) END ASC, CASE WHEN %d = 0 THEN MIN(b.start_datetime) END DESC, b.order_id ASC
                   LIMIT %d, %d',
                 array_merge( $tables, $values, [ $asc, $asc ], $page )
-            ) );
+            ) ) );
         }
         // rows: ORDER BY one of the whitelisted columns (%i), in the asked direction
         $allowed = [ 'booking_id', 'start_datetime', 'end_datetime', 'product_id', 'quantity', 'order_id' ];
         $orderby = in_array( $args['orderby'] ?? '', $allowed, true ) ? $args['orderby'] : 'booking_id';
         // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- the values come as one array, built by filterValues() and listScope() in placeholder order
-        return $wpdb->get_results( $wpdb->prepare(
+        return self::checked( 'bookings list (' . $what . ')', $wpdb->get_results( $wpdb->prepare(
             'SELECT b.*, p.post_title AS product_name FROM %i b LEFT JOIN %i p ON p.ID = b.product_id
               WHERE ( %s = \'\' OR b.order_id LIKE %s OR p.post_title LIKE %s OR b.notes LIKE %s )
                 AND ( %s = \'\'
@@ -376,8 +396,8 @@ class Bookings {
                    OR ( %d = 1 AND b.booking_id IN (' . implode( ',', array_fill( 0, count( $st['or_in'][1] ), '%d' ) ) . ') ) )
                 AND ( %d = 0 OR b.product_id = %d )
                 AND ( %d = 0 OR b.order_id = %d )
-                AND ( %s = \'\' OR b.end_with_buffer_datetime > %s )
-                AND ( %s = \'\' OR b.start_with_buffer_datetime < %s )
+                AND ( %d = 0 OR b.end_with_buffer_datetime > %s )
+                AND ( %d = 0 OR b.start_with_buffer_datetime < %s )
                 AND ( %d < 0 OR b.is_booked = %d )
                 AND ( %d = 0 OR b.order_id > 0 )
                 AND ( %d = 0 OR b.booking_id IN (' . implode( ',', array_fill( 0, count( $inIds ), '%d' ) ) . ') )
@@ -385,7 +405,32 @@ class Bookings {
               ORDER BY CASE WHEN %d = 1 THEN b.%i END ASC, CASE WHEN %d = 0 THEN b.%i END DESC
               LIMIT %d, %d',
             array_merge( $tables, $values, [ $asc, $orderby, $asc, $orderby ], $page )
-        ) );
+        ) ) );
+    }
+
+    /**
+     * A read's result, with its failure logged. A statement the database refuses comes back
+     * as null / an empty list with $wpdb->last_error set, and the Bookings list then said
+     * "0 bookings" with no reason anywhere (RBS-1010: MySQL 8 refused every list read). The
+     * error goes to WooCommerce > Status > Logs (source sibooking), once per request for each
+     * read and error.
+     *
+     * @param string $read   which read failed, for the log line
+     * @param mixed  $result what $wpdb returned
+     * @return mixed the result, unchanged
+     */
+    private static function checked( $read, $result ) {
+        global $wpdb;
+        $error = isset( $wpdb->last_error ) ? (string) $wpdb->last_error : '';
+        if ( '' !== $error && ! isset( self::$failed[ $read . '|' . $error ] ) ) {
+            self::$failed[ $read . '|' . $error ] = true;
+            Log::error( 'A bookings read failed: the database refused the query', [
+                'read'     => $read,
+                'error'    => $error,
+                'database' => method_exists( $wpdb, 'db_server_info' ) ? (string) $wpdb->db_server_info() : '',
+            ] );
+        }
+        return $result;
     }
 
     /**
@@ -425,7 +470,10 @@ class Bookings {
     /**
      * The values for filtered()'s WHERE, in the order its placeholders appear. A filter
      * that is not asked for gets the value that switches its test off: '' for the
-     * search, the state and the dates, 0 for the product and order, -1 for is_booked.
+     * search and the state, 0 for the product and order, -1 for is_booked, and for the
+     * dates a 0 switch with a real datetime (SqlDate::OFF): MySQL 8 refuses the whole
+     * statement when a datetime column is compared with '', even in a test that is
+     * switched off (RBS-1010; MariaDB accepts it). A date that is not a date is no filter.
      *
      * @param array $args
      * @param array $st   Model\BookingStates::filter() for the read's state
@@ -444,16 +492,16 @@ class Bookings {
         $booked = ( isset( $args['is_booked'] ) && $args['is_booked'] !== null && $args['is_booked'] !== '' ) ? ( $args['is_booked'] ? 1 : 0 ) : -1;
         $pid    = ! empty( $args['product_id'] ) ? (int) $args['product_id'] : 0;
         $oid    = ! empty( $args['order_id'] ) ? (int) $args['order_id'] : 0;
-        $after  = $scalar( 'after' );
-        $before = $scalar( 'before' );
+        $after  = SqlDate::filter( $scalar( 'after' ) );
+        $before = SqlDate::filter( $scalar( 'before' ) );
         return array_merge( [
             $search, $like, $like, $like,
             $st['state'], $st['dates'], $st['dates'], $now, $st['dates'], $now, $now, $st['dates'], $now,
         ], [ $st['in'][0] ], $st['in'][1], [ $st['not_in'][0] ], $st['not_in'][1], [ $st['or_in'][0] ], $st['or_in'][1], [
             $pid, $pid,
             $oid, $oid,
-            $after, $after,
-            $before, $before,
+            $after[0], $after[1],
+            $before[0], $before[1],
             $booked, $booked,
             ! empty( $args['with_order'] ) ? 1 : 0,
         ] );
@@ -530,14 +578,20 @@ class Bookings {
         // an empty IN () list is not SQL: pass a harmless 0 and switch that test off
         $ids      = $f['product_ids'] ? array_map( 'intval', $f['product_ids'] ) : [ 0 ];
         $cats     = $f['product_cats'] ? array_map( 'intval', $f['product_cats'] ) : [ 0 ];
-        $overlaps = is_array( $f['overlaps'] ) ? $f['overlaps'] : [ '', '' ];
+        // a date test that is off (null, or not a date) gets a real datetime, never '': MySQL 8
+        // refuses the whole statement over '' even with the test switched off (RBS-1010)
+        $date     = static function ( $value ) {
+            return SqlDate::filter( is_object( $value ) && method_exists( $value, '__toString' ) ? (string) $value : $value );
+        };
+        $over     = is_array( $f['overlaps'] ) ? [ $date( $f['overlaps'][0] ?? null ), $date( $f['overlaps'][1] ?? null ) ] : [ [ 0, SqlDate::OFF ], [ 0, SqlDate::OFF ] ];
+        $overOn   = $over[0][0] && $over[1][0] ? 1 : 0;
 
         // post_title is what every caller labels the booking with -- the calendar's
         // event title, the reports' product column. It was never selected, so
         // $booking->post_title was undefined on every row on every site, which is
         // both an empty product name and four PHP warnings per booking per request.
         // Own table, prepared, not cached (see the note at the top of this class).
-        return $wpdb->get_results( $wpdb->prepare(
+        return self::checked( 'bookings by product', $wpdb->get_results( $wpdb->prepare(
             'SELECT b.*, p.post_title FROM %i b
                LEFT JOIN %i p ON b.product_id = p.ID
                LEFT JOIN %i tr ON p.ID = tr.object_id
@@ -558,15 +612,15 @@ class Bookings {
                 [ $on( $f['name'] ), '%' . $wpdb->esc_like( (string) $f['name'] ) . '%' ],
                 [ $f['product_ids'] ? 1 : 0 ], $ids,
                 [ $f['product_cats'] ? 1 : 0 ], $cats,
-                [ $on( $f['start_from'] ), (string) $f['start_from'] ],
-                [ $on( $f['buffered_start_from'] ), (string) $f['buffered_start_from'] ],
-                [ $on( $f['end_until'] ), (string) $f['end_until'] ],
-                [ $on( $f['buffered_end_until'] ), (string) $f['buffered_end_until'] ],
-                [ $on( $f['overlaps'] ), $overlaps[1], $overlaps[0] ],
+                $date( $f['start_from'] ),
+                $date( $f['buffered_start_from'] ),
+                $date( $f['end_until'] ),
+                $date( $f['buffered_end_until'] ),
+                [ $overOn, $over[1][1], $over[0][1] ],
                 [ $on( $f['order_id'] ), (int) $f['order_id'] ],
                 [ $on( $f['is_booked'] ), (int) $f['is_booked'] ]
             )
-        ) );
+        ) ) );
     }
 
     public function getBookingsByStartDate($startDate){

@@ -93,7 +93,7 @@ $sibooking_ics_reset = \Sibooking\Includes\CsvIcsExport::can_reset();
                 <span class="sib-grow"></span>
                 <?php // the feed's link sits in a dialog: a button here, the details only when asked for ?>
                 <button type="button" class="sib-btn" id="sib-ics-open" aria-haspopup="dialog" aria-controls="sib-ics-dialog">
-                    <?php echo \Sibooking\Admin\Nav\Icons::svg( 'calendar', 14 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG markup ?>
+                    <?php echo wp_kses( \Sibooking\Admin\Nav\Icons::svg( 'calendar', 14 ), \Sibooking\Admin\Nav\Icons::allowed_html() ); ?>
                     <?php esc_html_e( 'ICS feed', 'sales-igniter-rentals-bookings-lite' ); ?>
                 </button>
             </div>

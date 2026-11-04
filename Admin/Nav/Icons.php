@@ -109,6 +109,31 @@ final class Icons {
     }
 
     /**
+     * What `wp_kses()` lets through of `svg()`'s markup: print an icon with
+     * `wp_kses( Icons::svg( ... ), Icons::allowed_html() )` (escape at the echo).
+     *
+     * @return array<string, array<string, true>>
+     */
+    public static function allowed_html() {
+        return [
+            'svg'  => [
+                'class'           => true,
+                'width'           => true,
+                'height'          => true,
+                'viewbox'         => true,
+                'fill'            => true,
+                'stroke'          => true,
+                'stroke-width'    => true,
+                'stroke-linecap'  => true,
+                'stroke-linejoin' => true,
+                'aria-hidden'     => true,
+                'focusable'       => true,
+            ],
+            'path' => [ 'd' => true ],
+        ];
+    }
+
+    /**
      * An icon as inline SVG, hidden from screen readers (the label next to it says what it is).
      *
      * @param string $name  icon name

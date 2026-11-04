@@ -456,6 +456,30 @@ final class Api {
         return ( new Includes\AdminOrderDates() )->apply( $order, $item, (string) $from, (string) $to, (bool) $reprice, null, null, (bool) $override );
     }
 
+    /**
+     * The order's lines whose double booking still stands (Model\Overbooking::standing()): booked over
+     * the stock without an overbooking anyone confirmed (a checkout race, a save over the stock, a
+     * reopened order), at the dates the line has now, and still over the stock. Empty once each is
+     * fixed (other dates, another item, a freed unit) and for a staff override. While it is not empty
+     * the order cannot be paid on its pay link; an add-on that sends the order to sign and pay holds
+     * that back too.
+     *
+     * @since api 1 (Lite 1.0.22)
+     * @return array[] each: item (the order line id), booking (its row), name (the line's name), text ("B1: 1 needed, 0 free. ...")
+     */
+    public static function overbookedLines( \WC_Order $order ) {
+        $out = [];
+        foreach ( \Sibooking\Model\Overbooking::standing( $order ) as $short ) {
+            $out[] = [
+                'item'    => (int) ( $short['item'] ?? 0 ),
+                'booking' => (int) ( $short['booking'] ?? 0 ),
+                'name'    => (string) ( $short['name'] ?? '' ),
+                'text'    => (string) ( $short['text'] ?? '' ),
+            ];
+        }
+        return $out;
+    }
+
     /** @since api 1 @return int the new booking id, 0 when the row could not be written (logged) */
     public static function insertBooking( array $row ) {
         return (int) ( new Bookings() )->insert( $row );

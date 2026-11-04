@@ -4,7 +4,7 @@ Tags: woocommerce rental, rental booking, booking calendar, equipment rental, re
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.0.21
+Stable tag: 1.0.22
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -186,8 +186,8 @@ Bugs go to the WordPress.org support forum. Feature requests go to the [feature 
 
 == Changelog ==
 
-= 1.0.21 =
-* New: Rentals > Settings > Text: search the wording customers see (calendar, cart and checkout, emails, My Account), type your own, and each language keeps its own wording. [Full changelog](https://rentalbookingsoftware.com/docs/lite-changelog/)
+= 1.0.22 =
+* Fix: on MySQL 8, Rentals > Bookings lists its bookings again; a rental line whose last unit another order took is not booked over the stock, and an order flagged as a double booking cannot be paid until its line is fixed. [Full changelog](https://rentalbookingsoftware.com/docs/lite-changelog/)
 
 == Upgrade Notice ==
 

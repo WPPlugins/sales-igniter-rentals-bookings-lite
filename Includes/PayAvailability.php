@@ -30,8 +30,11 @@ defined( 'ABSPATH' ) || exit;
  *
  * The order stays unpaid. Each new refusal adds a private order note, raises the "booking-clash" staff
  * alert and logs; the same refusal repeated (the customer reloads the page) adds nothing more. Rows the
- * order still holds are its own units and are never refused. Once paid by other means, rebook() checks
- * again (the fallback).
+ * order still holds are its own units and are never refused, unless the order is flagged as a double
+ * booking that still stands (Lite 1.0.22, the overbook gap: Overbooking::standing(), a line saved over
+ * the stock without an overbooking anyone confirmed, a checkout race, a reopened order; never a staff
+ * override): then the same refusal, until staff fix the line (Edit dates to a free time, Swap item) or
+ * the other booking lets go of the unit. Once paid by other means, rebook() checks again (the fallback).
  */
 class PayAvailability {
 
@@ -92,10 +95,12 @@ class PayAvailability {
 		if ( ! $order instanceof \WC_Order || ! $order->get_id() || ! $order->needs_payment() ) {
 			return '';
 		}
-		$shorts = Overbooking::restoreShortfalls( $order );
-		if ( ! $shorts ) {
+		$shorts   = Overbooking::restoreShortfalls( $order );
+		$standing = $shorts ? [] : Overbooking::standing( $order );
+		if ( ! $shorts && ! $standing ) {
 			return '';
 		}
+		$shorts = $shorts ? $shorts : $standing;
 		$parts = [];
 		foreach ( $shorts as $short ) {
 			$item = ! empty( $short['item'] ) ? $order->get_item( (int) $short['item'] ) : null;
@@ -109,7 +114,7 @@ class PayAvailability {
 				CartAvailability::period( $line )
 			);
 		}
-		$this->report( $order, $shorts );
+		$this->report( $order, $shorts, (bool) $standing );
 		return implode( ' ', array_values( array_unique( $parts ) ) );
 	}
 
@@ -118,16 +123,21 @@ class PayAvailability {
 	 *
 	 * @param \WC_Order $order
 	 * @param array[]   $shorts
+	 * @param bool      $standing a double booking that still stands (Overbooking::standing()), not released rows
 	 */
-	private function report( \WC_Order $order, array $shorts ) {
+	private function report( \WC_Order $order, array $shorts, $standing = false ) {
 		$what = implode( ' ', array_column( $shorts, 'text' ) );
 		if ( (string) $order->get_meta( self::REFUSED_META ) === md5( $what ) ) {
 			return;
 		}
 		$order->update_meta_data( self::REFUSED_META, md5( $what ) );
 		$order->save_meta_data();
-		/* translators: %s: what is no longer free, e.g. "Kayak: 1 needed, 0 free. Booked (turnover included): Fri 20 Nov → Sun 22 Nov." */
-		$order->add_order_note( sprintf( __( 'Payment refused on the pay link: %s Other orders booked the units after this order released them. The order stays unpaid; contact the customer to change the dates, or free a unit.', 'sales-igniter-rentals-bookings-lite' ), $what ) );
+		$note = $standing
+			/* translators: %s: what is over the stock, e.g. "Kayak: 1 needed, 0 free. Booked (turnover included): Fri 20 Nov → Sun 22 Nov." */
+			? __( 'Payment refused on the pay link: %s The order is flagged as a double booking. The order stays unpaid; fix the line first (Edit dates to a free time, or Swap item to a free unit), then the customer can pay.', 'sales-igniter-rentals-bookings-lite' )
+			/* translators: %s: what is no longer free, e.g. "Kayak: 1 needed, 0 free. Booked (turnover included): Fri 20 Nov → Sun 22 Nov." */
+			: __( 'Payment refused on the pay link: %s Other orders booked the units after this order released them. The order stays unpaid; contact the customer to change the dates, or free a unit.', 'sales-igniter-rentals-bookings-lite' );
+		$order->add_order_note( sprintf( $note, $what ) );
 		AdminAlerts::raise( 'booking-clash', sprintf(
 			/* translators: %s: order number */
 			__( 'The customer of order #%s tried to pay, but its rentals are no longer available. The payment was refused; see the order note.', 'sales-igniter-rentals-bookings-lite' ),

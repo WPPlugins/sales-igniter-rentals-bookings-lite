@@ -716,6 +716,43 @@ class AdminOrderDates {
         } );
     }
 
+    /**
+     * What the stock lacks for a line about to be booked by an order save (Includes\AdminOrder, the
+     * overbook gap closed in Lite 1.0.22): its dates as the line has them, buffered as Includes\Order
+     * writes the row, counted with every live booking plus the lines this same save books before it
+     * ($taken, per pool of stock: [ s, e, q, t ] rows). When the units are free the line's own window is
+     * added to $taken and null is answered; otherwise its Model\Overbooking::shortfall(), with `own`
+     * true when only the lines in $taken make it short.
+     *
+     * @param array $taken pool => reservations this save books (read and extended)
+     * @return array|null
+     */
+    public function save_shortfall( \WC_Order $order, \WC_Order_Item_Product $item, array &$taken ) {
+        return $this->for_line( $order, $item, function () use ( $item, &$taken ) {
+            $pid  = $item->get_product_id();
+            $from = (string) $item->get_meta( 'sibooking-from' );
+            $qty  = max( 1, (int) $item->get_quantity() );
+            // sibooking_end_datetime_for_buffer is documented in Includes/Order.php
+            $endForBuffer = apply_filters( 'sibooking_end_datetime_for_buffer', $item->get_meta( 'sibooking-to' ), $item );
+            $stay = [ 'line' => $item, 'parent' => Order::kitParentId( $item ), 'nightly' => Order::lineNightly( $item ), 'returnDayFree' => Order::lineReturnDayFree( $item ) ];
+            $sb   = $this->buffer->calculateBufferBeforeStartDate( $pid, $from, $stay );
+            $eb   = $this->buffer->calculateBufferAfterEndDate( $pid, $endForBuffer, $stay + [ 'start' => $from ] );
+            $pool = (int) StockPool::forItem( $item );
+            $mine = array_values( (array) ( $taken[ $pool ] ?? [] ) );
+            $free = $mine
+                ? (int) $this->inventory->getAvailableQuantity( $pool, $sb, $eb, [], ( new \Sibooking\Model\InventoryArray() )->buildInventoryArrayFromReservations( array_merge( $this->bookings->getReservationsForProduct( $pool, $sb, $eb ), $mine ) ) )
+                : (int) $this->inventory->getAvailableQuantity( $pool, $sb, $eb, [] );
+            if ( $free < $qty ) {
+                $short = Overbooking::shortfall( $pool, $sb, $eb, $qty, $free, [], $item->get_name(), $this->uses_time( $pid ) );
+                // short only because of this save's own lines (two new lines for the last unit)
+                $short['own'] = $mine && (int) $this->inventory->getAvailableQuantity( $pool, $sb, $eb, [] ) >= $qty;
+                return $short;
+            }
+            $taken[ $pool ][] = [ 's' => $sb, 'e' => $eb, 'q' => $qty, 't' => 'o' ];
+            return null;
+        } );
+    }
+
     private function line_check( \WC_Order $order, \WC_Order_Item_Product $item, $from, $to, $guests = null ) {
         $pid   = $item->get_product_id();
         $qty   = max( 1, (int) $item->get_quantity() );

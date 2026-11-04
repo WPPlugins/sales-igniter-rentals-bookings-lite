@@ -422,6 +422,116 @@ class Overbooking {
     }
 
     /**
+     * The order's double bookings that still stand: the overbook gap closed in Lite 1.0.22. An entry of
+     * the order's record that puts a paid order on hold (holds(): a checkout race, a save over the stock
+     * nobody confirmed, a reopened order; never a staff override) stands while the line it names still
+     * has that window (as the red badge reads it, lineFlagged()), still holds that stock, and the
+     * booking is still over the stock now (overRows()). Fixed means: Edit dates to a free time, Swap
+     * item to a free unit, the other booking let go of the unit, or staff overbooked the line on purpose
+     * for those dates (an override entry for that line and window). The record itself stays (the note,
+     * WooCommerce > Status).
+     *
+     * While one stands the pay link refuses payment (Includes\PayAvailability), a paid order goes on
+     * hold (Includes\Order::hold_clashed_order()), the order screen says why (Includes\AdminOrder) and
+     * add-ons read it through Api::overbookedLines() (an add-on that sends the order to sign and pay
+     * holds that back).
+     *
+     * @param \WC_Order $order
+     * @return array[] overRows() shortfalls, each with the row's `item` and `booking`
+     */
+    public static function standing( \WC_Order $order ) {
+        $record = $order->get_meta( Order::CLASH_META );
+        if ( ! is_array( $record ) || ! $record || ! self::holds( $record ) ) {
+            return [];
+        }
+        $live = self::liveRows( $order->get_id() );
+        if ( ! $live ) {
+            return [];
+        }
+        // the lines of a composite or bundle: an entry that names the kit's own line covers its parts' rows
+        $kitOf = [];
+        foreach ( $order->get_items( 'line_item' ) as $itemId => $item ) {
+            $kit = $item instanceof \WC_Order_Item_Product ? KitLines::of( $order, $item ) : null;
+            if ( $kit && $kit->isParent( $item ) ) {
+                foreach ( $kit->lines() as $line ) {
+                    $kitOf[ (int) $line->get_id() ] = (int) $itemId;
+                }
+            }
+        }
+        $window = static function ( $entry ) {
+            return (string) ( $entry['start'] ?? '' ) . '|' . (string) ( $entry['end'] ?? '' );
+        };
+        // overbooked on purpose by staff, line and window: confirmed
+        $confirmed = [];
+        foreach ( $record as $entry ) {
+            if ( is_array( $entry ) && self::OVERRIDE === ( $entry['source'] ?? '' ) && ! empty( $entry['item'] ) ) {
+                $confirmed[ (int) $entry['item'] . '|' . $window( $entry ) ] = true;
+            }
+        }
+        $rows = [];
+        foreach ( $record as $entry ) {
+            if ( ! is_array( $entry ) || self::OVERRIDE === ( $entry['source'] ?? '' ) || '' === (string) ( $entry['start'] ?? '' ) || '' === (string) ( $entry['end'] ?? '' ) ) {
+                continue;
+            }
+            $key  = $window( $entry );
+            $item = (int) ( $entry['item'] ?? 0 );
+            $pool = (int) ( $entry['product'] ?? 0 );
+            foreach ( $live as $id => $row ) {
+                if ( (string) $row->start_with_buffer_datetime . '|' . (string) $row->end_with_buffer_datetime !== $key ) {
+                    continue;
+                }
+                $rowItem = (int) $row->item_id;
+                $rowPool = (int) StockPool::id( (int) ( $row->variation_id ?? 0 ) ? (int) $row->variation_id : (int) $row->product_id );
+                $line    = $rowItem ? $order->get_item( $rowItem ) : null;
+                $owner   = $kitOf[ $rowItem ] ?? $rowItem;
+                if ( $item ) {
+                    // an unconfirmed save or a reopened order names its line (or the kit's), and the stock it went over
+                    if ( $item !== $rowItem && $item !== $owner ) {
+                        continue;
+                    }
+                    if ( $pool && $pool !== $rowPool && ! ( $line instanceof \WC_Order_Item_Product && (int) StockPool::forItem( $line ) === $pool ) ) {
+                        continue; // swapped to another item since (MVP-08)
+                    }
+                } elseif ( $pool !== (int) $row->product_id && $pool !== $rowPool && ! ( $line instanceof \WC_Order_Item_Product && (int) StockPool::forItem( $line ) === $pool ) ) {
+                    continue; // a checkout race names the pool of stock only
+                }
+                if ( isset( $confirmed[ $rowItem . '|' . $key ] ) || isset( $confirmed[ $owner . '|' . $key ] ) ) {
+                    continue;
+                }
+                $rows[ $id ] = $row;
+            }
+        }
+        return $rows ? self::overRows( $order, array_values( $rows ) ) : [];
+    }
+
+    /**
+     * Does a paid order go on hold now (Includes\Order::hold_clashed_order())? While its double booking
+     * stands (standing()). A record that cannot be matched to the order's lines (an entry with no
+     * window, an old record that is not a list) holds as before, since nothing can tell it was fixed.
+     *
+     * @param \WC_Order $order
+     * @return bool
+     */
+    public static function holdsNow( \WC_Order $order ) {
+        $record = $order->get_meta( Order::CLASH_META );
+        if ( ! self::holds( $record ) ) {
+            return false;
+        }
+        if ( ! is_array( $record ) ) {
+            return true;
+        }
+        foreach ( $record as $entry ) {
+            if ( ! is_array( $entry ) ) {
+                return true;
+            }
+            if ( self::OVERRIDE !== ( $entry['source'] ?? '' ) && ( '' === (string) ( $entry['start'] ?? '' ) || '' === (string) ( $entry['end'] ?? '' ) ) ) {
+                return true;
+            }
+        }
+        return (bool) self::standing( $order );
+    }
+
+    /**
      * An order's booking rows that count (live, not deleted), by booking id.
      *
      * @param int $orderId

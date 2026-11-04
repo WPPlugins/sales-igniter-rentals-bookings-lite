@@ -689,6 +689,10 @@
      * on the pick-up day ('before-pickup'), the pick-up grid refuses times before minDate on
      * its day ('too-early'), and either grid refuses times outside an extension's windows
      * (times(), 'outside').
+     *   ctx.length {quantity, type}  (Lite 1.0.22) the pick-up grid of a rental whose end follows
+     *                        its start by a fixed length (addLength()): each start is checked with
+     *                        the whole rental, start to start + length, past midnight too; a start
+     *                        free itself whose length runs into a booking is refused 'too-long'.
      */
     function slotsFor(data, day, quantity, side, ctx) {
         ctx = ctx || {};
@@ -721,6 +725,7 @@
         var full = fullReservations(data, quantity);
         var first = toMinutes(slots[0]), last = toMinutes(slots[slots.length - 1]);
         var other = absMinutes(side === 'to' ? ctx.pickup : ctx.ret);
+        var span = side !== 'to' && hasLength(ctx.length) && parseFloat(ctx.length.quantity) > 0 ? ctx.length : null;
         av.forEach(function (slot, i) {
             if (slot.disabled) return;
             var t = d0 + toMinutes(slot.time);
@@ -728,6 +733,17 @@
             if (isNaN(o)) {
                 if (side === 'to') o = i > 0 ? d0 + toMinutes(slots[i - 1]) : d0 - MIN_PER_DAY + last;
                 else o = i < slots.length - 1 ? d0 + toMinutes(slots[i + 1]) : d0 + MIN_PER_DAY + first;
+            }
+            if (span) {
+                // the whole fixed-length rental, as add-to-cart checks it (Shopify's spanBlocked(), A-Z D13):
+                // 'booked' when the start's own minute is taken, 'too-long' when only the length runs into one
+                var end = absMinutes(addLength(moment.utc(0).add(t, 'minutes'), span).format('YYYY-MM-DD HH:mm'));
+                var ws = held(data, t, isNaN(end) ? t + 1 : Math.max(t + 1, end));
+                if (refusedWindow(full, tm, ws.s, ws.e)) {
+                    slot.disabled = true;
+                    slot.reason = refusedWindow(full, tm, t, t + 1) ? 'booked' : 'too-long';
+                }
+                return;
             }
             var w = side === 'to' ? held(data, o, t) : held(data, t, o);
             var refused = refusedWindow(full, tm, w.s, w.e);

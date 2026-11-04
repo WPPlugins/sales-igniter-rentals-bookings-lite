@@ -174,6 +174,7 @@ class ComposerStaticInitbf19b7fa29a9ed7d851d60c7667acd6a
         'Sibooking\\Model\\ResponseCache' => __DIR__ . '/../..' . '/Model/ResponseCache.php',
         'Sibooking\\Model\\Schema' => __DIR__ . '/../..' . '/Model/Schema.php',
         'Sibooking\\Model\\Services' => __DIR__ . '/../..' . '/Model/Services.php',
+        'Sibooking\\Model\\SqlDate' => __DIR__ . '/../..' . '/Model/SqlDate.php',
         'Sibooking\\Model\\Stay' => __DIR__ . '/../..' . '/Model/Stay.php',
         'Sibooking\\Model\\StockPool' => __DIR__ . '/../..' . '/Model/StockPool.php',
         'Sibooking\\Model\\Turnover' => __DIR__ . '/../..' . '/Model/Turnover.php',

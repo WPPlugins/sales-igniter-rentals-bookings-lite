@@ -159,6 +159,7 @@ return array(
     'Sibooking\\Model\\ResponseCache' => $baseDir . '/Model/ResponseCache.php',
     'Sibooking\\Model\\Schema' => $baseDir . '/Model/Schema.php',
     'Sibooking\\Model\\Services' => $baseDir . '/Model/Services.php',
+    'Sibooking\\Model\\SqlDate' => $baseDir . '/Model/SqlDate.php',
     'Sibooking\\Model\\Stay' => $baseDir . '/Model/Stay.php',
     'Sibooking\\Model\\StockPool' => $baseDir . '/Model/StockPool.php',
     'Sibooking\\Model\\Turnover' => $baseDir . '/Model/Turnover.php',

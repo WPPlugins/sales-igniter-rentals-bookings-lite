@@ -20,9 +20,9 @@ class PreventStockDeduction {
     /**
      * Stock reduction for everything EXCEPT the rental lines.
      *
-     * A rental's stock is its fleet: the units come back, and availability is
+     * A rental's stock is its units: the units come back, and availability is
      * worked out from the bookings table, so taking them off WooCommerce's stock
-     * at checkout would shrink the fleet by every rental ever made. Ordinary
+     * at checkout would shrink the stock by every rental ever made. Ordinary
      * products in the same order must still go down as usual.
      *
      * wc_reduce_stock_levels() skips a line whose get_product() is empty, which
@@ -74,7 +74,7 @@ class PreventStockDeduction {
 
     /**
      * Rental bookings are tracked per date in sibooking's own inventory -- the product's
-     * WooCommerce stock quantity is the size of the rental fleet, not a sellable count --
+     * WooCommerce stock quantity is the size of the rental stock, not a sellable count --
      * so a pending order must never put a hold on a rental line. Ordinary products in the
      * same order still get their hold.
      *

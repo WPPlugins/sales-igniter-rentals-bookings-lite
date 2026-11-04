@@ -2,6 +2,8 @@
 
 namespace Sibooking\Includes;
 
+use Sibooking\Model\Overbooking;
+
 class AdminOrder {
 
     public $bookings;
@@ -31,7 +33,13 @@ class AdminOrder {
         // priority, so the row was rebuilt from the old meta, and the AJAX save never
         // reached it at all.
         add_action('woocommerce_saved_order_items', [$this, 'save_booking_after_order_update'], 10, 2);
+        add_action( 'admin_notices', [ $this, 'print_held_notices' ] );
+        // the order's General column: why a flagged order cannot be paid yet (Lite 1.0.22)
+        add_action( 'woocommerce_admin_order_data_after_order_details', [ $this, 'print_standing' ] );
     }
+
+    /** The transient (+ user id) with the "was not booked" lines a save leaves for the next screen. */
+    const HELD_NOTICE = 'sibooking_held_notice_';
 
     /**
      * The booking rows follow the saved lines; then every row this save wrote or changed is checked
@@ -43,8 +51,191 @@ class AdminOrder {
      */
     public function save_booking_after_order_update($orderid,$items = null){
         $before = \Sibooking\Model\Overbooking::liveRows( (int) $orderid );
-        $this->order->save_booking_after_order($orderid,'update');
+        // Lite 1.0.22, the overbook gap: someone who may not overbook (Rentals > Settings > "Who can
+        // overbook") never books a new line over the stock with Create / Update. Its units are checked
+        // under the products' locks, which the write below takes again (GET_LOCK is re-entrant), so a
+        // checkout cannot take the last unit between the check and the write.
+        $order = OverbookAccess::allowed() ? null : wc_get_order( $orderid );
+        $locks = $order ? Order::lockProducts( $this->pools( $order ) ) : [];
+        $held  = [];
+        try {
+            if ( $order ) {
+                $held = $this->hold_back_short_lines( $order );
+            }
+            $this->order->save_booking_after_order($orderid,'update');
+        } finally {
+            Order::unlockProducts( $locks );
+        }
         $this->flag_rows_over_stock( (int) $orderid, $before );
+        if ( $held ) {
+            $this->tell_held( (int) $orderid, $held );
+        }
+    }
+
+    /**
+     * The pools of stock of the order's dated rental lines, as Order::save_booking_after_order() locks them.
+     *
+     * @return int[]
+     */
+    private function pools( \WC_Order $order ) {
+        $pools = [];
+        foreach ( $order->get_items() as $item ) {
+            if ( $item instanceof \WC_Order_Item_Product && '' !== (string) $item->get_meta( 'sibooking-from' )
+                && ! \Sibooking\Model\KitTypes::isContainer( $item->get_product() ) ) {
+                $pools[] = (int) \Sibooking\Model\StockPool::forItem( $item );
+            }
+        }
+        return array_values( array_unique( $pools ) );
+    }
+
+    /**
+     * The new rental lines (dates, no booking row yet) the stock cannot cover now, in the order's line
+     * order, each counted with the lines before it: their dates are kept aside on the line as a proposal
+     * (Model\Overbooking::PROPOSED_*, what "Add item(s)" does when the unit is short at that moment), so
+     * the save books nothing over the stock and nothing is flagged. A kit's part held back holds back the
+     * kit's other new parts too (a kit is rented whole or not at all). "Set dates" then opens the line's
+     * rental editor on those dates with the reason.
+     *
+     * @return array[] item id => [ 'name' => string, 'text' => string, 'own' => bool ] for the lines held back
+     */
+    private function hold_back_short_lines( \WC_Order $order ) {
+        $lines = [];
+        foreach ( $order->get_items() as $id => $item ) {
+            if ( ! $item instanceof \WC_Order_Item_Product || '' === (string) $item->get_meta( 'sibooking-from' ) || '' === (string) $item->get_meta( 'sibooking-to' )
+                || \Sibooking\Model\KitTypes::isContainer( $item->get_product() ) ) {
+                continue;
+            }
+            if ( $this->bookings->getBookingByOrderItemId( $order->get_id(), $item->get_id() )
+                || $this->bookings->getUnclaimedBookingByOrderIdandProductId( $order->get_id(), $item->get_product_id() ) ) {
+                continue; // booked already: a save never takes a booking back
+            }
+            $kit          = \Sibooking\Model\KitLines::of( $order, $item );
+            $lines[ $id ] = [ $item, $kit ? (int) $kit->lines()[0]->get_id() : 0 ];
+        }
+        if ( ! $lines ) {
+            return [];
+        }
+        $dates   = new AdminOrderDates();
+        $shorts  = [];
+        $heldKit = [];
+        do {
+            // a kit's part found short: count again without the kit's other parts holding units
+            $again = false;
+            $taken = [];
+            $held  = [];
+            foreach ( $lines as $id => list( $item, $kit ) ) {
+                if ( $kit && isset( $heldKit[ $kit ] ) ) {
+                    $held[ $id ] = $shorts[ $id ] ?? $heldKit[ $kit ];
+                    continue;
+                }
+                $short = $dates->save_shortfall( $order, $item, $taken );
+                if ( ! $short ) {
+                    continue;
+                }
+                $shorts[ $id ] = $held[ $id ] = [ 'name' => (string) $item->get_name(), 'text' => (string) $short['text'], 'own' => ! empty( $short['own'] ) ];
+                if ( $kit ) {
+                    $heldKit[ $kit ] = [ 'name' => (string) $item->get_name(), 'text' => (string) $short['text'], 'own' => ! empty( $short['own'] ), 'kit' => true ];
+                    $again           = true;
+                    break;
+                }
+            }
+        } while ( $again );
+        foreach ( $held as $id => $why ) {
+            $item = $lines[ $id ][0];
+            $item->update_meta_data( Overbooking::PROPOSED_FROM, (string) $item->get_meta( 'sibooking-from' ) );
+            $item->update_meta_data( Overbooking::PROPOSED_TO, (string) $item->get_meta( 'sibooking-to' ) );
+            $item->update_meta_data( Overbooking::PROPOSED_WHY, $why['text'] );
+            $item->delete_meta_data( 'sibooking-from' );
+            $item->delete_meta_data( 'sibooking-to' );
+            $item->save();
+            if ( ! empty( $why['kit'] ) ) {
+                $held[ $id ]['name'] = (string) $item->get_name();
+            }
+        }
+        return $held;
+    }
+
+    /**
+     * The order note and the next screen's notice for the lines a save held back.
+     *
+     * @param int     $orderId
+     * @param array[] $held hold_back_short_lines()
+     */
+    private function tell_held( $orderId, array $held ) {
+        $order = wc_get_order( $orderId );
+        if ( ! $order ) {
+            return;
+        }
+        $messages = [];
+        foreach ( $held as $why ) {
+            if ( ! empty( $why['kit'] ) ) {
+                /* translators: 1: the order line's name, 2: what the stock lacks, as "Booth B1: 1 needed, 0 free." */
+                $text = __( '%1$s was not booked: another part of its kit is not free for those dates. %2$s Its dates are kept aside on the line: Set dates to pick other dates.', 'sales-igniter-rentals-bookings-lite' );
+            } elseif ( ! empty( $why['own'] ) ) {
+                /* translators: 1: the order line's name, 2: what the stock lacks, as "Booth B1: 1 needed, 0 free." */
+                $text = __( '%1$s was not booked: this order\'s other lines already take every unit for those dates. %2$s Its dates are kept aside on the line: Set dates to pick other dates.', 'sales-igniter-rentals-bookings-lite' );
+            } else {
+                /* translators: 1: the order line's name, 2: what the stock lacks, as "Booth B1: 1 needed, 0 free." */
+                $text = __( '%1$s was not booked: another order booked it after it was added. %2$s Its dates are kept aside on the line: Set dates to pick other dates.', 'sales-igniter-rentals-bookings-lite' );
+            }
+            $messages[] = sprintf( $text, $why['name'], $why['text'] );
+        }
+        foreach ( $messages as $message ) {
+            $order->add_order_note( $message, 0, true );
+        }
+        $key   = self::HELD_NOTICE . get_current_user_id();
+        $shown = get_transient( $key );
+        set_transient( $key, array_merge( is_array( $shown ) ? $shown : [], $messages ), 10 * MINUTE_IN_SECONDS );
+    }
+
+    /** admin_notices on the order screen: the lines the last Create / Update held back. */
+    public function print_held_notices() {
+        if ( ! LoadAssets::is_order_edit_screen() ) {
+            return;
+        }
+        $key      = self::HELD_NOTICE . get_current_user_id();
+        $messages = get_transient( $key );
+        if ( ! is_array( $messages ) || ! $messages ) {
+            return;
+        }
+        delete_transient( $key );
+        foreach ( $messages as $message ) {
+            echo '<div class="notice notice-error is-dismissible sib-held-notice"><p>' . esc_html( (string) $message ) . '</p></div>';
+        }
+    }
+
+    /**
+     * The order screen's General column, while a line's double booking stands (Model\Overbooking::standing()):
+     * what is short and that the order cannot be paid until the line is fixed (Includes\PayAvailability refuses
+     * the pay link meanwhile).
+     *
+     * @param \WC_Order|mixed $order
+     */
+    public function print_standing( $order ) {
+        if ( ! $order instanceof \WC_Order ) {
+            return;
+        }
+        $standing = Overbooking::standing( $order );
+        if ( ! $standing ) {
+            return;
+        }
+        $texts = array_values( array_unique( array_map( static function ( $short ) {
+            return (string) ( $short['text'] ?? '' );
+        }, $standing ) ) );
+        $items = count( array_unique( array_map( static function ( $short ) {
+            return (int) ( $short['item'] ?? 0 );
+        }, $standing ) ) );
+        $line = sprintf(
+            /* translators: %s: what the stock lacks, as "Booth B1: 1 needed, 0 free." */
+            _n(
+                'This order is flagged as a double booking: %s It cannot be paid until the line is fixed: Edit dates to a free time, or Swap item to a free unit.',
+                'This order is flagged as a double booking: %s It cannot be paid until the lines are fixed: Edit dates to a free time, or Swap item to a free unit.',
+                max( 1, $items ),
+                'sales-igniter-rentals-bookings-lite'
+            ),
+            implode( ' ', $texts )
+        );
+        echo '<div class="notice notice-error inline sib-od-standing" style="clear:both;margin:12px 0 0;"><p>' . esc_html( $line ) . '</p></div>';
     }
 
     /**

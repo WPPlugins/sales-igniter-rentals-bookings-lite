@@ -800,6 +800,30 @@ class Calendar {
         }
         // a variation is priced by its product's rates, as the cart prices it (PRC-26)
         $productid = \Sibooking\Model\PricingSubject::of($productid);
+        /**
+         * The day prices of a product that is not priced by the day, answered by the plugin that
+         * knows how it is priced: an amount per day ('Y-m-d' => number, before formatting), or null
+         * to let the calendar price each day as a one-day rental at the product's rates. Days left out
+         * show no price. The Regular add-on answers for its departures: what one place on a departure
+         * that day costs, never the whole day at the departure's rate.
+         *
+         * @since 1.0.22
+         *
+         * @param array|null $prices       null unless another plugin answered
+         * @param int        $productId    the product whose rates price it (the parent of a variation)
+         * @param string     $calendarType the rental type (date, fixeddate, ...)
+         * @param array      $ui           the calendar's display options (showPrices, ...)
+         */
+        $own = apply_filters('sibooking_calendar_day_prices', null, (int) $productid, (string) $calendarType, $ui);
+        if (is_array($own)) {
+            $out = [];
+            foreach ($own as $d => $price) {
+                if (is_numeric($price) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $d)) {
+                    $out[(string) $d] = html_entity_decode(wp_strip_all_tags(wc_price((float) $price, ['decimals' => 0])), ENT_QUOTES, 'UTF-8');
+                }
+            }
+            return $out;
+        }
         $calc = new \Sibooking\Model\PriceCalculation();
         $out = [];
         // the store's today (Model\Clock), so the first price is for a day a customer can still pick

@@ -816,9 +816,11 @@ class Order {
     }
 
     /**
-     * A paid order that clashed goes on hold instead of processing (see checkForClash()). An
-     * order whose only record is a staff override is not held: staff chose it on purpose
-     * (Model\Overbooking::holds()).
+     * A paid order that clashed goes on hold instead of processing (see checkForClash()), while its
+     * double booking still stands (Model\Overbooking::holdsNow()). An order whose only record is a
+     * staff override is not held: staff chose it on purpose (Model\Overbooking::holds()). Nor is one
+     * that was fixed before it was paid (other dates, another item, the unit freed meanwhile): the
+     * record stays as its history, but no longer holds it (until Lite 1.0.21 it always did).
      *
      * @param string         $status
      * @param int            $order_id
@@ -827,7 +829,7 @@ class Order {
      */
     public function hold_clashed_order( $status, $order_id, $order = null ) {
         $order = $order instanceof \WC_Order ? $order : wc_get_order( $order_id );
-        return ( $order && \Sibooking\Model\Overbooking::holds( $order->get_meta( self::CLASH_META ) ) ) ? 'on-hold' : $status;
+        return ( $order && \Sibooking\Model\Overbooking::holdsNow( $order ) ) ? 'on-hold' : $status;
     }
 
     /**

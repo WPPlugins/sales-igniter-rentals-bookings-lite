@@ -162,14 +162,18 @@
             /**
              * The slot grid of one side (R.slotsFor()): the reservations, widened by the new
              * rental's own turnover exactly as add-to-cart widens it, given the other end
-             * when it is already chosen.
+             * when it is already chosen. When the end follows the start by a fixed length
+             * (the calendar's fixedSpan(): an add-on's fixed rental lengths), each start is
+             * checked with the whole rental instead (Lite 1.0.22).
              */
             availability(side) {
                 var day = this.dayFor(side);
                 if (!day) return [];
+                var span = side === 'from' && typeof this.calendar.fixedSpan === 'function' ? this.calendar.fixedSpan() : null;
                 return R.slotsFor(data(), day, this.calendar.inputQuantity, side, {
                     pickup: side === 'to' ? this.momentFor('from') : null,
-                    ret: side === 'from' ? this.momentFor('to') : null
+                    ret: side === 'from' && !span ? this.momentFor('to') : null,
+                    length: span
                 });
             }
 
@@ -255,6 +259,8 @@
                         var $b = $('<button type="button" class="' + cls + '"></button>').text(self.label(s.time)).attr('data-time', s.time);
                         if (s.disabled) $b.attr('disabled', 'disabled').attr('aria-disabled', 'true');
                         if (s.reason === 'before-pickup') $b.append('<span class="sib-slot-sub">' + esc(__('before pick-up', 'sales-igniter-rentals-bookings-lite')) + '</span>');
+                        // free at that time, but the rental from it runs into a booking (a fixed length)
+                        if (s.reason === 'too-long') $b.attr('title', __('The rental from this time runs into a booking', 'sales-igniter-rentals-bookings-lite'));
                         if (!s.disabled && s.time === suggested) $b.append('<span class="sib-slot-sub">' + esc(__('same as pick-up', 'sales-igniter-rentals-bookings-lite')) + '</span>');
                         $row.append($b);
                     });
@@ -570,6 +576,10 @@
                 if (this.steps.indexOf('endtime') !== -1 && (!this.times.getTime('from') || !this.times.getTime('to'))) {
                     return __('Please select your pick-up and return times', 'sales-igniter-rentals-bookings-lite');
                 }
+                // a start time whose end follows it (an add-on's fixed length): the start time is the pick
+                if (this.steps.indexOf('starttime') !== -1 && this.times && !this.times.getTime('from')) {
+                    return __('Please select your pick-up time', 'sales-igniter-rentals-bookings-lite');
+                }
                 return '';
             }
 
@@ -586,6 +596,9 @@
                 if (!start) { this.render(); return; }
                 if (this.rangeStillFree(start, end || start)) {
                     this.render();
+                    // the days still fit, but a time the new quantity does not was dropped
+                    // (TimeSlots.ensureValid()): the flow goes back to that step, not "done"
+                    if (this.stepIndex >= this.steps.length && !this.allDone()) this.goTo(this.furthestStep());
                     return;
                 }
                 this.clearStartEndDate();
@@ -648,6 +661,13 @@
 
             /** Days that cannot start a rental on top of the booked and closed ones: none here. */
             blockedStarts() { return []; }
+
+            /**
+             * The length a start time runs for when the end follows the start ({quantity, type},
+             * R.addLength()), or null: then the start grid checks each start with the whole rental
+             * (TimeSlots.availability()). None here; an add-on's fixed rental lengths answer.
+             */
+            fixedSpan() { return null; }
 
             updateDisabledDatesAll() {
                 this.inputQuantity = R.normalizeQuantity($('input[name="quantity"]').val());
