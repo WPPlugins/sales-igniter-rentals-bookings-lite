@@ -1,0 +1,136 @@
+/* The "Docs" link (Admin\DocsLinks). Every state of the link names the same box, so hovering,
+   focusing, pressing or having clicked it never changes its size or shape: WordPress's link
+   styles (a focus ring from box-shadow, an underline, a colour transition) stop here. A keyboard
+   user gets an outline, which takes no room. */
+a.sib-docs,
+a.sib-docs:link,
+a.sib-docs:visited,
+a.sib-docs:hover,
+a.sib-docs:focus,
+a.sib-docs:active {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: 3px;
+	box-sizing: border-box;
+	height: 24px;
+	margin-block: 0;
+	padding-block: 0;
+	padding-inline: 6px;
+	border: 0;
+	border-radius: 6px;
+	background: transparent;
+	box-shadow: none;
+	outline: 0;
+	color: var(--sib-accent-ink, #2271b1);
+	font-size: 13px;
+	font-weight: 600;
+	font-style: normal;
+	line-height: 24px;
+	letter-spacing: 0;
+	text-decoration: none;
+	text-transform: none;
+	white-space: nowrap;
+	transform: none;
+	transition: none;
+}
+a.sib-docs:hover,
+a.sib-docs:active {
+	background: var(--sib-accent-soft, #f0f6fc);
+}
+a.sib-docs:focus-visible {
+	outline: 2px solid var(--sib-accent-ink, #2271b1);
+	outline-offset: 1px;
+}
+a.sib-docs .dashicons {
+	flex: none;
+	width: 14px;
+	height: 14px;
+	font-size: 14px;
+	line-height: 14px;
+	transition: none;
+}
+
+/* beside a setting's label */
+a.sib-docs.sib-docs-sm,
+a.sib-docs.sib-docs-sm:link,
+a.sib-docs.sib-docs-sm:visited,
+a.sib-docs.sib-docs-sm:hover,
+a.sib-docs.sib-docs-sm:focus,
+a.sib-docs.sib-docs-sm:active {
+	gap: 2px;
+	height: 20px;
+	margin-inline-start: 8px; /* clear of the help icon, focus outline included */
+	padding-inline: 4px;
+	font-size: 12px;
+	line-height: 20px;
+}
+/* the link stays beside the label: a long label wraps, the link never drops to a line of its own.
+   It shares the baseline of the label's last line, the one with the help icon */
+.acf-field > .acf-label:has(> .sib-docs) {
+	display: flex;
+	flex-wrap: nowrap;
+	align-items: baseline;
+	align-items: last baseline;
+}
+/* the link's last baseline is its word's only with the icon out of the alignment: else it is the icon's, 3px off */
+.acf-field > .acf-label > a.sib-docs {
+	align-items: baseline;
+}
+.acf-field > .acf-label > a.sib-docs .dashicons {
+	align-self: center;
+}
+.acf-field > .acf-label:has(> .sib-docs) > label {
+	flex: 0 1 auto;
+	min-width: 0;
+}
+
+/* a settings tab: the heading on the left, the link on the right */
+body.sib-admin .sib-sbody .acf-field-accordion.sib-active.sib-has-docs {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: baseline;
+	column-gap: 16px;
+}
+body.sib-admin .sib-sbody .acf-field-accordion.sib-has-docs > .acf-accordion-content {
+	grid-column: 1 / -1;
+}
+.sib-docs-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+}
+/* a panel's title row sizes its heading block to the text: the link's row needs the full line */
+.sib-title-row > :has(> .sib-docs-row) {
+	flex: 1 1 auto;
+}
+.sib-docs-row.sib-docs-alone {
+	justify-content: flex-end;
+}
+.sib-docs-row.sib-docs-near {
+	justify-content: flex-start;
+	gap: 12px;
+}
+/* a WordPress page title has 5px more padding above it than below: this centres the link on the words, not the box */
+.sib-docs-row.sib-docs-near > a.sib-docs {
+	margin-block-start: 5px;
+}
+/* a search lists many tabs at once: their settings stay, one link per tab would only repeat */
+.sib-searching a.sib-docs-tab {
+	display: none;
+}
+
+/* a link that wrapped onto its own line under its heading: its text lines up with the heading's */
+.sib-titlerow > a.sib-docs.sib-docs-flush,
+.sib-docs-row > a.sib-docs.sib-docs-flush {
+	margin-inline-start: -6px;
+}
+
+/* beside a WordPress page title (the plugins' own screens): the same gap as the navigation's rows, centred on the title */
+.wp-heading-inline+a.sib-docs {
+	margin-inline-start: 7px; /* plus the space after the title: 12px in all */
+	vertical-align: middle;
+	position: relative;
+	top: -4px;
+}

@@ -74,12 +74,12 @@ class BookingDataStore extends \WC_Data_Store_WP implements \WC_Object_Data_Stor
         $booking_id = $booking->get_id();
         if ( 0 !== $booking_id || '0' !== $booking_id ) {
             // Own table ({prefix}sibooking_bookings), which no WordPress API reads; prepared, and not cached because availability changes with every order.
-            $booking_row = $wpdb->get_row(
+            $booking_row = \Sibooking\Model\DbRead::checked( 'DataStores\BookingDataStore::read', $wpdb->get_row(
                 $wpdb->prepare(
                     "SELECT * FROM {$wpdb->prefix}sibooking_bookings WHERE booking_id = %d LIMIT 1",
                     $booking->get_id()
                 )
-            );
+            ) );
         }
 
         if ( 0 === $booking->get_id() || '0' === $booking->get_id() ) {
@@ -163,13 +163,7 @@ class BookingDataStore extends \WC_Data_Store_WP implements \WC_Object_Data_Stor
 //        $this->save_actions( $booking );
         $booking->apply_changes();
 
-        /**
-         * Fires when an admin note is updated.
-         *
-         * @since 1.0.2
-         *
-         * @param int $booking_id Booking ID.
-         */
+        // Documented where it fires for every row: Model\Bookings::update().
         do_action( 'sibooking_booking_updated', $booking->get_id() );
     }
 
@@ -206,19 +200,19 @@ class BookingDataStore extends \WC_Data_Store_WP implements \WC_Object_Data_Stor
         $exclude = array_values( array_map( 'intval', $exclude_order_id ) );
         if ( $exclude ) {
             // Own table ({prefix}sibooking_bookings), which no WordPress API reads; prepared, and not cached because availability changes with every order.
-            return $wpdb->get_results( $wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the plugin's own bookings table, changes on every booking
+            return \Sibooking\Model\DbRead::checked( 'DataStores\BookingDataStore::get_bookings_by_product_id #1', $wpdb->get_results( $wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the plugin's own bookings table, changes on every booking
                 "SELECT start_with_buffer_datetime, end_with_buffer_datetime, quantity FROM %i AS bookings
                   WHERE bookings.product_id = %d AND bookings.is_booked = '1'
                     AND bookings.order_id NOT IN (" . implode( ',', array_fill( 0, count( $exclude ), '%d' ) ) . ')',
                 array_merge( [ $wpdb->prefix . 'sibooking_bookings', $product_id ], $exclude )
-            ) );
+            ) ) );
         }
-        return $wpdb->get_results( $wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the plugin's own bookings table, changes on every booking
+        return \Sibooking\Model\DbRead::checked( 'DataStores\BookingDataStore::get_bookings_by_product_id #2', $wpdb->get_results( $wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the plugin's own bookings table, changes on every booking
             "SELECT start_with_buffer_datetime, end_with_buffer_datetime, quantity FROM %i AS bookings
               WHERE bookings.product_id = %d AND bookings.is_booked = '1'",
             $wpdb->prefix . 'sibooking_bookings',
             $product_id
-        ) );
+        ) ) );
     }
 
     /**

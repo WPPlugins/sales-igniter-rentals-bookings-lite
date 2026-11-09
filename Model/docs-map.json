@@ -1,0 +1,27 @@
+{
+    "screens": {
+        "reports-inventory": "inventory-report-2/",
+        "settings": "bookings-tours-settings/",
+        "bookings": "bookings-list-and-edit-booking/",
+        "calendar": "bookings-calendar/",
+        "themes": "theme-import-export/"
+    },
+    "tabs": {
+        "field_61d2bea09d8f6": "bookings-tours-settings/#h-calendar-rules",
+        "field_62134c6499cb8": "bookings-tours-settings/#h-date-formatting",
+        "field_68d3d2b0c0101": "guests-and-party-size/",
+        "field_68f6a00000031": "bookings-tours-settings/#h-pricing",
+        "field_64ab54b3e8a86": "email-reminders/",
+        "calendar-styler": "bookings-tours-settings/#h-calendar-styler",
+        "text": "adjusting-site-text/",
+        "field_63d752d79c698": "bookings-tours-settings/#h-advanced",
+        "ai-connections": "ai-connections/"
+    },
+    "fields": {
+        "field_68f6a00000032": "bookings-tours-settings/#h-charge-return-day",
+        "field_61db9e80c93a5": "bookings-tours-settings/#h-closed-days",
+        "field_68f6a00000011": "bookings-tours-settings/#h-booked-by",
+        "field_61d2c0ff81919": "bookings-tours-settings/#h-buffer-time",
+        "field_61d2c0fe81916": "bookings-tours-settings/#h-buffer-time"
+    }
+}

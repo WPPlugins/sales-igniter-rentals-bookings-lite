@@ -35,10 +35,10 @@
 	// the rows of an extra panel that are searched one by one, outermost first
 	var ITEM = '[data-sib-search-item],tr,.sib-row,.sib-choice,li,fieldset,article,.card,dt,dd,p,label';
 	var HEADING = 'h1,h2,h3,h4,h5,h6,legend,thead,caption';
-	var SKIP_TEXT = 'script,style,select,option,textarea,.screen-reader-text,.sib-ss-tools,.sib-ss-note';
+	var SKIP_TEXT = 'script,style,select,option,textarea,.screen-reader-text,.sib-ss-tools,.sib-ss-note,.sib-docs';
 	// where the matched words are not marked: form controls, notes, the "Show in tab" buttons (a
 	// tab's name in its heading and the option name chip are marked)
-	var SKIP_LIGHT = 'script,style,select,option,textarea,.screen-reader-text,.sib-ss-note,.sib-ss-go:not(.sib-ss-tab)';
+	var SKIP_LIGHT = 'script,style,select,option,textarea,.screen-reader-text,.sib-ss-note,.sib-ss-go:not(.sib-ss-tab),.sib-docs';
 
 	/** lower case, accents folded (so "cafe" finds "café") */
 	function fold(s) {

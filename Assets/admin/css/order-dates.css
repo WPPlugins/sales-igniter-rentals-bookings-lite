@@ -126,6 +126,7 @@
 .sib-od-state--bad{background:var(--sib-crit-bg);color:var(--sib-crit);border-color:transparent}
 .sib-od-state--ok{background:var(--sib-ok-bg);color:var(--sib-ok);border-color:transparent}
 .sib-od-over{font-size:11px;font-weight:600;color:#fff;background:var(--sib-crit);border-radius:999px;padding:1px 8px}
+.sib-od-actions{margin:8px 0}
 .sib-od-override{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--sib-ink)}
 .sib-od-override input{margin:0}
 .sib-od-quote{display:inline-block;padding:6px 10px;border-radius:7px;background:var(--sib-surface-2);border:1px solid var(--sib-line);color:var(--sib-ink)}

@@ -12,7 +12,7 @@ $sibooking_booking_data = (new Sibooking\Ajax\InventoryReport())->getInitialData
 ?>
 <div class="wrap sib-wrap">
     <h1 class="wp-heading-inline"><?php esc_html_e('Inventory Report','sales-igniter-rentals-bookings-lite') ?></h1>
-    <hr class="wp-header-end">
+    <?php \Sibooking\Admin\Ui\Format::header_end(); ?>
 
     <?php wp_print_inline_script_tag( 'var sibooking = {}; sibooking.data = ' . wp_json_encode( $sibooking_booking_data ) . ';' ); ?>
 

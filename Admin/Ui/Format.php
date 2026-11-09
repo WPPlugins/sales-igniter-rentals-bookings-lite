@@ -14,6 +14,18 @@ use Sibooking\Vendor\Carbon\Carbon;
 class Format {
 
     /**
+     * The page head's end marker, where WordPress puts the admin notices. WordPress moves them
+     * there only once the page's scripts run (common.js); on a slow page the screen was already
+     * showing by then, so the notices jumped from above the page to inside it and pushed the panel
+     * down. The script right after the marker moves them while the page is still being read, the
+     * same way WordPress does, so they are drawn in place the first time and nothing moves later.
+     */
+    public static function header_end() {
+        echo '<hr class="wp-header-end">';
+        wp_print_inline_script_tag( "(function(){var s=document.currentScript,h=s&&s.previousElementSibling,n,k=[],i;if(!h||!h.parentNode){return;}n=document.querySelectorAll('div.updated,div.error,div.notice');for(i=0;i<n.length;i++){if(!/(^|\\s)(inline|below-h2)(\\s|$)/.test(n[i].className)){k.push(n[i]);}}for(i=k.length-1;i>=0;i--){h.parentNode.insertBefore(k[i],h.nextSibling);}})();" );
+    }
+
+    /**
      * A booking's party ("2 adults, 1 child"), read from its order line, or a dash.
      * For the Guests column the lists add when a product counts guests: the crew
      * handing out life jackets reads it off the Send screen.

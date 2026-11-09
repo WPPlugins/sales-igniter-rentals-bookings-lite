@@ -75,9 +75,12 @@ class BookingsEdit {
             ];
         }
         if ( $posted && $posted['product_id'] ) {
-            $short = $this->shortfall( $posted );
-            $may   = OverbookAccess::allowed();
-            if ( $short && ! ( $may && $posted['overbook'] && hash_equals( self::confirm_key( $posted ), $posted['overbook_for'] ) ) ) {
+            $short   = $this->shortfall( $posted );
+            $may     = OverbookAccess::allowed();
+            $context = $short ? $this->shortfall_context( $posted ) : [];
+            // another plugin may answer for the units instead (`sibooking_shortfall_confirmed`)
+            $covered = $short && Overbooking::confirmed( [ $short ], $context );
+            if ( $short && ! $covered && ! ( $may && $posted['overbook'] && hash_equals( self::confirm_key( $posted ), $posted['overbook_for'] ) ) ) {
                 // not saved yet: the same form, with what is in the way and one confirm; without
                 // the capability no confirm, and a posted one is refused (MVP-13)
                 $refused = $posted['overbook'] && ! $may ? OverbookAccess::refuse( [ 'errors' => [ $short['text'] ] ] ) : null;
@@ -91,7 +94,11 @@ class BookingsEdit {
                 $posted['id'] = (int) $this->saveNewBooking( $posted );
                 $message = __( 'New booking has been saved', 'sales-igniter-rentals-bookings-lite' );
             }
-            if ( $short ) {
+            if ( $covered ) {
+                $row = $this->bookings->getBookingById( (int) $posted['id'] );
+                $context['booking'] = (int) $posted['id'];
+                Overbooking::covered( $context['item'], [ (int) ( $row->item_id ?? 0 ) => (int) $posted['id'] ], [ $short ], $context );
+            } elseif ( $short ) {
                 $this->overbooked( $posted, $short );
                 $message .= ' ' . __( '(overbooked on purpose: the stock cannot cover it).', 'sales-igniter-rentals-bookings-lite' );
             }
@@ -157,6 +164,21 @@ class BookingsEdit {
         }
         $useTime = ( new \Sibooking\Includes\AdminOrderDates() )->uses_time( $product->get_parent_id() ? $product->get_parent_id() : $product->get_id() );
         return Overbooking::shortfall( $pool, $start, $end, $needed, $free, [], $product->get_name(), $useTime, (int) $posted['id'] );
+    }
+
+    /** What the shortfall hooks are told about the posted booking (Overbooking::actions()). */
+    private function shortfall_context( array $posted ) {
+        $row   = $posted['id'] ? $this->bookings->getBookingById( (int) $posted['id'] ) : null;
+        $order = $posted['orderid'] ? wc_get_order( (int) $posted['orderid'] ) : false;
+        $item  = $order && ! empty( $row->item_id ) ? $order->get_item( (int) $row->item_id ) : null;
+        return [
+            'source'  => 'booking',
+            'order'   => $order instanceof \WC_Order ? $order : null,
+            'item'    => $item instanceof \WC_Order_Item_Product ? $item : null,
+            'booking' => (int) $posted['id'],
+            'from'    => $posted['start_datetime'],
+            'to'      => $posted['end_datetime'],
+        ];
     }
 
     /** What the "Overbook" box confirms: this product, quantity and window, nothing else. */
@@ -255,6 +277,17 @@ class BookingsEdit {
                     <div class="notice notice-warning inline sib-be-overbook" role="alert"<?php echo '' !== $denied ? ' data-denied="1"' : ''; ?>>
                         <p><strong class="sib-be-over-title"><?php esc_html_e( 'Not available: saving this will overbook.', 'sales-igniter-rentals-bookings-lite' ); ?></strong> <?php esc_html_e( 'Nothing was saved yet.', 'sales-igniter-rentals-bookings-lite' ); ?></p>
                         <ul class="sib-be-over-list"><li><?php echo esc_html( $short['text'] ); ?></li></ul>
+                        <?php
+                        // what another plugin offers instead of overbooking: for staff who may not overbook too
+                        $sibActions = Overbooking::actions( [ $short ], $this->shortfall_context( $item ) );
+                        if ( $sibActions ) :
+                            ?>
+                        <p class="sib-be-actions">
+                            <?php foreach ( $sibActions as $sibAction ) : ?>
+                            <button type="button" class="button sib-be-shortfall-action" data-action="<?php echo esc_attr( $sibAction['id'] ); ?>" data-shortfall="<?php echo esc_attr( (string) wp_json_encode( $sibAction['data'] ) ); ?>"><?php echo esc_html( $sibAction['label'] ); ?></button>
+                            <?php endforeach; ?>
+                        </p>
+                        <?php endif; ?>
                         <?php if ( '' !== $denied ) : ?>
                         <p class="sib-be-denied"><strong><?php echo esc_html( $denied ); ?></strong></p>
                         <?php else : ?>

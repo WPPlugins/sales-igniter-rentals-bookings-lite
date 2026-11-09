@@ -43,6 +43,137 @@ class Overbooking {
     const PROPOSED_WHY  = '_sibooking_proposed_why';
 
     /**
+     * What another plugin offers beside "Overbook: save anyway" when the stock falls short.
+     * Nothing in this plugin listens, so without one there are no buttons and the screens read as
+     * they always did.
+     *
+     * @param array[] $shorts  shortfall()s
+     * @param array   $context `source` (order, kit or booking), `order` (\WC_Order|null), `item`
+     *                         (\WC_Order_Item_Product|null), `booking` (the row, 0 for a new one), `from`, `to`
+     * @return array[] each: id, label, data
+     */
+    public static function actions( array $shorts, array $context ) {
+        if ( ! $shorts ) {
+            return [];
+        }
+        /**
+         * The buttons beside "Overbook: save anyway" for a shortfall of stock, a way of finding the
+         * units instead of overbooking them. Each is [ 'id' => key, 'label' => text, 'data' =>
+         * array ]. A click raises the `sibooking:shortfall-action` event on the document on the
+         * order screen; on Rentals > Bookings > Edit the button carries `data-action` and the JSON
+         * of `data` in `data-shortfall`. They show even to staff who may not overbook.
+         *
+         * @since 1.0.23
+         *
+         * @param array[] $actions none
+         * @param array[] $shorts  Model\Overbooking::shortfall()s, one per pool of stock that is short
+         * @param array   $context `source` (order, kit or booking), `order`, `item`, `booking`, `from`, `to`
+         */
+        $raw = apply_filters( 'sibooking_shortfall_actions', [], $shorts, $context );
+        $out = [];
+        foreach ( is_array( $raw ) ? $raw : [] as $action ) {
+            if ( ! is_array( $action ) || '' === (string) ( $action['id'] ?? '' ) || '' === (string) ( $action['label'] ?? '' ) ) {
+                continue;
+            }
+            $out[] = [
+                'id'    => sanitize_key( (string) $action['id'] ),
+                'label' => (string) $action['label'],
+                'data'  => isset( $action['data'] ) && is_array( $action['data'] ) ? $action['data'] : [],
+            ];
+        }
+        return $out;
+    }
+
+    /**
+     * Does another plugin answer for the units the stock lacks? Then the save goes ahead as if the
+     * stock were there: no overbooking, no record, no capability to overbook needed.
+     *
+     * @param array[] $shorts  shortfall()s
+     * @param array   $context as actions()
+     * @return bool
+     */
+    public static function confirmed( array $shorts, array $context ) {
+        if ( ! $shorts ) {
+            return false;
+        }
+        /**
+         * Answer for the units a save lacks, on the signed-in user's behalf. Answer true only after
+         * checking your own capability and that you can supply every unit in `$shorts`: nothing
+         * here checks that for you. Runs before anything is written; a rule the dates break (a
+         * closed day, the rental length) still needs its own confirm.
+         *
+         * @since 1.0.23
+         *
+         * @param bool    $confirmed false
+         * @param array[] $shorts    Model\Overbooking::shortfall()s
+         * @param array   $context   as `sibooking_shortfall_actions`
+         */
+        return true === apply_filters( 'sibooking_shortfall_confirmed', false, $shorts, $context );
+    }
+
+    /**
+     * The save `sibooking_shortfall_confirmed` answered for is written.
+     *
+     * @param \WC_Order_Item_Product|null $item       the line (a composite's or bundle's own line for a kit), null for a booking with no order
+     * @param array<int,int>              $bookingIds order line id => booking id (key 0 with no line)
+     * @param array[]                     $shorts     shortfall()s
+     * @param array                       $context    as actions()
+     */
+    public static function covered( $item, array $bookingIds, array $shorts, array $context ) {
+        /**
+         * A save `sibooking_shortfall_confirmed` answered for is written: put the units in place now,
+         * in this request, so what reads the stock next finds them.
+         *
+         * @since 1.0.23
+         *
+         * @param \WC_Order_Item_Product|null $item       the line (a composite's or bundle's own line for a kit), null for a booking with no order
+         * @param array<int,int>              $bookingIds order line id => booking id (key 0 with no line)
+         * @param array[]                     $shorts     Model\Overbooking::shortfall()s
+         * @param array                       $context    as `sibooking_shortfall_actions`
+         */
+        do_action( 'sibooking_shortfall_covered', $item, $bookingIds, $shorts, $context );
+    }
+
+    /**
+     * Take out of the order's double-booking record every entry that fits the stock again: the
+     * line still has that window and its rows are no longer over. Fixed by moving the line to other
+     * dates needs no clearing (the badge reads the dates); this is for stock found for the same
+     * dates. An entry that names no live row stays. Nothing here calls it: see Api::recheckClashes().
+     *
+     * @param \WC_Order $order
+     * @return int entries taken out
+     */
+    public static function clearFitted( \WC_Order $order ) {
+        $record = $order->get_meta( Order::CLASH_META );
+        $live   = self::liveRows( $order->get_id() );
+        if ( ! is_array( $record ) || ! $record || ! $live ) {
+            return 0;
+        }
+        $over = [];
+        foreach ( self::overRows( $order, array_values( $live ) ) as $short ) {
+            $over[ (int) $short['booking'] ] = true;
+        }
+        $kitOf = self::kitOf( $order );
+        $keep  = [];
+        foreach ( $record as $entry ) {
+            $rows = is_array( $entry ) ? self::entryRows( $entry, $live, $order, $kitOf ) : [];
+            if ( ! $rows || array_intersect_key( $rows, $over ) ) {
+                $keep[] = $entry;
+            }
+        }
+        $gone = count( $record ) - count( $keep );
+        if ( $gone ) {
+            if ( $keep ) {
+                $order->update_meta_data( Order::CLASH_META, $keep );
+            } else {
+                $order->delete_meta_data( Order::CLASH_META );
+            }
+            $order->save_meta_data();
+        }
+        return $gone;
+    }
+
+    /**
      * What one pool of stock lacks for a window, worded for staff: who is in the way, as the
      * bookings are stored (their turnover included).
      *
@@ -448,16 +579,7 @@ class Overbooking {
         if ( ! $live ) {
             return [];
         }
-        // the lines of a composite or bundle: an entry that names the kit's own line covers its parts' rows
-        $kitOf = [];
-        foreach ( $order->get_items( 'line_item' ) as $itemId => $item ) {
-            $kit = $item instanceof \WC_Order_Item_Product ? KitLines::of( $order, $item ) : null;
-            if ( $kit && $kit->isParent( $item ) ) {
-                foreach ( $kit->lines() as $line ) {
-                    $kitOf[ (int) $line->get_id() ] = (int) $itemId;
-                }
-            }
-        }
+        $kitOf  = self::kitOf( $order );
         $window = static function ( $entry ) {
             return (string) ( $entry['start'] ?? '' ) . '|' . (string) ( $entry['end'] ?? '' );
         };
@@ -470,31 +592,13 @@ class Overbooking {
         }
         $rows = [];
         foreach ( $record as $entry ) {
-            if ( ! is_array( $entry ) || self::OVERRIDE === ( $entry['source'] ?? '' ) || '' === (string) ( $entry['start'] ?? '' ) || '' === (string) ( $entry['end'] ?? '' ) ) {
+            if ( ! is_array( $entry ) || self::OVERRIDE === ( $entry['source'] ?? '' ) ) {
                 continue;
             }
-            $key  = $window( $entry );
-            $item = (int) ( $entry['item'] ?? 0 );
-            $pool = (int) ( $entry['product'] ?? 0 );
-            foreach ( $live as $id => $row ) {
-                if ( (string) $row->start_with_buffer_datetime . '|' . (string) $row->end_with_buffer_datetime !== $key ) {
-                    continue;
-                }
+            $key = $window( $entry );
+            foreach ( self::entryRows( $entry, $live, $order, $kitOf ) as $id => $row ) {
                 $rowItem = (int) $row->item_id;
-                $rowPool = (int) StockPool::id( (int) ( $row->variation_id ?? 0 ) ? (int) $row->variation_id : (int) $row->product_id );
-                $line    = $rowItem ? $order->get_item( $rowItem ) : null;
                 $owner   = $kitOf[ $rowItem ] ?? $rowItem;
-                if ( $item ) {
-                    // an unconfirmed save or a reopened order names its line (or the kit's), and the stock it went over
-                    if ( $item !== $rowItem && $item !== $owner ) {
-                        continue;
-                    }
-                    if ( $pool && $pool !== $rowPool && ! ( $line instanceof \WC_Order_Item_Product && (int) StockPool::forItem( $line ) === $pool ) ) {
-                        continue; // swapped to another item since (MVP-08)
-                    }
-                } elseif ( $pool !== (int) $row->product_id && $pool !== $rowPool && ! ( $line instanceof \WC_Order_Item_Product && (int) StockPool::forItem( $line ) === $pool ) ) {
-                    continue; // a checkout race names the pool of stock only
-                }
                 if ( isset( $confirmed[ $rowItem . '|' . $key ] ) || isset( $confirmed[ $owner . '|' . $key ] ) ) {
                     continue;
                 }
@@ -502,6 +606,69 @@ class Overbooking {
             }
         }
         return $rows ? self::overRows( $order, array_values( $rows ) ) : [];
+    }
+
+    /**
+     * The lines of the order's composites and bundles: an entry that names the kit's own line covers
+     * its parts' rows.
+     *
+     * @return array<int,int> line id => the kit's own line id
+     */
+    private static function kitOf( \WC_Order $order ) {
+        $kitOf = [];
+        foreach ( $order->get_items( 'line_item' ) as $itemId => $item ) {
+            $kit = $item instanceof \WC_Order_Item_Product ? KitLines::of( $order, $item ) : null;
+            if ( $kit && $kit->isParent( $item ) ) {
+                foreach ( $kit->lines() as $line ) {
+                    $kitOf[ (int) $line->get_id() ] = (int) $itemId;
+                }
+            }
+        }
+        return $kitOf;
+    }
+
+    /**
+     * The order's live rows a double-booking entry names: the same window, on its line (or its kit's
+     * line) and the stock it went over.
+     *
+     * @param array          $entry a Order::CLASH_META entry
+     * @param object[]       $live  liveRows()
+     * @param \WC_Order      $order
+     * @param array<int,int> $kitOf kitOf()
+     * @return array<int,object> by booking id
+     */
+    private static function entryRows( array $entry, array $live, \WC_Order $order, array $kitOf ) {
+        $start = (string) ( $entry['start'] ?? '' );
+        $end   = (string) ( $entry['end'] ?? '' );
+        if ( '' === $start || '' === $end ) {
+            return [];
+        }
+        $key  = $start . '|' . $end;
+        $item = (int) ( $entry['item'] ?? 0 );
+        $pool = (int) ( $entry['product'] ?? 0 );
+        $rows = [];
+        foreach ( $live as $id => $row ) {
+            if ( (string) $row->start_with_buffer_datetime . '|' . (string) $row->end_with_buffer_datetime !== $key ) {
+                continue;
+            }
+            $rowItem = (int) $row->item_id;
+            $rowPool = (int) StockPool::id( (int) ( $row->variation_id ?? 0 ) ? (int) $row->variation_id : (int) $row->product_id );
+            $line    = $rowItem ? $order->get_item( $rowItem ) : null;
+            $owner   = $kitOf[ $rowItem ] ?? $rowItem;
+            if ( $item ) {
+                // an unconfirmed save or a reopened order names its line (or the kit's), and the stock it went over
+                if ( $item !== $rowItem && $item !== $owner ) {
+                    continue;
+                }
+                if ( $pool && $pool !== $rowPool && ! ( $line instanceof \WC_Order_Item_Product && (int) StockPool::forItem( $line ) === $pool ) ) {
+                    continue; // swapped to another item since (MVP-08)
+                }
+            } elseif ( $pool !== (int) $row->product_id && $pool !== $rowPool && ! ( $line instanceof \WC_Order_Item_Product && (int) StockPool::forItem( $line ) === $pool ) ) {
+                continue; // a checkout race names the pool of stock only
+            }
+            $rows[ $id ] = $row;
+        }
+        return $rows;
     }
 
     /**

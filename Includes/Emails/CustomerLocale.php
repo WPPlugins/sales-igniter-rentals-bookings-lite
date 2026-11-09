@@ -121,7 +121,7 @@ trait CustomerLocale {
 		$table = $wpdb->prefix . 'sibooking_bookings';
 		// Own table ({prefix}sibooking_bookings), which no WordPress API reads; prepared, and not cached because availability changes with every order.
 		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery
-		$lang = $wpdb->get_var( $wpdb->prepare( "SELECT lang FROM %i WHERE order_id = %d AND lang <> '' LIMIT 1", $table, (int) $orderId ) );
+		$lang = \Sibooking\Model\DbRead::checked( 'Emails\CustomerLocale::sibooking_booking_locale', $wpdb->get_var( $wpdb->prepare( "SELECT lang FROM %i WHERE order_id = %d AND lang <> '' LIMIT 1", $table, (int) $orderId ) ) );
 		return is_string( $lang ) ? $lang : '';
 	}
 

@@ -18,6 +18,10 @@ use Sibooking\Model\Log;
  * checkout's draft) that long after checkout has its units released, with an order
  * note. On-hold orders are never released here -- on-hold is how manual payments wait.
  * If the order is paid afterwards, the order-status handling books the units again.
+ *
+ * hold() is the same thing for an order nobody checked out: code that makes an unpaid order to
+ * keep units aside for someone asks it, answers the filter for that order, and the units are
+ * booked (only if they are free) and released here like any other unpaid order's.
  */
 class PendingHold {
 
@@ -68,6 +72,21 @@ class PendingHold {
         as_schedule_single_action( time() + $minutes * MINUTE_IN_SECONDS, self::HOOK, $args, self::GROUP );
     }
 
+    /**
+     * Keep an unpaid order's rental units aside for the minutes minutes() answers for it: they are
+     * booked if they are free (Order::bookIfFree()) and released when the time is up (release()).
+     *
+     * @param \WC_Order $order
+     * @return bool whether the units are held; false leaves no row counting and no release planned
+     */
+    public static function hold( \WC_Order $order ) {
+        if ( 0 === self::minutes( $order ) || ! ( new Order() )->bookIfFree( $order ) ) {
+            return false;
+        }
+        ( new self() )->schedule( $order );
+        return true;
+    }
+
     /** @return bool whether the units were released */
     public static function release( $orderId ) {
         $order = wc_get_order( (int) $orderId );
@@ -82,6 +101,14 @@ class PendingHold {
                 self::minutes( $order )
             ) );
             Log::info( 'Released the rental units of an unpaid order', [ 'order' => $order->get_id(), 'rows' => $changed ] );
+            /**
+             * An unpaid order's time ran out and its rental units are free again.
+             *
+             * @since 1.0.23
+             *
+             * @param \WC_Order $order
+             */
+            do_action( 'sibooking_pending_hold_released', $order );
         }
         return $changed > 0;
     }

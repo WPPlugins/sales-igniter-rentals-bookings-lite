@@ -34,9 +34,11 @@ final class Services {
             'Sibooking\\Admin\\AdminMenu'                => self::ADMIN,
             'Sibooking\\Admin\\AiConnectionsSettings'    => self::ADMIN, // Rentals > Settings > AI connections: the public tools' switch
             'Sibooking\\Admin\\DataRemovalSettings'      => self::ADMIN,
+            'Sibooking\\Admin\\DocsLinks'                => self::ADMIN, // the Docs links on screens, settings tabs and settings
             'Sibooking\\Admin\\Kits\\KitsPage'           => self::ADMIN, // Theme Import / Export, from Rentals > Settings > Advanced (rental themes, kit format)
             'Sibooking\\Admin\\Nav\\Nav'                => self::ADMIN, // the Rentals navigation: top bar, side column, tabs, shorter WordPress submenu, Ctrl+K commands
             'Sibooking\\Admin\\ProductBox'               => self::ADMIN, // the product screen's Rentals & Bookings box: summary chips, first in the column (W-35)
+            'Sibooking\\Admin\\ProductList'              => self::ADMIN, // the Products list: Make rentable in bulk, the Rental column, Quick Edit
             'Sibooking\\Admin\\RemindersSummary'         => self::ADMIN,
             'Sibooking\\Admin\\SettingsGroups'           => self::ADMIN, // Rentals > Settings: the grouped column of tabs (Option B)
             'Sibooking\\Admin\\SettingsSearch'           => self::ADMIN, // the search box of Rentals > Settings (and pages sharing its shell)
@@ -56,6 +58,7 @@ final class Services {
             'Sibooking\\Admin\\CalendarStyler'           => self::ALL, // its live preview is a storefront URL
             'Sibooking\\Admin\\TextTab'                  => self::ALL, // Rentals > Settings > Text: hosts the text library; its REST capability and the cache key are needed everywhere
             'Sibooking\\Admin\\EmailSettings'            => self::ALL, // the emails' ACF bridge, read from cron
+            'Sibooking\\Admin\\StorePhone'               => self::ALL, // WooCommerce > Settings > General: the Store phone field ({shop_phone}); WooCommerce's REST settings read the same list
             'Sibooking\\Ajax\\Calendar'                  => self::ALL,
             'Sibooking\\Ajax\\CalendarGlobal'            => self::ALL,
             'Sibooking\\Ajax\\Price'                     => self::ALL,
@@ -69,6 +72,7 @@ final class Services {
             'Sibooking\\Includes\\Calendar'              => self::ALL,
             'Sibooking\\Includes\\CalendarShortcode'     => self::ALL,
             'Sibooking\\Includes\\CartAvailability'      => self::ALL,
+            'Sibooking\\Includes\\SameDatesCart'         => self::ALL, // one set of dates per order: add to cart, checkout, Change dates for all
             'Sibooking\\Includes\\Category'              => self::ALL,
             'Sibooking\\Includes\\CsvIcsExport'          => self::ALL,
             'Sibooking\\Includes\\DatesCart'             => self::ALL,

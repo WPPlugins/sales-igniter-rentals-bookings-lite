@@ -46,7 +46,10 @@ class RemindersSummary {
 	public function message() {
 		$counts = [];
 		$total  = 0;
-		foreach ( array_keys( Rules::kinds() ) as $kind ) {
+		foreach ( Rules::kinds() as $kind => $def ) {
+			if ( ! empty( $def['event'] ) ) {
+				continue; // sent when something happens: no reminder rule to count
+			}
 			$counts[ $kind ] = count( Rules::forKind( $kind ) );
 			$total          += $counts[ $kind ];
 		}

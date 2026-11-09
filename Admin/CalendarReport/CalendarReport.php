@@ -54,7 +54,7 @@ $sibooking_ics_reset = \Sibooking\Includes\CsvIcsExport::can_reset();
 ?>
 <div class="wrap sib-wrap">
     <h1 class="wp-heading-inline"><?php esc_html_e('Bookings Calendar','sales-igniter-rentals-bookings-lite') ?></h1>
-    <hr class="wp-header-end">
+    <?php \Sibooking\Admin\Ui\Format::header_end(); ?>
     <?php if ( \Sibooking\Includes\CsvIcsExport::just_reset() ) : ?>
     <div class="notice notice-success"><p><?php esc_html_e( 'The ICS feed has a new link. The old one no longer works: give the new link to the calendars that should keep showing your bookings.', 'sales-igniter-rentals-bookings-lite' ); ?></p></div>
     <?php endif; ?>

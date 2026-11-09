@@ -718,6 +718,26 @@
             "placeholder": ""
         },
         {
+            "key": "field_68f6a00000042",
+            "label": "Every rental in an order uses the same dates",
+            "name": "sibooking_same_dates_per_order",
+            "aria-label": "",
+            "type": "true_false",
+            "instructions": "For shops that rent everything for one event. On: the first rental's dates lock the calendar for the rest of the cart, a Change dates for all button moves every rental together, and checkout refuses a cart with mixed dates. Rentals with a set length (where the shopper does not choose the end) keep their own dates. Off: each rental has its own dates. Orders made by staff are not affected.",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "message": "",
+            "default_value": 0,
+            "ui": 1,
+            "ui_on_text": "",
+            "ui_off_text": ""
+        },
+        {
             "key": "field_62134c6499cb8",
             "label": "Date formatting",
             "name": "",

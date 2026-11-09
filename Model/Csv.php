@@ -28,8 +28,13 @@ final class Csv {
         return array_map( [ __CLASS__, 'cell' ], $row );
     }
 
-    /** fputcsv() of a guarded row. @param resource $handle */
+    /**
+     * fputcsv() of a guarded row. The escape character is named (a backslash, PHP's default up to 8.3) so PHP 8.4
+     * prints no deprecation and the file stays byte for byte what it was.
+     *
+     * @param resource $handle
+     */
     public static function put( $handle, array $row ) {
-        return fputcsv( $handle, self::row( $row ) );
+        return fputcsv( $handle, self::row( $row ), ',', '"', '\\' );
     }
 }

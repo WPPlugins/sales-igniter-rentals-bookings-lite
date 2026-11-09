@@ -14,8 +14,8 @@ namespace Sibooking\Includes;
  *   sibooking_acf_tooltip_only_class     CSS class -- only fields with it get a tooltip
  *   sibooking_acf_tooltip_exclude_class  CSS class -- fields with it keep inline instructions
  *
- * Our own settings shell (body.sib-settings-page) keeps instructions inline under the
- * label by design, so the tooltip script leaves it alone.
+ * Rentals > Settings shows the help icon too; a setting with its own documentation also
+ * has a "Docs" link beside the label (Admin\DocsLinks).
  *
  * Only this plugin's field groups get tooltips (GROUPS, every group shown on this
  * plugin's Rentals > Settings page, and what `sibooking_acf_tooltip_groups` adds), and

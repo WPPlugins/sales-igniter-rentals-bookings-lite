@@ -47,13 +47,13 @@ class StaysSwitch {
         }
         // Own table ({prefix}sibooking_bookings), which no WordPress API reads; prepared, and not cached because availability changes with every order.
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- an admin tool, never cached
-        return (array) $wpdb->get_results( $wpdb->prepare(
+        return (array) \Sibooking\Model\DbRead::checked( 'StaysSwitch::futureRows', $wpdb->get_results( $wpdb->prepare(
             'SELECT * FROM %i WHERE product_id = %d AND is_booked = 1 AND delete_status = 0 AND nightly = %d AND start_datetime >= %s ORDER BY start_datetime',
             self::table(),
             (int) $productId,
             $nightly ? 1 : 0,
             Api::todayString() . ' 00:00:00'
-        ) );
+        ) ) );
     }
 
     /**

@@ -51,6 +51,8 @@ class Rules {
 	 *   label, note, blurb      what the settings screen, an order note and the Emails
 	 *                           section call it
 	 *   subject, heading, body  its shipped wording (translated when read)
+	 *   event                   true: an email its plugin sends when something happens, with
+	 *                           no repeater and no timings (field and amount stay empty)
 	 * ]
 	 *
 	 * @return array<string, array>
@@ -79,7 +81,9 @@ class Rules {
 		/**
 		 * The kinds of reminder the engine sweeps, queues and sends. A plugin adds a kind
 		 * with its own repeater, anchor, email and wording (see Rules::kinds() for the
-		 * keys); the two here are always there.
+		 * keys); the two here are always there. A kind with `event` true is an email the plugin
+		 * sends itself when something happens: it needs no repeater, has no timings, and the
+		 * engine only lists it in Rentals > Settings > Emails to be edited with the others.
 		 *
 		 * @since 1.0.9
 		 *
@@ -89,11 +93,14 @@ class Rules {
 		$shape    = [
 			'field' => '', 'amount' => '', 'prefix' => '', 'anchor' => 'end_datetime', 'sign' => -1, 'after_event' => false,
 			'done' => 'already-returned', 'email' => '', 'email_class' => '', 'cron' => '', 'label' => '', 'note' => '', 'blurb' => '',
-			'subject' => '', 'heading' => '', 'body' => '',
+			'subject' => '', 'heading' => '', 'body' => '', 'event' => false,
 		];
 		$out = [];
 		foreach ( is_array( $filtered ) ? $filtered : [] as $kind => $def ) {
-			if ( ! is_string( $kind ) || ! preg_match( '/^[a-z][a-z0-9_]*$/', $kind ) || ! is_array( $def ) || empty( $def['field'] ) || empty( $def['amount'] ) ) {
+			if ( ! is_string( $kind ) || ! preg_match( '/^[a-z][a-z0-9_]*$/', $kind ) || ! is_array( $def ) ) {
+				continue;
+			}
+			if ( empty( $def['event'] ) && ( empty( $def['field'] ) || empty( $def['amount'] ) ) ) {
 				continue;
 			}
 			$def           = array_intersect_key( $def + $shape, $shape );
@@ -146,7 +153,7 @@ class Rules {
 	 */
 	public static function forKind( $kind, $all = false ) {
 		$map = self::kind( $kind );
-		if ( ! $map ) {
+		if ( ! $map || ! empty( $map['event'] ) ) {
 			return [];
 		}
 		$rules = [];

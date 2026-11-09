@@ -113,7 +113,10 @@
 /* ---------------------------------------------------------- flatpickr */
 .sib-fp.flatpickr-calendar { font-family: inherit; box-shadow: none; border: 0; width: auto; max-width: 100%; }
 .sib-fp.flatpickr-calendar.inline { top: 0; }
-.sib-fp .flatpickr-months { align-items: center; margin-bottom: 6px; }
+/* the gap under the month row is the next part's padding, not a margin: flatpickr adds up its parts'
+   heights without margins to choose above or below the input, and a margin left it 6px short */
+.sib-fp .flatpickr-months { align-items: center; }
+.sib-fp .flatpickr-innerContainer { padding-top: 6px; }
 .sib-fp .flatpickr-months .flatpickr-month { height: 36px; color: var(--sib-navy); }
 .sib-fp .flatpickr-current-month { font-size: 15px; font-weight: 700; padding: 9px 0 0; color: var(--sib-navy); white-space: nowrap; width: 70%; left: 15%; display: flex; justify-content: center; gap: 4px; }
 .sib-fp .flatpickr-current-month .cur-month, .sib-fp .flatpickr-current-month .cur-year { font-weight: 700; color: var(--sib-navy); }
@@ -408,6 +411,18 @@ form.cart.sib-guests-person .quantity { display: none; }
 /* a line above the summary: why the dates had to be cleared */
 .sib-note { margin: 10px 0 0; padding-block: 8px; padding-inline: 12px; border-radius: var(--sib-radius, 10px); background: var(--sib-warn-bg, #fef3e7); color: var(--sib-warn, #b8560d); font-size: 13px; line-height: 1.35; max-width: 460px; }
 .sib-note[hidden] { display: none; }
+
+/* one set of dates for the order: the line under the date field, and the field held on them */
+.sib-cart-dates { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; margin: 0 0 10px; font-size: 13px; color: var(--sib-soft); }
+.sib-cart-dates p { flex: 1 1 100%; margin: 0; line-height: 1.4; }
+/* quiet links, like the picker's other small controls; the long selector so a theme's rule for every button here does not win */
+.sib-cal.sib-cal .sib-cart-dates button[type="button"] { min-height: 36px; padding: 0; border: 0; background: none; color: var(--sib-accent); font-size: 13px; font-weight: 700; line-height: 1.4; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.sib-cal.sib-cal .sib-cart-dates button[type="button"]:hover:not(:disabled) { text-decoration-thickness: 2px; }
+.sib-cal.sib-cal .sib-cart-dates button[type="button"]:disabled { color: var(--sib-soft); text-decoration: none; cursor: default; }
+.sib-cal.sib-cal .sib-cart-dates button[type="button"]:focus-visible { outline: 2px solid var(--sib-accent); outline-offset: 2px; }
+.sib-cal--popup.is-cart-dates:not(.has-time) .sib-trigger { cursor: default; }
+.sib-cal--popup.is-cart-dates:not(.has-time) .sib-trigger:hover { border-color: #d5dce5; box-shadow: none; }
+.sib-cal--popup.is-cart-dates:not(.has-time) .sib-trigger-caret { display: none; }
 
 /* ----------------------------------------------- the card's price for the dates
    "$630 for 3 nights" in place of "From $210 / night" once the dates are priced

@@ -240,14 +240,14 @@ final class ItemSwap {
         }
         $like = '%' . $wpdb->esc_like( $search ) . '%';
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- a search box's live answer
-        $ids = $wpdb->get_col( $wpdb->prepare(
+        $ids = \Sibooking\Model\DbRead::checked( 'ItemSwap::named', $wpdb->get_col( $wpdb->prepare(
             "SELECT DISTINCT p.ID FROM %i p LEFT JOIN %i m ON m.post_id = p.ID AND m.meta_key = '_sku' WHERE p.post_type IN ( 'product', 'product_variation' ) AND p.post_status IN ( 'publish', 'private' ) AND ( p.post_title LIKE %s OR m.meta_value LIKE %s ) ORDER BY p.post_title ASC, p.ID ASC LIMIT %d",
             $wpdb->posts,
             $wpdb->postmeta,
             $like,
             $like,
             max( 1, (int) $limit )
-        ) );
+        ) ) );
         return array_map( 'intval', (array) $ids );
     }
 
@@ -495,15 +495,16 @@ final class ItemSwap {
             // a part priced on its own: the package's discount comes off, as on the storefront
             $total *= 1 - $kit->discount( $item ) / 100;
         }
-        $total = round( $total, wc_get_price_decimals() );
-        $cur   = round( OrderLinePrice::asEntered( $item ), wc_get_price_decimals() );
+        // settled first: a discounted price can land a hair under a half cent (Model\Money)
+        $total = round( Money::settle( $total ), wc_get_price_decimals() );
+        $cur   = round( Money::settle( OrderLinePrice::asEntered( $item ) ), wc_get_price_decimals() );
         $args  = [ 'currency' => $order->get_currency() ];
         return [
             'total'           => $total,
             'total_html'      => wc_price( $total, $args ),
             'line_total'      => $cur,
             'line_total_html' => wc_price( $cur, $args ),
-            'diff'            => round( $total - $cur, wc_get_price_decimals() ),
+            'diff'            => round( Money::settle( $total - $cur ), wc_get_price_decimals() ),
             'diff_html'       => ( $total - $cur >= 0 ? '+' : '−' ) . wc_price( abs( $total - $cur ), $args ),
             'snapshot'        => \Sibooking\Model\Pricing\Unified::snapshotJson( $line ),
         ];

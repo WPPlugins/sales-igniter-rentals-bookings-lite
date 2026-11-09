@@ -11,6 +11,7 @@ use Sibooking\Model\CalendarStyle;
 use Sibooking\Model\Clock;
 use Sibooking\Model\Csv;
 use Sibooking\Model\DailyAvailability;
+use Sibooking\Model\DbRead;
 use Sibooking\Model\Guests;
 use Sibooking\Model\Inventory;
 use Sibooking\Model\KitLines;
@@ -480,6 +481,43 @@ final class Api {
         return $out;
     }
 
+    /**
+     * Take out of the order's double-booking record every entry that fits the stock again
+     * (Model\Overbooking::clearFitted()), for an add-on that found units for a line without moving
+     * it. Nothing in this plugin calls it.
+     *
+     * @since api 1 (Lite 1.0.23)
+     * @param int $orderId
+     * @return int entries taken out
+     */
+    public static function recheckClashes( $orderId ) {
+        $order = wc_get_order( (int) $orderId );
+        return $order instanceof \WC_Order ? \Sibooking\Model\Overbooking::clearFitted( $order ) : 0;
+    }
+
+    /**
+     * An order's live booking rows: not released, not deleted (Model\Overbooking::liveRows()).
+     *
+     * @since api 1 (Lite 1.0.23)
+     * @param int $orderId
+     * @return array<int,object> booking id => its row
+     */
+    public static function liveBookingRows( $orderId ) {
+        return \Sibooking\Model\Overbooking::liveRows( (int) $orderId );
+    }
+
+    /**
+     * Which of these booking rows the stock cannot hold (Model\Overbooking::overRows()).
+     *
+     * @since api 1 (Lite 1.0.23)
+     * @param \WC_Order $order
+     * @param object[]  $rows rows from liveBookingRows()
+     * @return array[] Model\Overbooking::shortfall() answers, each with the row's `item` and `booking`
+     */
+    public static function overbookedRows( \WC_Order $order, array $rows ) {
+        return \Sibooking\Model\Overbooking::overRows( $order, $rows );
+    }
+
     /** @since api 1 @return int the new booking id, 0 when the row could not be written (logged) */
     public static function insertBooking( array $row ) {
         return (int) ( new Bookings() )->insert( $row );
@@ -558,6 +596,20 @@ final class Api {
             do_action( 'sibooking_booking_saved', $id, null, $mode );
         }
         return $id;
+    }
+
+    /**
+     * Keep an unpaid order's rental units aside for a limited time: booked under the stock's locks
+     * if they are free, released by the same timer as any unpaid order's. Answer
+     * `sibooking_pending_hold_minutes` for the order first: no minutes, no hold. When the time is up
+     * `sibooking_pending_hold_released` fires.
+     *
+     * @since api 1 (Lite 1.0.23)
+     * @param \WC_Order $order an unpaid order with rental lines
+     * @return bool whether the units are held; false leaves no row counting
+     */
+    public static function holdUnpaidOrder( \WC_Order $order ) {
+        return \Sibooking\Includes\PendingHold::hold( $order );
     }
 
     /* --------------------------------------------------------------- guests */
@@ -843,6 +895,28 @@ final class Api {
     /** @since api 1 @return bool whether debug logging is on */
     public static function debugLogging() {
         return Log::debugEnabled();
+    }
+
+    /**
+     * A database read's result, unchanged, with its failure logged (Model\DbRead). Wrap each
+     * read of the add-on's own tables:
+     *
+     *     $rows = Api::readChecked( 'Reports::costs', $wpdb->get_results( $wpdb->prepare( '...' ) ), 'myaddon' );
+     *
+     * When the database refused the statement ($wpdb->last_error), one error line goes to
+     * WooCommerce > Status > Logs, once per request for each plugin, read and error: the plugin, the
+     * read, the database's error with the statement and its values masked, and the server's
+     * version. The screen above it still gets the (empty) result.
+     *
+     * @since api 1 (Lite 1.0.23)
+     * @param string $read   which read: a name in the code ("Reports::costs"), never the SQL or a value
+     * @param mixed  $result what $wpdb returned
+     * @param string $plugin the add-on's slug, named in the line
+     * @param string $source the log source; '' for the plugin's slug
+     * @return mixed $result
+     */
+    public static function readChecked( $read, $result, $plugin, $source = '' ) {
+        return DbRead::checked( (string) $read, $result, (string) $plugin, '' !== (string) $source ? (string) $source : (string) $plugin );
     }
 
     /** @since api 1 an admin alert (Model\AdminAlerts), raised or counted again */

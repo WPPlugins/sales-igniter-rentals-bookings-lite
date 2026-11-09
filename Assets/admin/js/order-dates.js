@@ -397,6 +397,13 @@
 			if (rules.length) {
 				html += '<p><b>' + esc(t.ruleTitle) + '</b> ' + rules.map(function (x) { return esc(x); }).join(' ') + '</p>';
 			}
+			// what another plugin offers instead of overbooking: for staff who may not overbook too
+			var actions = shortfall.length ? (c.shortfall_actions || []) : [];
+			if (actions.length) {
+				html += '<p class="sib-od-actions">' + actions.map(function (a) {
+					return '<button type="button" class="button sib-od-shortfall-action" data-action="' + esc(a.id) + '">' + esc(a.label) + '</button>';
+				}).join(' ') + '</p>';
+			}
 			if (denied) {
 				html += '<p class="sib-od-denied"><b>' + esc(denied) + '</b></p></div>';
 			} else {
@@ -431,14 +438,16 @@
 		this.setHidden(canApply, !c.ok);
 	};
 
-	Editor.prototype.apply = function () {
+	// extra: what a plugin's shortfall action posts with the save (sibooking:shortfall-action);
+	// the server asks that plugin to answer for the units, so no overbook confirm is needed
+	Editor.prototype.apply = function (extra) {
 		var self = this, $status = this.$wrap.find('.sib-od-status'), c = this.lastCheck;
-		if (!c || !(c.ok || (c.override && !c.denied && this.confirmed))) { return; }
+		if (!c || !(c.ok || extra || (c.override && !c.denied && this.confirmed))) { return; }
 		var data = $.extend({
 			order_id: this.order, item_id: this.item, from: this.start, to: this.end,
 			reprice: this.$wrap.find('.sib-od-reprice-cb').is(':checked') ? 1 : 0,
-			override: c.ok ? 0 : 1
-		}, this.times(), this.guestFields());
+			override: c.ok || (extra && !this.confirmed) ? 0 : 1
+		}, this.times(), this.guestFields(), extra || {});
 		this.$wrap.find('.sib-od-apply').prop('disabled', true);
 		$status.text(t.saving).attr('class', 'sib-od-status');
 		post('sibooking_order_dates_apply', data).done(function (r) {
@@ -453,7 +462,7 @@
 			self.$od.find('.sib-od-text').html(r.data.summary);
 			self.$od.find('.sib-od-clash').remove();
 			// an overbooking saved: the red badge, until the items box is drawn again with it (MVP-10)
-			if (!c.ok && (c.shortfall || []).length && !self.$od.find('.sib-od-over').length) {
+			if (!c.ok && (c.shortfall || []).length && !r.data.covered && !self.$od.find('.sib-od-over').length) {
 				self.$od.find('.sib-od-text').after(' <span class="sib-od-over" title="' + esc(t.overbookedTip) + '">' + esc(t.overbooked) + '</span>');
 			}
 			self.$od.removeClass('sib-od--empty').removeAttr('data-proposed');
@@ -484,6 +493,24 @@
 		$box.on('click', '.sib-od-apply', function () {
 			var ed = $(this).closest('tr.sib-od-row').prev('tr').find('.sib-od').data('sibEditor');
 			if (ed) { ed.apply(); }
+		});
+		// a button from `sibooking_shortfall_actions`: its plugin takes it from here, and calls
+		// save() with what it wants posted when it is ready to save the dates
+		$box.on('click', '.sib-od-shortfall-action', function () {
+			var ed = $(this).closest('tr.sib-od-row').prev('tr').find('.sib-od').data('sibEditor');
+			var id = $(this).attr('data-action');
+			if (!ed || !ed.lastCheck) { return; }
+			var action = (ed.lastCheck.shortfall_actions || []).filter(function (a) { return a.id === id; })[0] || { id: id, data: {} };
+			$(document).trigger('sibooking:shortfall-action', [{
+				action: action.id,
+				data: action.data,
+				order: ed.order,
+				item: ed.item,
+				from: ed.start,
+				to: ed.end,
+				check: ed.lastCheck,
+				save: function (extra) { ed.apply(extra || {}); }
+			}]);
 		});
 		$box.on('change', '.sib-od-time', function () {
 			var ed = $(this).closest('tr.sib-od-row').prev('tr').find('.sib-od').data('sibEditor');

@@ -364,7 +364,7 @@ class Diagnostics {
         if ( ! $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $name ) ) ) ) {
             return null;
         }
-        return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $name ) );
+        return (int) \Sibooking\Model\DbRead::checked( 'Diagnostics::rows', $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $name ) ) );
         // phpcs:enable WordPress.DB.DirectDatabaseQuery
     }
 
@@ -421,7 +421,7 @@ class Diagnostics {
         // phpcs:disable WordPress.DB.DirectDatabaseQuery -- diagnostics, bounded, run when the status screen is opened
         if ( self::hpos() ) {
             // Diagnostics for WooCommerce > Status: read-only and prepared, run only when that screen is opened; not cached, so it shows the live state.
-            $rows = $wpdb->get_results( $wpdb->prepare(
+            $rows = \Sibooking\Model\DbRead::checked( 'Diagnostics::linesWithoutBooking #1', $wpdb->get_results( $wpdb->prepare(
                 'SELECT oi.order_item_id AS item, oi.order_id AS o, pm.meta_value AS pid FROM %i oi
                    JOIN %i mt ON mt.order_item_id = oi.order_item_id AND mt.meta_key = %s AND mt.meta_value >= %s
                    JOIN %i pm ON pm.order_item_id = oi.order_item_id AND pm.meta_key = %s
@@ -430,9 +430,9 @@ class Diagnostics {
                   WHERE oi.order_item_type = %s AND b.booking_id IS NULL
                   LIMIT 200',
                 $items, $meta, 'sibooking-to', $since, $meta, '_product_id', $wpdb->prefix . 'wc_orders', 'wc-pending', 'wc-on-hold', 'wc-processing', 'wc-completed', $bookings, 'line_item'
-            ) );
+            ) ) );
         } else {
-            $rows = $wpdb->get_results( $wpdb->prepare(
+            $rows = \Sibooking\Model\DbRead::checked( 'Diagnostics::linesWithoutBooking #2', $wpdb->get_results( $wpdb->prepare(
                 'SELECT oi.order_item_id AS item, oi.order_id AS o, pm.meta_value AS pid FROM %i oi
                    JOIN %i mt ON mt.order_item_id = oi.order_item_id AND mt.meta_key = %s AND mt.meta_value >= %s
                    JOIN %i pm ON pm.order_item_id = oi.order_item_id AND pm.meta_key = %s
@@ -441,7 +441,7 @@ class Diagnostics {
                   WHERE oi.order_item_type = %s AND b.booking_id IS NULL
                   LIMIT 200',
                 $items, $meta, 'sibooking-to', $since, $meta, '_product_id', $wpdb->posts, 'wc-pending', 'wc-on-hold', 'wc-processing', 'wc-completed', $bookings, 'line_item'
-            ) );
+            ) ) );
         }
         // phpcs:enable WordPress.DB.DirectDatabaseQuery
         $out = [];
@@ -467,15 +467,15 @@ class Diagnostics {
         // phpcs:disable WordPress.DB.DirectDatabaseQuery -- diagnostics
         if ( self::hpos() ) {
             // Diagnostics for WooCommerce > Status: read-only and prepared, run only when that screen is opened; not cached, so it shows the live state.
-            return (int) $wpdb->get_var( $wpdb->prepare(
+            return (int) \Sibooking\Model\DbRead::checked( 'Diagnostics::rowsOfDeletedOrders #1', $wpdb->get_var( $wpdb->prepare(
                 'SELECT COUNT(*) FROM %i b LEFT JOIN %i o ON o.id = b.order_id WHERE b.order_id > 0 AND b.is_booked = 1 AND b.delete_status = 0 AND o.id IS NULL',
                 $wpdb->prefix . 'sibooking_bookings', $wpdb->prefix . 'wc_orders'
-            ) );
+            ) ) );
         }
-        return (int) $wpdb->get_var( $wpdb->prepare(
+        return (int) \Sibooking\Model\DbRead::checked( 'Diagnostics::rowsOfDeletedOrders #2', $wpdb->get_var( $wpdb->prepare(
             'SELECT COUNT(*) FROM %i b LEFT JOIN %i o ON o.ID = b.order_id WHERE b.order_id > 0 AND b.is_booked = 1 AND b.delete_status = 0 AND o.ID IS NULL',
             $wpdb->prefix . 'sibooking_bookings', $wpdb->posts
-        ) );
+        ) ) );
         // phpcs:enable WordPress.DB.DirectDatabaseQuery
     }
 
@@ -484,10 +484,10 @@ class Diagnostics {
         global $wpdb;
         // Diagnostics for WooCommerce > Status: read-only and prepared, run only when that screen is opened; not cached, so it shows the live state.
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- diagnostics
-        return (int) $wpdb->get_var( $wpdb->prepare(
+        return (int) \Sibooking\Model\DbRead::checked( 'Diagnostics::rowsEndingBeforeStart', $wpdb->get_var( $wpdb->prepare(
             'SELECT COUNT(*) FROM %i WHERE delete_status = 0 AND is_booked = 1 AND end_datetime < start_datetime',
             $wpdb->prefix . 'sibooking_bookings'
-        ) );
+        ) ) );
     }
 
     /** @return string[] order numbers of orders the post-write check flagged in the last 90 days */

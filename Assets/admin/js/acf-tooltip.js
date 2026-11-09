@@ -67,6 +67,24 @@
 		return $icon;
 	}
 
+	/**
+	 * Puts the icon after the label's words, in one unbreakable piece with the last word (and a
+	 * required field's star), so a long label can never leave it alone on a line of its own.
+	 * Words followed by anything else keep the plain append: the icon must stay last.
+	 */
+	function attach($host, $icon) {
+		var nodes = $host.contents().filter(function () {
+			return this.nodeType === 1 ? !$(this).is('p, .description') : this.nodeType === 3 && $.trim(this.nodeValue) !== '';
+		}).toArray();
+		var star = nodes.length > 1 && $(nodes[nodes.length - 1]).is('.acf-required') ? nodes.pop() : null;
+		var text = nodes.pop();
+		if (!text || text.nodeType !== 3) { $host.append($icon); return; }
+		var words = text.nodeValue.replace(/\s+$/, '');
+		var last = text.splitText(words.search(/\S+$/));
+		if (!star) { last.nodeValue = last.nodeValue.replace(/\s+$/, ''); }
+		$('<span class="sib-tip-keep"></span>').insertBefore(last).append(last, star, $icon);
+	}
+
 	function decorate(field) {
 		var $field = $(field);
 		if ($field.data('sibTip')) { return; }
@@ -80,7 +98,7 @@
 
 		var id = 'sib-tip-' + (++uid);
 		$desc.attr('id', id).addClass('sib-tip-body');
-		$label.children('label').first().append(' ').append(icon(id));
+		attach($label.children('label').first(), icon(id));
 		$field.addClass('sib-has-tip').data('sibTip', true);
 	}
 
@@ -92,7 +110,7 @@
 		if (!$desc.length || !$.trim($desc.text())) { return; }
 		var id = 'sib-tip-' + (++uid);
 		$desc.attr('id', id).addClass('sib-tip-body');
-		($th.children('label').first().length ? $th.children('label').first() : $th).append(' ').append(icon(id));
+		attach($th.children('label').first().length ? $th.children('label').first() : $th, icon(id));
 		$th.addClass('sib-has-tip').data('sibTip', true);
 	}
 

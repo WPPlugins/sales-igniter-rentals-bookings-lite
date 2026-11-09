@@ -252,20 +252,20 @@ class CalendarReport {
         $to   = $end->format( 'Y-m-d H:i:s' );
 
         // Own table ({prefix}sibooking_bookings), which no WordPress API reads; prepared, and not cached because availability changes with every order.
-        $out = $wpdb->get_results( $wpdb->prepare(
+        $out = \Sibooking\Model\DbRead::checked( 'CalendarReport::getDayCounts #1', $wpdb->get_results( $wpdb->prepare(
             'SELECT DATE(b.start_datetime) d, SUM(b.quantity) n FROM %i b
               WHERE b.is_booked = 1 AND b.delete_status = 0 AND b.start_datetime BETWEEN %s AND %s
                 AND ( %d = 0 OR b.product_id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ') )
                 AND ( %d = 0 OR EXISTS ( SELECT 1 FROM %i tr WHERE tr.object_id = b.product_id AND tr.term_taxonomy_id IN (' . implode( ',', array_fill( 0, count( $cats ), '%d' ) ) . ') ) )
               GROUP BY DATE(b.start_datetime)',
-            array_merge( [ $t, $from, $to ], $filter ) ) );
-        $in = $wpdb->get_results( $wpdb->prepare(
+            array_merge( [ $t, $from, $to ], $filter ) ) ) );
+        $in = \Sibooking\Model\DbRead::checked( 'CalendarReport::getDayCounts #2', $wpdb->get_results( $wpdb->prepare(
             'SELECT DATE(b.end_datetime) d, SUM(b.quantity) n FROM %i b
               WHERE b.is_booked = 1 AND b.delete_status = 0 AND b.end_datetime BETWEEN %s AND %s
                 AND ( %d = 0 OR b.product_id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ') )
                 AND ( %d = 0 OR EXISTS ( SELECT 1 FROM %i tr WHERE tr.object_id = b.product_id AND tr.term_taxonomy_id IN (' . implode( ',', array_fill( 0, count( $cats ), '%d' ) ) . ') ) )
               GROUP BY DATE(b.end_datetime)',
-            array_merge( [ $t, $from, $to ], $filter ) ) );
+            array_merge( [ $t, $from, $to ], $filter ) ) ) );
         $days  = [];
         $blank = [ 'out' => 0, 'in' => 0 ];
         foreach ( [ 'out' => $out, 'in' => $in ] as $key => $rows ) {
@@ -305,7 +305,7 @@ class CalendarReport {
         $to   = $day->copy()->endOfDay()->format( 'Y-m-d H:i:s' );
         $now  = current_time( 'mysql' );
         // Own table ({prefix}sibooking_bookings), which no WordPress API reads; prepared, and not cached because availability changes with every order.
-        $rows = $wpdb->get_results( $wpdb->prepare(
+        $rows = \Sibooking\Model\DbRead::checked( 'CalendarReport::dayRows', $wpdb->get_results( $wpdb->prepare(
             'SELECT b.*, p.post_title AS product_name,
                     (b.start_datetime BETWEEN %s AND %s) AS is_out,
                     (b.end_datetime BETWEEN %s AND %s) AS is_in
@@ -319,7 +319,7 @@ class CalendarReport {
                 [ $from, $to, $from, $to, $wpdb->prefix . 'sibooking_bookings', $wpdb->posts, $from, $to, $from, $to ],
                 [ $product_ids ? 1 : 0 ], $ids,
                 [ $product_cats ? 1 : 0, $wpdb->term_relationships ], $cats
-            ) ) );
+            ) ) ) );
         $out    = [];
         $fmt    = wc_time_format();
         $marked = array_filter( BookingStates::calendar(), static function ( $def ) {

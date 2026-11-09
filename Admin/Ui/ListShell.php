@@ -86,7 +86,7 @@ trait ListShell {
         ?>
         <div class="wrap sib-wrap">
             <h1 class="wp-heading-inline"><?php echo esc_html( $this->shell_title() ); ?></h1>
-            <hr class="wp-header-end">
+            <?php \Sibooking\Admin\Ui\Format::header_end(); ?>
             <?php
             /**
              * Fires above the list on this plugin's list screens, where add-ons print their notices.
@@ -168,7 +168,7 @@ trait ListShell {
         <div class="wrap">
             <h1 class="wp-heading-inline"><?php echo esc_html( $this->shell_title() ); ?></h1>
             <?php if ( $primary ) : ?><a href="<?php echo esc_url( $primary['url'] ); ?>" class="page-title-action"><?php echo esc_html( $primary['label'] ); ?></a><?php endif; ?>
-            <hr class="wp-header-end">
+            <?php \Sibooking\Admin\Ui\Format::header_end(); ?>
             <?php do_action( 'sibooking_admin_shell_notices' ); ?>
             <?php if ( $filters ) : ?>
                 <ul class="subsubsub">

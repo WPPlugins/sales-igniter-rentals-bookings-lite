@@ -5,6 +5,16 @@
 	width: 16px; height: 16px; font-size: 16px; line-height: 16px;
 	border: 0; background: transparent; color: #8a8f98; cursor: help;
 }
+/* two classes on purpose: the Astra theme's metabox.css, loaded across wp-admin, moves every
+   .dashicons-editor-help 6px right and 2.5px down and makes it 18px */
+.sib-tip.dashicons { position: static; font-size: 16px; }
+/* the label's last word and its icon: a long label wraps before the word, never between them */
+.sib-tip-keep { white-space: nowrap; }
+/* so on a phone a table of many columns can be wider than its field: it scrolls inside the field.
+   Past it, the classic look scrolled the whole page and the modern panel cut the last columns off. */
+@media screen and (max-width: 782px) {
+	.acf-repeater { overflow-x: auto; }
+}
 .sib-tip:hover, .sib-tip:focus-visible { color: #D9660F; outline: none; }
 .sib-tip:focus-visible { box-shadow: 0 0 0 2px #F1BE92; border-radius: 50%; }
 th.acf-th.sib-has-tip .sib-tip { margin-inline-start: 4px; }

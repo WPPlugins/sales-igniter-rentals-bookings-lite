@@ -86,12 +86,12 @@ class AddOrderColumns {
         }
         // Own table ({prefix}sibooking_bookings), which no WordPress API reads; prepared, and not cached because availability changes with every order.
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the plugin's own bookings table, one prepared literal per page
-        $rows = (array) $wpdb->get_results( $wpdb->prepare(
+        $rows = (array) \Sibooking\Model\DbRead::checked( 'AddOrderColumns::prefetch', $wpdb->get_results( $wpdb->prepare(
             'SELECT order_id, MIN( start_datetime ) AS s, MAX( end_datetime ) AS e FROM %i
               WHERE delete_status = 0 AND order_id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')
               GROUP BY order_id',
             array_merge( [ $wpdb->prefix . 'sibooking_bookings' ], $ids )
-        ) );
+        ) ) );
         foreach ( $ids as $id ) {
             $this->dates[ $id ] = [ 's' => null, 'e' => null ];
         }

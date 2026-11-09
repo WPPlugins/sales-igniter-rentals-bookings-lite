@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *   {return}               6 Oct 2026 5:00 pm   when it is due back, one value
  *   {customer_first_name}  Jane                 billing first name, else "there"
  *   {shop_name}            Bay Area Rentals     WooCommerce store name
- *   {shop_phone}           +1 415 555 0134      the store phone from WooCommerce
+ *   {shop_phone}           +1 415 555 0134      Store phone (WooCommerce > Settings > General, Admin\StorePhone)
  *   {order_number}         18421                WooCommerce order number
  *   {pickup_date}          3 October 2026       when the rental starts
  *   {pickup_time}          9:00 am              in the site's time format

@@ -37,6 +37,8 @@ class Calendar {
         'turnover_dates',
         // the fully booked days only a turnover buffer fills (bufferDays())
         'buffer_days',
+        // the dates this visitor's cart locks the picker on (Model\SameDates)
+        'sameDates',
     ];
 
     /**
@@ -49,6 +51,7 @@ class Calendar {
         'sessionFromDate',
         'sessionToDate',
         'sessionGuests',
+        'sameDates',
         'nonce',
     ];
 
@@ -312,6 +315,9 @@ class Calendar {
         if ( array_key_exists( 'maxFutureDaysDate', $data ) ) {
             $data['maxFutureDaysDate'] = $group ? $group['maxFutureDaysDate'] : $config->getMaxFutureDaysDate( $productid );
         }
+        if ( array_key_exists( 'sameDates', $data ) ) {
+            $data['sameDates'] = \Sibooking\Model\SameDates::forPicker( (int) $productid, $display );
+        }
         if ( isset( WC()->session ) ) {
             if ( array_key_exists( 'sessionFromDate', $data ) ) {
                 $data['sessionFromDate'] = WC()->session->get( 'fromdate' );
@@ -427,6 +433,7 @@ class Calendar {
             'sessionFromDate' => $sessionFromDate,
             'sessionToDate' => $sessionToDate,
             'sessionGuests' => $sessionGuests,
+            'sameDates' => \Sibooking\Model\SameDates::forPicker((int) $productid, $calendarDisplayType),
             // "3 nights" or "3 days" in the booking bar (Includes\Price::lengthUnit())
             'lengthUnit' => $productid ? \Sibooking\Includes\Price::lengthUnit($settingsId) : \Sibooking\Includes\Price::defaultPeriod(),
             'isComposite' => $isComposite,
@@ -527,6 +534,7 @@ class Calendar {
             'sessionFromDate' => $sessionFromDate,
             'sessionToDate' => $sessionToDate,
             'sessionGuests' => $sessionGuests,
+            'sameDates' => \Sibooking\Model\SameDates::forPicker((int) $groupId, \Sibooking\Includes\GroupedRentals::DISPLAY),
             'lengthUnit' => $settings['lengthUnit'],
             'isComposite' => false,
             'compositeUnits' => false,

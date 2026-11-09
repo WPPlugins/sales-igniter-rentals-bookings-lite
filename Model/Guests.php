@@ -728,9 +728,9 @@ class Guests {
 			global $wpdb;
 			// A LIMIT 1 check whether any product uses the plugin's own guests meta key; prepared; kept for the request in self::$siteUsesGuests.
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- once per request, kept in self::$siteUsesGuests
-			self::$siteUsesGuests = (bool) $wpdb->get_var(
+			self::$siteUsesGuests = (bool) \Sibooking\Model\DbRead::checked( 'Guests::siteUsesGuests', $wpdb->get_var(
 				$wpdb->prepare( 'SELECT 1 FROM %i WHERE meta_key = %s AND meta_value IN (%s, %s) LIMIT 1', $wpdb->postmeta, 'sibooking_guests_mode', self::MODE_UNIT, self::MODE_PERSON )
-			);
+			) );
 		}
 		/**
 		 * Whether the admin lists show a Guests column.

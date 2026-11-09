@@ -99,7 +99,7 @@
 		// not overwrite. Only what belongs to the visitor is taken over then.
 		var now = window.sibooking && window.sibooking.data;
 		if (now && send.productid && now.productid && String(now.productid) !== String(send.productid)) {
-			fresh = pick(fresh, ['nonce', 'minDate', 'maxFutureDaysDate', 'sessionFromDate', 'sessionToDate', 'sessionGuests']);
+			fresh = pick(fresh, ['nonce', 'minDate', 'maxFutureDaysDate', 'sessionFromDate', 'sessionToDate', 'sessionGuests', 'sameDates']);
 		}
 		var cal = window.SibookingCalendar;
 		var picked = cal && cal.siflatpickrstart && cal.siflatpickrstart.selectedDates.length

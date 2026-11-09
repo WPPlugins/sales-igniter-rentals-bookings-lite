@@ -13,6 +13,9 @@ class Order {
 
     public $inventoryArray;
 
+    /** @var bool bookIfFree() is writing: a row over the stock is let go, not reported */
+    private $holding = false;
+
     public function __construct(){
         $this->buffer = new \Sibooking\Model\Buffer();
         $this->bookings = new \Sibooking\Model\Bookings();
@@ -447,7 +450,7 @@ class Order {
                 // from the bookings table on read (InventoryArray::getInventoryArrayForProductId),
                 // so there is no cached array to maintain any more.
             }
-            if ( 'new' === $newOrUpdate ) {
+            if ( 'new' === $newOrUpdate && ! $this->holding ) {
                 $clashes = $this->clashes( $order, $productIds );
                 if ( $clashes && $written > 0 && $this->refusesCheckout( $order, $productIds ) ) {
                     // MVP-11: this checkout took units that are no longer there; its rows let go of
@@ -463,6 +466,42 @@ class Order {
         }
         if ( $refused ) {
             $this->refuseCheckout( $order, $refused, $own );
+        }
+    }
+
+    /**
+     * Book an unpaid order only if its units are free: the way a checkout books (the pools' locks,
+     * save_booking_after_order()), with the count made under the same locks and each line read at
+     * its own share of the stock (Model\Overbooking::overRows()). Rows that do not fit are let go
+     * under those locks, so nobody ever sees them over the stock for longer than the write, and
+     * nothing is reported: this is a question, not a double booking.
+     *
+     * @param \WC_Order $order
+     * @return bool whether the order's rows are booked; false leaves none of them counting
+     */
+    public function bookIfFree( \WC_Order $order ) {
+        $pools = [];
+        foreach ( $order->get_items( 'line_item' ) as $item ) {
+            if ( ! empty( $item->get_meta( 'sibooking-from' ) ) ) {
+                $pools[] = \Sibooking\Model\StockPool::forItem( $item );
+            }
+        }
+        if ( ! $pools ) {
+            return false;
+        }
+        $locks         = self::lockProducts( array_values( array_unique( $pools ) ) );
+        $this->holding = true;
+        try {
+            $this->save_booking_after_order( $order );
+            $rows = \Sibooking\Model\Overbooking::liveRows( $order->get_id() );
+            if ( $rows && ! \Sibooking\Model\Overbooking::overRows( $order, $rows ) ) {
+                return true;
+            }
+            $this->bookings->setBookedByOrderId( $order->get_id(), 0 );
+            return false;
+        } finally {
+            $this->holding = false;
+            self::unlockProducts( $locks );
         }
     }
 
@@ -746,7 +785,7 @@ class Order {
         }
         // Own table ({prefix}sibooking_bookings), which no WordPress API reads; prepared, and not cached because availability changes with every order.
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the plugin's own bookings table, one prepared literal
-        $orderRows = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT item_id, product_id, start_with_buffer_datetime s, end_with_buffer_datetime e, quantity q FROM %i WHERE order_id = %d AND is_booked = 1 AND delete_status = 0', $wpdb->prefix . 'sibooking_bookings', $order->get_id() ) );
+        $orderRows = (array) \Sibooking\Model\DbRead::checked( 'Order::clashes', $wpdb->get_results( $wpdb->prepare( 'SELECT item_id, product_id, start_with_buffer_datetime s, end_with_buffer_datetime e, quantity q FROM %i WHERE order_id = %d AND is_booked = 1 AND delete_status = 0', $wpdb->prefix . 'sibooking_bookings', $order->get_id() ) ) );
         foreach ( $productIds as $pid ) {
             $rows = array_values( array_filter( $orderRows, static function ( $row ) use ( $byPool, $pid ) {
                 $pool = isset( $byPool[ (int) $row->item_id ] ) ? $byPool[ (int) $row->item_id ] : (int) $row->product_id;

@@ -147,6 +147,8 @@ __( "Who may save a booking the stock cannot cover (\"Overbook: save anyway\") o
 __( "Administrators only", 'sales-igniter-rentals-bookings-lite' );
 __( "Administrators and Shop Managers", 'sales-igniter-rentals-bookings-lite' );
 __( "Nobody", 'sales-igniter-rentals-bookings-lite' );
+__( "Every rental in an order uses the same dates", 'sales-igniter-rentals-bookings-lite' );
+__( "For shops that rent everything for one event. On: the first rental's dates lock the calendar for the rest of the cart, a Change dates for all button moves every rental together, and checkout refuses a cart with mixed dates. Rentals with a set length (where the shopper does not choose the end) keep their own dates. Off: each rental has its own dates. Orders made by staff are not affected.", 'sales-igniter-rentals-bookings-lite' );
 __( "Date formatting", 'sales-igniter-rentals-bookings-lite' );
 __( "Customer-side date field", 'sales-igniter-rentals-bookings-lite' );
 __( "Year-Month-Day (i.e. 2022-01-10)", 'sales-igniter-rentals-bookings-lite' );

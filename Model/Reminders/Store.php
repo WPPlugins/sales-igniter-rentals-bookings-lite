@@ -170,7 +170,7 @@ class Store {
 		if ( 1 !== (int) $claimed ) {
 			return null;
 		}
-		return $wpdb->get_row( $wpdb->prepare( "SELECT * FROM %i WHERE reminder_id = %d", $table, (int) $id ), ARRAY_A );
+		return \Sibooking\Model\DbRead::checked( 'Reminders\Store::claim', $wpdb->get_row( $wpdb->prepare( "SELECT * FROM %i WHERE reminder_id = %d", $table, (int) $id ), ARRAY_A ) );
 		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery
 	}
 
@@ -195,7 +195,7 @@ class Store {
 		$table = self::table();
 		// Own table ({prefix}sibooking_reminders), which no WordPress API reads; prepared, and not cached because the queue changes as reminders go out.
 		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery
-		return $wpdb->get_row( $wpdb->prepare( "SELECT * FROM %i WHERE reminder_id = %d", $table, (int) $id ), ARRAY_A );
+		return \Sibooking\Model\DbRead::checked( 'Reminders\Store::get', $wpdb->get_row( $wpdb->prepare( "SELECT * FROM %i WHERE reminder_id = %d", $table, (int) $id ), ARRAY_A ) );
 	}
 
 	/** Queued rows that are due now or overdue, oldest first. */
@@ -204,7 +204,7 @@ class Store {
 		$table = self::table();
 		// Own table ({prefix}sibooking_reminders), which no WordPress API reads; prepared, and not cached because the queue changes as reminders go out.
 		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery
-		return $wpdb->get_results(
+		return \Sibooking\Model\DbRead::checked( 'Reminders\Store::due', $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT * FROM %i WHERE status = %s AND scheduled_for <= %s ORDER BY scheduled_for ASC LIMIT %d", $table,
 				self::STATUS_QUEUED,
@@ -212,7 +212,7 @@ class Store {
 				(int) $limit
 			),
 			ARRAY_A
-		);
+		) );
 	}
 
 	/** Queued rows due between now and $until, for handing to Action Scheduler. */
@@ -221,7 +221,7 @@ class Store {
 		$table = self::table();
 		// Own table ({prefix}sibooking_reminders), which no WordPress API reads; prepared, and not cached because the queue changes as reminders go out.
 		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery
-		return $wpdb->get_results(
+		return \Sibooking\Model\DbRead::checked( 'Reminders\Store::upcoming', $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT * FROM %i WHERE status = %s AND scheduled_for > %s AND scheduled_for <= %s ORDER BY scheduled_for ASC LIMIT %d", $table,
 				self::STATUS_QUEUED,
@@ -230,7 +230,7 @@ class Store {
 				(int) $limit
 			),
 			ARRAY_A
-		);
+		) );
 	}
 
 	/**
@@ -253,9 +253,9 @@ class Store {
 
 		// Own table ({prefix}sibooking_reminders), which no WordPress API reads; prepared, and not cached because the queue changes as reminders go out.
 		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery
-		$sent    = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE status = %s AND sent_at >= %s", $table, self::STATUS_SENT, $since ) );
-		$skipped = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE status = %s AND updated_at >= %s", $table, self::STATUS_SKIPPED, $since ) );
-		$next    = $wpdb->get_var( $wpdb->prepare( "SELECT MIN(scheduled_for) FROM %i WHERE status = %s AND scheduled_for >= %s", $table, self::STATUS_QUEUED, current_time( 'mysql' ) ) );
+		$sent    = (int) \Sibooking\Model\DbRead::checked( 'Reminders\Store::stats #1', $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE status = %s AND sent_at >= %s", $table, self::STATUS_SENT, $since ) ) );
+		$skipped = (int) \Sibooking\Model\DbRead::checked( 'Reminders\Store::stats #2', $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE status = %s AND updated_at >= %s", $table, self::STATUS_SKIPPED, $since ) ) );
+		$next    = \Sibooking\Model\DbRead::checked( 'Reminders\Store::stats #3', $wpdb->get_var( $wpdb->prepare( "SELECT MIN(scheduled_for) FROM %i WHERE status = %s AND scheduled_for >= %s", $table, self::STATUS_QUEUED, current_time( 'mysql' ) ) ) );
 		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery
 
 		return [
@@ -271,6 +271,6 @@ class Store {
 		$table = self::table();
 		// Own table ({prefix}sibooking_reminders), which no WordPress API reads; prepared, and not cached because the queue changes as reminders go out.
 		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery
-		return $wpdb->get_results( $wpdb->prepare( "SELECT * FROM %i WHERE order_id = %d ORDER BY reminder_id DESC", $table, (int) $orderId ), ARRAY_A );
+		return \Sibooking\Model\DbRead::checked( 'Reminders\Store::forOrder', $wpdb->get_results( $wpdb->prepare( "SELECT * FROM %i WHERE order_id = %d ORDER BY reminder_id DESC", $table, (int) $orderId ), ARRAY_A ) );
 	}
 }

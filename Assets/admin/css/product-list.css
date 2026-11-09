@@ -1,0 +1,23 @@
+/* The Products list: the Rental column, the "Make rentable" panel and Quick Edit (Admin\ProductList). */
+table.wp-list-table .column-sibooking_rental { inline-size: 11ch; }
+.sib-rental-state {
+	display: inline-block; padding-block: 1px; padding-inline: 8px; border: 1px solid #c3c4c7; border-radius: 999px;
+	background: #f6f7f7; color: #50575e; font-size: 12px; line-height: 1.6;
+}
+.sib-rental-state.is-on { border-color: #68de7c; background: #edfaef; color: #00450c; font-weight: 600; }
+.sib-rental-rate { display: block; margin-block-start: 4px; font-size: 12px; }
+
+.sib-rentable-panel { inline-size: min( 420px, calc( 100vw - 32px ) ); padding: 0; border: 1px solid #c3c4c7; border-radius: 4px; box-shadow: 0 8px 24px rgba( 0, 0, 0, .2 ); }
+.sib-rentable-panel::backdrop { background: rgba( 0, 0, 0, .4 ); }
+.sib-rentable-panel fieldset { margin: 0; padding-block: 16px; padding-inline: 20px; border: 0; }
+.sib-rentable-panel h2 { margin-block: 0 4px; font-size: 16px; }
+.sib-rentable-panel label { display: block; margin-block-end: 4px; font-weight: 600; }
+/* the dialog sits in the list's .tablenav, whose selects float beside each other */
+.tablenav .sib-rentable-panel select { float: none; inline-size: 100%; max-inline-size: none; margin: 0; }
+.sib-rentable-panel [hidden] { display: none; }
+.sib-rentable-actions { display: flex; gap: 8px; margin-block: 16px 0; }
+
+.sib-quick-rental[hidden], .sib-quick-rates[hidden], .sib-quick-rates-note[hidden] { display: none; }
+.sib-quick-rental .sib-quick-switch { margin-block-end: 8px; }
+.sib-quick-rental .sib-quick-rates { clear: both; }
+.sib-quick-rental .sib-quick-rates-note { clear: both; margin: 0; color: #50575e; }

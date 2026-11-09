@@ -497,8 +497,7 @@ class DatesCart {
         if ( false === $start || false === $end || $end < $start ) {
             return false;
         }
-        $productId = $product->get_parent_id() ? $product->get_parent_id() : $product->get_id();
-        if ( ! in_array( (string) get_post_meta( $productId, 'sibooking_rental_type', true ), [ '', 'date', 'datetime' ], true ) ) {
+        if ( ! \Sibooking\Model\SameDates::choosesEnd( $product->get_id() ) ) {
             return false;
         }
         /**

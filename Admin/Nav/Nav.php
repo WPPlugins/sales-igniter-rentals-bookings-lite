@@ -2,6 +2,8 @@
 
 namespace Sibooking\Admin\Nav;
 
+use Sibooking\Admin\DocsLinks;
+
 /**
  * The Rentals navigation on our admin pages, drawn from `Registry`:
  *
@@ -640,6 +642,10 @@ final class Nav {
         }
         echo '</div>';
         echo '<div class="sibnav-col-foot">';
+        // the top bar, which has the Help entry, is not drawn in this layout
+        if ( self::SIDE === self::mode() ) {
+            $this->render_help( 'sibnav-other sibnav-help' );
+        }
         $this->render_others( $place['menu'] );
         printf( '<p class="sibnav-hint"><kbd>Ctrl</kbd><kbd>K</kbd> <span>%s</span></p>', esc_html__( 'jumps to any page or tab', 'sales-igniter-rentals-bookings-lite' ) );
         if ( self::choice() ) {
@@ -720,22 +726,32 @@ final class Nav {
             echo '</ul></div></li>';
         }
         echo '</ul></nav>';
-        $tools  = self::bar_tools();
-        $choice = self::choice();
-        if ( $tools || $choice ) {
-            echo '<div class="sibnav-bar-end">';
-            if ( $tools ) {
-                $this->render_search( $menu, 'sibnav-bar-q' );
-            }
-            if ( $choice ) {
-                $this->render_switch( 'bar' );
-            }
-            if ( $tools ) {
-                $this->render_action( $menu, 'sibnav-new' );
-            }
-            echo '</div>';
+        $tools = self::bar_tools();
+        echo '<div class="sibnav-bar-end">';
+        if ( $tools ) {
+            $this->render_search( $menu, 'sibnav-bar-q' );
         }
+        if ( self::choice() ) {
+            $this->render_switch( 'bar' );
+        }
+        if ( $tools ) {
+            $this->render_action( $menu, 'sibnav-new' );
+        }
+        $this->render_help( 'sibnav-tn sibnav-help' );
         echo '</div>';
+        echo '</div>';
+    }
+
+    /** The Help entry: the documentation's front page in a new tab. */
+    private function render_help( $class ) {
+        printf(
+            '<a class="%1$s" href="%2$s" target="_blank" rel="noopener" title="%3$s" aria-label="%3$s"><span>%4$s</span>%5$s</a>',
+            esc_attr( $class ),
+            esc_url( DocsLinks::help_url() ),
+            esc_attr__( 'Help (opens in a new tab)', 'sales-igniter-rentals-bookings-lite' ),
+            esc_html__( 'Help', 'sales-igniter-rentals-bookings-lite' ),
+            wp_kses( Icons::svg( 'external', 12, 'sibnav-ext' ), Icons::allowed_html() )
+        );
     }
 
     /** The open entry's tabs, with the crumb and the open tab's description (nothing for a page without tabs). */

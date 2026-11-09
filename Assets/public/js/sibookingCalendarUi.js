@@ -110,6 +110,18 @@
         /** Units left at or below which the "N left" badge turns amber (Calendar Styler, default 2). */
         function lowStock() { var n = parseInt(ui().lowStock, 10); return n > 0 ? n : 2; }
         function esc(s) { return $('<div>').text(s == null ? '' : String(s)).html(); }
+        /**
+         * The dates the visitor's cart holds this picker on (Model\\SameDates), or null. Staff on
+         * the order screen are never held: their own cart has nothing to do with the order.
+         */
+        function cartDates() {
+            return data().sameDates && !document.body.classList.contains('wp-admin') ? data().sameDates : null;
+        }
+        /** The dates the picker opens on: the cart's while it holds them, else the remembered ones. */
+        function openingDates() {
+            var d = data(), held = cartDates();
+            return held ? { from: held.from, to: held.to } : { from: d.sessionFromDate, to: d.sessionToDate };
+        }
 
         /* ================================================================ times */
 
@@ -284,10 +296,11 @@
             setInitialTimes() {
                 var d = data();
                 if (!this.enabled()) return;
-                if (d.sessionFromDate && d.sessionToDate) {
+                var opening = openingDates();
+                if (opening.from && opening.to) {
                     // a time inside the store's hours is kept; dates searched without times pick
                     // up and return at the opening time, the length a search card priced (W01)
-                    var t = R.initialTimes(d.sessionFromDate, d.sessionToDate, d.storeopen, d.storeclose);
+                    var t = R.initialTimes(opening.from, opening.to, d.storeopen, d.storeclose);
                     this.setTime('from', t.from, true);
                     this.setTime('to', t.to, true);
                 }
@@ -537,6 +550,13 @@
 
                 $('#siwidget-update').on('click', function (e) { e.preventDefault(); self.widgetUpdate(); });
 
+                // one set of dates for the order: the line under the date field (renderCartDates())
+                this.$root.on('click', '.sib-cart-dates-change', function () { self.changeAll(); });
+                this.$root.on('click', '.sib-cart-dates-cancel', function () { self.cancelChangeAll(); });
+                this.$root.on('click', '.sib-cart-dates-apply', function () { self.applyToAll(); });
+                // a cached page learns the visitor's cart from sibooking-fresh.js
+                $(document.body).on('sibooking_data_refreshed', function () { self.renderCartDates(); });
+
                 // the guided panel opens from the "Select your dates" field
                 if (this.$root.find('.sib-panel').length) {
                     this.$root.on('click', '.sib-trigger', function () { self.togglePanel(); });
@@ -570,6 +590,9 @@
              * to show; '' when nothing is.
              */
             missingSelection() {
+                if (this._changingAll) {
+                    return __('Use these dates for all first, or choose Cancel.', 'sales-igniter-rentals-bookings-lite');
+                }
                 if (!this.startDate() || !this.endDate()) {
                     return __('Please first select your booking dates', 'sales-igniter-rentals-bookings-lite');
                 }
@@ -698,11 +721,14 @@
                 }
                 var start = this.startDate();
                 var max = this.getMaxDate();
+                // held on the cart's dates, the other days cannot be picked
+                var held = this.heldDates();
+                var only = function (day) { return [function (date) { return moment(date).format(R.DAY) !== day; }]; };
                 if (this.siflatpickrstart) {
-                    this.siflatpickrstart.set({ disable: this.lists.start, maxDate: start ? null : max });
+                    this.siflatpickrstart.set({ disable: held ? this.lists.start.concat(only(held.fromDay)) : this.lists.start, maxDate: start ? null : max });
                 }
                 if (this.siflatpickrend) {
-                    this.siflatpickrend.set({ disable: this.lists.end, minDate: start ? start.format(R.DAY) : null, maxDate: max });
+                    this.siflatpickrend.set({ disable: held ? this.lists.end.concat(only(held.toDay)) : this.lists.end, minDate: start ? start.format(R.DAY) : null, maxDate: max });
                 }
             }
 
@@ -876,13 +902,16 @@
             /* ---- session / global widget ---------------------------------- */
 
             setInitialDates() {
-                var d = data();
-                if (!d.sessionFromDate || !d.sessionToDate || d.sessionFromDate === 'Invalid Date' || d.sessionToDate === 'Invalid Date') return;
-                var from = moment(d.sessionFromDate), to = moment(d.sessionToDate);
+                var d = data(), opening = openingDates(), held = this.heldDates();
+                if (!opening.from || !opening.to || opening.from === 'Invalid Date' || opening.to === 'Invalid Date') return;
+                var from = moment(opening.from), to = moment(opening.to);
                 if (!from.isValid() || !to.isValid()) return;
                 // a remembered date that is now in the past (or before the padding) is stale:
                 // pre-filling it showed a start date the customer never chose
-                if (d.minDate && from.isBefore(moment(d.minDate), 'day')) return;
+                if (d.minDate && from.isBefore(moment(d.minDate), 'day')) {
+                    if (held) this.say(this.notOnCartDates(held));
+                    return;
+                }
                 this.siflatpickrstart.setDate(from.format(R.DAY), false);
                 var fits = !!this.startDate() && this.startDate().isSame(from, 'day');
                 if (fits) {
@@ -897,7 +926,7 @@
                     // and the times went in without it; now none of them do, and the shopper is told.
                     this.clearStartEndDate();
                     var fp = this.siflatpickrstart, fmt = this.dateFormat;
-                    this.say(i18n.sprintf(
+                    this.say(held ? this.notOnCartDates(held) : i18n.sprintf(
                         /* translators: 1: the first day searched, 2: the last day searched */
                         __('Not available on your dates, %1$s to %2$s. Please choose other dates.', 'sales-igniter-rentals-bookings-lite'),
                         fp.formatDate(from.toDate(), fmt), fp.formatDate(to.toDate(), fmt)));
@@ -1145,6 +1174,7 @@
                 this.renderSteps();
                 this.renderTrigger();
                 this.renderSummary();
+                this.renderCartDates();
                 this.rememberDates();
                 this.announceDates();
             }
@@ -1541,7 +1571,7 @@
                 this.refreshPrice();
                 var $s = this.$root.find('.sib-summary-text');
                 if (!$s.length) return;
-                this.resetButton($s).toggle(!!this.startDate());
+                this.resetButton($s).toggle(!!this.startDate() && !this.heldDates());
                 var parts = this.summaryParts();
                 if (!parts) {
                     $s.html('<span class="sib-summary-muted">' + esc(__('Select your dates to see the booking summary', 'sales-igniter-rentals-bookings-lite')) + '</span>');
@@ -1552,11 +1582,106 @@
                 this.$root.addClass('is-complete');
             }
 
+            /* ---- one set of dates for the order ---------------------------- */
+
+            /** The cart's dates while they hold this picker; null while "Change dates for all" is open. */
+            heldDates() { return this._changingAll ? null : cartDates(); }
+
+            notOnCartDates(held) {
+                return i18n.sprintf(
+                    /* translators: %s: the dates of the order, e.g. "November 10, 2026 to November 12, 2026" */
+                    __('This rental is not available on your order\'s dates, %s. Use Change dates for all to choose other dates.', 'sales-igniter-rentals-bookings-lite'),
+                    held.label);
+            }
+
+            /** The line under the date field: the cart's dates and the way to move them. */
+            renderCartDates() {
+                var held = cartDates(), changing = !!(held && this._changingAll);
+                var $box = this.$root.find('.sib-cart-dates');
+                this.$root.toggleClass('is-cart-dates', !!held && !changing);
+                if (!held) {
+                    this._changingAll = false;
+                    $box.remove();
+                    return;
+                }
+                if (!$box.length) {
+                    $box = $('<div class="sib-cart-dates"></div>');
+                    var $trigger = this.$root.find('.sib-trigger').first();
+                    if ($trigger.length) $trigger.after($box); else this.$root.prepend($box);
+                }
+                var mode = (changing ? 'changing|' : 'held|') + held.label;
+                if ($box.attr('data-mode') !== mode) {
+                    $box.attr('data-mode', mode).html(changing
+                        ? '<p>' + esc(__('Choose the new dates for every rental in this order.', 'sales-igniter-rentals-bookings-lite')) + '</p>'
+                            + '<button type="button" class="sib-cart-dates-apply">' + esc(__('Use these dates for all', 'sales-igniter-rentals-bookings-lite')) + '</button>'
+                            + '<button type="button" class="sib-cart-dates-cancel">' + esc(__('Cancel', 'sales-igniter-rentals-bookings-lite')) + '</button>'
+                        : '<p>' + esc(i18n.sprintf(
+                            /* translators: %s: the dates of the order, e.g. "November 10, 2026 to November 12, 2026" */
+                            __('Every rental in this order uses the same dates: %s.', 'sales-igniter-rentals-bookings-lite'), held.label)) + '</p>'
+                            + '<button type="button" class="sib-cart-dates-change">' + esc(__('Change dates for all', 'sales-igniter-rentals-bookings-lite')) + '</button>');
+                }
+                if (changing) $box.find('.sib-cart-dates-apply').prop('disabled', !this.allDone());
+            }
+
+            /** "Change dates for all": the picker is free until the new dates are used or dropped. */
+            changeAll() {
+                this._changingAll = true;
+                this.say('');
+                this.clearStartEndDate();
+                this.updateDisabledDatesAll();
+                if (this.$root.find('.sib-panel').length) this.openPanel();
+                this.focusDay();
+            }
+
+            cancelChangeAll() {
+                this._changingAll = false;
+                this.say('');
+                this.clearStartEndDate();
+                this.updateDisabledDatesAll();
+                this.setInitialDates();
+                this.render();
+                this.$root.find('.sib-cart-dates-change').trigger('focus');
+            }
+
+            /** The server moves every line or none (Includes\\SameDatesCart); the page then opens on the new dates. */
+            applyToAll() {
+                var self = this, $apply = this.$root.find('.sib-cart-dates-apply');
+                var start = this.startDate(), end = this.endDate();
+                if (!start || !end) return;
+                var refused = function (r) {
+                    $apply.prop('disabled', false);
+                    self.tell((r && r.data && r.data.message) || __('Those dates could not be saved. Please try again.', 'sales-igniter-rentals-bookings-lite'));
+                };
+                $apply.prop('disabled', true);
+                $.ajax({
+                    url: data().ajaxurl,
+                    type: 'POST',
+                    dataType: 'json',
+                    data: {
+                        action: 'sibooking_same_dates_move',
+                        nonce: data().nonce,
+                        from: start.format(R.DAY),
+                        to: end.format(R.DAY),
+                        from_time: this.times ? (this.times.getTime('from') || '') : '',
+                        to_time: this.times ? (this.times.getTime('to') || '') : ''
+                    }
+                }).done(function (r) {
+                    if (!r || !r.success) { refused(r); return; }
+                    // a plain GET of this page: a reload would post an add to cart again
+                    var url = new URL(window.location.href);
+                    url.searchParams.delete('add-to-cart');
+                    url.hash = '';
+                    window.location.assign(url.toString());
+                }).fail(function (xhr) { refused(xhr.responseJSON); });
+            }
+
             /* ---- popup panel ---------------------------------------------- */
 
             togglePanel() { this.$root.hasClass('is-open') ? this.closePanel() : this.openPanel(); }
 
             openPanel() {
+                // held on the cart's dates, a date-only rental that has them has nothing left to choose
+                if (this.heldDates() && this.allDone() && !(this.times && this.times.enabled())) return;
                 var fromTrigger = !!(document.activeElement && $(document.activeElement).is('.sib-trigger'));
                 this.$root.addClass('is-open').find('.sib-trigger').attr('aria-expanded', 'true');
                 // the first unfinished step; when everything is already chosen, the start date

@@ -14,6 +14,7 @@ use Sibooking\Model\InventoryArray;
 use Sibooking\Model\KitLines;
 use Sibooking\Model\KitTypes;
 use Sibooking\Model\Log;
+use Sibooking\Model\Money;
 use Sibooking\Model\OrderLinePrice;
 use Sibooking\Model\Overbooking;
 use Sibooking\Model\PriceCalculation;
@@ -868,7 +869,36 @@ class AdminOrderDates {
             'denied'    => $shortfall && ! OverbookAccess::allowed() ? OverbookAccess::denied() : '',
             'shortfall' => $shortfall,
             'rules'     => $rules,
+            // what another plugin offers beside the overbook confirm
+            'shortfall_actions' => Overbooking::actions( $shortfall, self::shortfall_context( 'order', $order, $item, $from, $to ) ),
         ];
+    }
+
+    /** What the shortfall hooks are told about a save (Model\Overbooking::actions()). */
+    private static function shortfall_context( $source, \WC_Order $order, \WC_Order_Item_Product $item, $from, $to ) {
+        return [ 'source' => $source, 'order' => $order, 'item' => $item, 'booking' => 0, 'from' => $from, 'to' => $to ];
+    }
+
+    /**
+     * The check, once another plugin answered for the units the stock lacks: no shortfall left, so
+     * no overbooking and no capability needed. `covered` keeps what it answered for. A rule the
+     * dates break is still there, to confirm as ever.
+     *
+     * @param array $result  check() or kit_check()
+     * @param array $context shortfall_context()
+     * @return array
+     */
+    private static function answered_for( array $result, array $context ) {
+        if ( ! empty( $result['ok'] ) || empty( $result['shortfall'] ) || ! Overbooking::confirmed( $result['shortfall'], $context ) ) {
+            return $result;
+        }
+        $result['covered']   = $result['shortfall'];
+        $result['shortfall'] = [];
+        $result['errors']    = (array) ( $result['rules'] ?? [] );
+        $result['ok']        = ! $result['errors'];
+        $result['override']  = ! $result['ok'];
+        $result['denied']    = '';
+        return $result;
     }
 
     /**
@@ -899,6 +929,8 @@ class AdminOrderDates {
             return $this->kit_apply( $order, $kit, $from, $to, $reprice, $user_id, $override );
         }
         $result   = $this->check( $order, $item, $from, $to, $guests );
+        $context  = self::shortfall_context( 'order', $order, $item, $result['from'], $result['to'] );
+        $result   = self::answered_for( $result, $context );
         if ( ! $result['ok'] && $override && ! empty( $result['shortfall'] ) ) {
             // an overbooking needs the capability (MVP-13): refused, nothing written
             if ( ! OverbookAccess::allowed( $user_id ) ) {
@@ -910,6 +942,7 @@ class AdminOrderDates {
         if ( ! $result['ok'] && ! $overridden ) {
             return new \WP_Error( 'sibooking_dates', implode( ' ', $result['errors'] ), $result );
         }
+        $covered = (array) ( $result['covered'] ?? [] );
         $from = $result['from'];
         $to   = $result['to'];
         $pid  = $item->get_product_id();
@@ -933,7 +966,11 @@ class AdminOrderDates {
             $item->save();
         }
         if ( ! $datesChanged && ! $priceChanged && ! $partyChanged ) {
-            return [ 'changed' => false, 'from' => $from, 'to' => $to, 'summary' => $result['summary'], 'booking_id' => $this->booking_row( $order, $item )->booking_id ?? 0 ];
+            $bookingId = (int) ( $this->booking_row( $order, $item )->booking_id ?? 0 );
+            if ( $covered ) {
+                Overbooking::covered( $item, [ (int) $item->get_id() => $bookingId ], $covered, $context );
+            }
+            return [ 'changed' => false, 'covered' => (bool) $covered, 'from' => $from, 'to' => $to, 'summary' => $result['summary'], 'booking_id' => $bookingId ];
         }
 
         // 1. item meta (dates kept aside when the line was added short of stock are now settled)
@@ -1026,12 +1063,16 @@ class AdminOrderDates {
             Overbooking::recordRules( $order, $item->get_name(), $result['rules'], $uid );
             Overbooking::record( $order, Overbooking::OVERRIDE, $result['shortfall'], $uid, (int) $item->get_id() );
         }
+        if ( $covered ) {
+            Overbooking::covered( $item, [ (int) $item->get_id() => $bookingId ], $covered, $context );
+        }
 
         do_action( 'sibooking_admin_order_dates_changed', $order, $item, $from, $to, $oldFrom, $oldTo );
 
         return [
             'overridden'  => $overridden,
             'overbooked'  => $overridden && ! empty( $result['shortfall'] ),
+            'covered'     => (bool) $covered,
             'changed'     => true,
             'from'        => $from,
             'to'          => $to,
@@ -1286,6 +1327,8 @@ class AdminOrderDates {
             'denied'    => $shortfall && ! OverbookAccess::allowed() ? OverbookAccess::denied() : '',
             'shortfall' => $shortfall,
             'rules'     => $rules,
+            // what another plugin offers beside the overbook confirm
+            'shortfall_actions' => Overbooking::actions( $shortfall, self::shortfall_context( 'kit', $order, $parent, $from, $to ) ),
         ];
     }
 
@@ -1307,6 +1350,8 @@ class AdminOrderDates {
         $locks = Order::lockProducts( array_keys( $this->kit_pools( $kit ) ) );
         try {
             $result   = $this->kit_check( $order, $kit, $from, $to );
+            $context  = self::shortfall_context( 'kit', $order, $parent, $result['from'], $result['to'] );
+            $result   = self::answered_for( $result, $context );
             if ( ! $result['ok'] && $override && ! empty( $result['shortfall'] ) ) {
                 // an overbooking needs the capability (MVP-13): refused, nothing written
                 if ( ! OverbookAccess::allowed( $user_id ) ) {
@@ -1332,7 +1377,11 @@ class AdminOrderDates {
             }
             $priceChanged = $reprice && $result['price'] && $priceDiffers;
             if ( ! $moved && ! $priceChanged ) {
-                return [ 'changed' => false, 'from' => $from, 'to' => $to, 'summary' => $result['summary'], 'booking_ids' => $this->kit_booking_ids( $order, $kit ), 'booking_id' => 0 ];
+                $bookingIds = $this->kit_booking_ids( $order, $kit );
+                if ( ! empty( $result['covered'] ) ) {
+                    Overbooking::covered( $parent, $bookingIds, $result['covered'], $context );
+                }
+                return [ 'changed' => false, 'covered' => ! empty( $result['covered'] ), 'from' => $from, 'to' => $to, 'summary' => $result['summary'], 'booking_ids' => $bookingIds, 'booking_id' => 0 ];
             }
 
             $journal = $this->kit_journal( $order, $kit );
@@ -1400,6 +1449,9 @@ class AdminOrderDates {
             Overbooking::recordRules( $order, $parent->get_name(), $result['rules'], $uid );
             Overbooking::record( $order, Overbooking::OVERRIDE, $result['shortfall'], $uid, (int) $parent->get_id() );
         }
+        if ( ! empty( $result['covered'] ) ) {
+            Overbooking::covered( $parent, $bookingIds, $result['covered'], $context );
+        }
 
         // the kit moved as one rental: once, for its container's line
         do_action( 'sibooking_admin_order_dates_changed', $order, $parent, $from, $to, $oldFrom, $oldTo );
@@ -1408,6 +1460,7 @@ class AdminOrderDates {
         return [
             'overridden'  => $overridden,
             'overbooked'  => $overridden && ! empty( $result['shortfall'] ),
+            'covered'     => ! empty( $result['covered'] ),
             'changed'     => true,
             'from'        => $from,
             'to'          => $to,
@@ -1582,7 +1635,7 @@ class AdminOrderDates {
         $lines    = [];
         try {
             foreach ( $kit->lines() as $line ) {
-                $current = round( OrderLinePrice::asEntered( $line ), $decimals );
+                $current = round( Money::settle( OrderLinePrice::asEntered( $line ) ), $decimals );
                 $entry   = [ 'total' => $current, 'current' => $current, 'snapshot' => null ];
                 if ( KitLines::rented( $line ) ) {
                     $priced            = $this->rental_line_price( $line, $from, $to );
@@ -1595,15 +1648,16 @@ class AdminOrderDates {
                         $entry['total'] = 0.0;
                     }
                 }
-                $entry['total']                 = round( (float) $entry['total'], $decimals );
+                // settled first: a discounted part can land a hair under a half cent (Model\Money)
+                $entry['total']                 = round( Money::settle( $entry['total'] ), $decimals );
                 $lines[ (int) $line->get_id() ] = $entry;
             }
         } catch ( \Throwable $e ) {
             \Sibooking\Model\PricingGuard::record( $e, [ 'product_id' => (int) $kit->parent->get_product_id(), 'start' => $from, 'end' => $to, 'path' => 'admin_order_dates' ] );
             return [ null, [] ];
         }
-        $total = round( array_sum( array_column( $lines, 'total' ) ), $decimals );
-        $cur   = round( array_sum( array_column( $lines, 'current' ) ), $decimals );
+        $total = round( Money::settle( array_sum( array_column( $lines, 'total' ) ) ), $decimals );
+        $cur   = round( Money::settle( array_sum( array_column( $lines, 'current' ) ) ), $decimals );
         $qty   = max( 1, (int) $kit->parent->get_quantity() );
         $price = [
             'unit'            => $total / $qty,
@@ -1612,7 +1666,7 @@ class AdminOrderDates {
             'total_html'      => wc_price( $total, [ 'currency' => $order->get_currency() ] ),
             'line_total'      => $cur,
             'line_total_html' => wc_price( $cur, [ 'currency' => $order->get_currency() ] ),
-            'diff'            => round( $total - $cur, $decimals ),
+            'diff'            => round( Money::settle( $total - $cur ), $decimals ),
             'diff_html'       => ( $total - $cur >= 0 ? '+' : '−' ) . wc_price( abs( $total - $cur ), [ 'currency' => $order->get_currency() ] ),
         ];
         return [ $price, $lines ];

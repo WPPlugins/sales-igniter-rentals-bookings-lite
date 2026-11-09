@@ -95,3 +95,12 @@ table.sib-grid .sib-rowmenu button{border:0;background:transparent;cursor:pointe
 .sib-phone-line{display:none}
 @media screen and (max-width:782px){.sib-phone-line{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-block:4px 2px;font-size:12px}}
 @media screen and (max-width:600px){.sib-cal-counts .sib-m .sib-w{display:none}}
+
+/* Phones: the modern look's panel holds these. Here a long option, a row of buttons or a wide table
+   scrolled the whole page sideways, so each stays inside the screen or scrolls on its own. */
+@media screen and (max-width:782px){
+.sib-seg{flex-wrap:wrap;max-width:100%}
+.sib-field select{max-width:min(25rem,calc(100vw - 40px))}
+.sib-extra-tab{overflow-x:auto}
+.postbox .inside>table.wp-list-table{display:block;overflow-x:auto}
+}

@@ -379,7 +379,7 @@ class EmailSettings {
 	 */
 	public static function noTimingWarning( $kind ) {
 		$emailId = Defaults::emailId( $kind );
-		if ( '' === $emailId || 'no' === Settings::get( $emailId, 'enabled', 'yes' ) ) {
+		if ( '' === $emailId || 'no' === Settings::get( $emailId, 'enabled', 'yes' ) || self::isEvent( $kind ) ) {
 			return '';
 		}
 		foreach ( Rules::all() as $rule ) {
@@ -392,6 +392,12 @@ class EmailSettings {
 			__( 'This email is on, but no timing for it is switched on above, so it is never sent. Add a row under "%s" above, or switch one on.', 'sales-igniter-rentals-bookings-lite' ),
 			Defaults::label( $kind )
 		);
+	}
+
+	/** An email its plugin sends when something happens (Rules::kinds()): no timing decides it. */
+	private static function isEvent( $kind ) {
+		$def = Rules::kind( $kind );
+		return $def && ! empty( $def['event'] );
 	}
 
 	/** The per-email heading, with the deep link to that email in WooCommerce. */
@@ -407,8 +413,8 @@ class EmailSettings {
 
 		$field['message'] = '<h3 class="sib-email-head">' . esc_html( Defaults::label( $kind ) ) . '</h3>'
 			. '<p class="description">' . esc_html( Defaults::blurb( $kind ) ) . ' '
-			. esc_html__( 'When it is sent is set with the reminder timings above; this is what it says.', 'sales-igniter-rentals-bookings-lite' )
-			. ' <a href="' . esc_url( admin_url( 'admin.php?page=wc-settings&tab=email&section=' . $emailId ) ) . '">'
+			. ( self::isEvent( $kind ) ? '' : esc_html__( 'When it is sent is set with the reminder timings above; this is what it says.', 'sales-igniter-rentals-bookings-lite' ) . ' ' )
+			. '<a href="' . esc_url( admin_url( 'admin.php?page=wc-settings&tab=email&section=' . $emailId ) ) . '">'
 			. esc_html__( 'Open this email in WooCommerce', 'sales-igniter-rentals-bookings-lite' ) . '</a></p>';
 		$warning = self::noTimingWarning( $kind );
 		if ( '' !== $warning ) {

@@ -167,10 +167,10 @@ class Remover {
 				continue;
 			}
 			// used as a featured image or in a gallery by something that stays
-			$thumb = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE meta_key = '_thumbnail_id' AND meta_value = %s", $wpdb->postmeta, (string) $aid ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- a one-off prepared count while removing kit content (admin, WP-CLI)
-			$gal   = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE meta_key = '_product_image_gallery' AND FIND_IN_SET( %s, meta_value )", $wpdb->postmeta, (string) $aid ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- a one-off prepared count while removing kit content (admin, WP-CLI)
+			$thumb = (int) \Sibooking\Model\DbRead::checked( 'Kits\Remover::images #1', $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE meta_key = '_thumbnail_id' AND meta_value = %s", $wpdb->postmeta, (string) $aid ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- a one-off prepared count while removing kit content (admin, WP-CLI)
+			$gal   = (int) \Sibooking\Model\DbRead::checked( 'Kits\Remover::images #2', $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE meta_key = '_product_image_gallery' AND FIND_IN_SET( %s, meta_value )", $wpdb->postmeta, (string) $aid ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- a one-off prepared count while removing kit content (admin, WP-CLI)
 			$url   = (string) wp_get_attachment_url( $aid );
-			$used  = $url ? (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE post_status NOT IN ('trash','auto-draft','inherit') AND post_content LIKE %s", $wpdb->posts, '%' . $wpdb->esc_like( wp_basename( $url ) ) . '%' ) ) : 0; // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- a one-off prepared count while removing kit content (admin, WP-CLI)
+			$used  = $url ? (int) \Sibooking\Model\DbRead::checked( 'Kits\Remover::images #3', $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE post_status NOT IN ('trash','auto-draft','inherit') AND post_content LIKE %s", $wpdb->posts, '%' . $wpdb->esc_like( wp_basename( $url ) ) . '%' ) ) ) : 0; // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- a one-off prepared count while removing kit content (admin, WP-CLI)
 			if ( $thumb || $gal || $used ) {
 				$this->report->add( Report::KEPT, 'image', $title, __( 'Still used on your site', 'sales-igniter-rentals-bookings-lite' ) );
 				continue;
@@ -235,12 +235,12 @@ class Remover {
 		$table = $wpdb->prefix . 'sibooking_bookings';
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- a one-off prepared check while removing kit content (admin, WP-CLI)
 		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) === $table
-			&& (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE product_id = %d', $table, $product_id ) ) > 0 ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- as above // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- a one-off prepared count while removing kit content (admin, WP-CLI)
+			&& (int) \Sibooking\Model\DbRead::checked( 'Kits\Remover::has_bookings #1', $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE product_id = %d', $table, $product_id ) ) ) > 0 ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- as above // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- a one-off prepared count while removing kit content (admin, WP-CLI)
 			return true;
 		}
 		$lookup = $wpdb->prefix . 'wc_order_product_lookup';
 		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $lookup ) ) === $lookup ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- as above
-			return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE product_id = %d', $lookup, $product_id ) ) > 0; // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- a one-off prepared count while removing kit content (admin, WP-CLI)
+			return (int) \Sibooking\Model\DbRead::checked( 'Kits\Remover::has_bookings #2', $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE product_id = %d', $lookup, $product_id ) ) ) > 0; // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- a one-off prepared count while removing kit content (admin, WP-CLI)
 		}
 		return false;
 	}

@@ -840,6 +840,16 @@ body.sibnav-both .sibnav-bar {
 .sibnav-ext {
 	opacity: .7;
 }
+.sibnav-help {
+	gap: 6px;
+}
+/* WordPress squares a focused link's corners (a:focus): a bar entry keeps its shape after a click */
+.sibnav-tn:focus {
+	border-radius: 10px;
+}
+.sibnav-other:focus {
+	border-radius: 8px;
+}
 
 /* ------------------------------------------------------------------ phones and small tablets */
 

@@ -19,10 +19,7 @@ class Bookings {
     // so the index use is the same as a hand-built WHERE. A date test that is off still
     // gets a real datetime (SqlDate::OFF), never '': MySQL 8 refuses the whole statement
     // when a datetime column meets '', switch or no switch (RBS-1010), and every read
-    // goes through checked(), which logs a refused one.
-
-    /** @var array<string, true> the read failures already logged in this request (checked()) */
-    private static $failed = [];
+    // goes through checked() / DbRead::checked(), which log a refused one.
 
     public function init() {
 
@@ -45,7 +42,7 @@ class Bookings {
         _deprecated_function( __METHOD__, '1.0.13', __CLASS__ . '::bookingsAfter()' );
         global $wpdb;
         // Own table, prepared, not cached (see the note at the top of this class).
-        return $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i', $this->table() ) );
+        return \Sibooking\Model\DbRead::checked( 'Bookings::getAllBookings', $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i', $this->table() ) ) );
     }
 
     /**
@@ -59,17 +56,18 @@ class Bookings {
     public function bookingsAfter( $afterId, $limit = 500 ) {
         global $wpdb;
         // Own table, prepared, not cached (see the note at the top of this class).
-        return (array) $wpdb->get_results( $wpdb->prepare(
+        return (array) \Sibooking\Model\DbRead::checked( 'Bookings::bookingsAfter', $wpdb->get_results( $wpdb->prepare(
             'SELECT * FROM %i WHERE booking_id > %d ORDER BY booking_id ASC LIMIT %d',
             $this->table(),
             max( 0, (int) $afterId ),
             max( 1, (int) $limit )
-        ) );
+        ) ) );
     }
 
     /**
-     * Reservations for one product as [ 's', 'e', 'q', 't' ] rows ready for
-     * InventoryArray::buildInventoryArrayFromReservations(). Uses the with-buffer dates
+     * Reservations for one product as [ 's', 'e', 'q', 't', 'b' ] rows ready for
+     * InventoryArray::buildInventoryArrayFromReservations() (`b`: the booking id, on rows
+     * from a booking). Uses the with-buffer dates
      * (turnover time is part of the reservation), only live rows, and when a window is
      * given only the rows that overlap it.
      *
@@ -178,6 +176,7 @@ class Bookings {
                 'e' => $withoutBuffers && $row->end_datetime ? $row->end_datetime : $row->end_with_buffer_datetime,
                 'q' => (int) $row->quantity,
                 't' => 'o',
+                'b' => (int) $row->booking_id,
             ];
         }
         // days closed "for stays": nothing may be rented over them, so they count as sold out
@@ -189,8 +188,9 @@ class Bookings {
          * whose answer is not a subset of this table (a one-way rental leaves one place
          * and arrives at another, so a location's balance also rises). Each row is
          * [ 's' => start, 'e' => end, 'q' => quantity, 't' => type ], site time, sorted by
-         * start. Nothing in this plugin listens, so without an add-on the rows are
-         * exactly the query's.
+         * start; a row from a booking also says which, `b` => booking id (since 1.0.23: a
+         * closed night or an add-on's own row has none). Nothing in this plugin listens, so
+         * without an add-on the rows are exactly the query's.
          *
          * @since 1.0.9
          *
@@ -409,9 +409,9 @@ class Bookings {
     }
 
     /**
-     * A read's result, with its failure logged. A statement the database refuses comes back
-     * as null / an empty list with $wpdb->last_error set, and the Bookings list then said
-     * "0 bookings" with no reason anywhere (RBS-1010: MySQL 8 refused every list read). The
+     * A read's result, with its failure logged (Model\DbRead). A statement the database refuses
+     * comes back as null / an empty list with $wpdb->last_error set, and the Bookings list then
+     * said "0 bookings" with no reason anywhere (RBS-1010: MySQL 8 refused every list read). The
      * error goes to WooCommerce > Status > Logs (source sibooking), once per request for each
      * read and error.
      *
@@ -420,17 +420,7 @@ class Bookings {
      * @return mixed the result, unchanged
      */
     private static function checked( $read, $result ) {
-        global $wpdb;
-        $error = isset( $wpdb->last_error ) ? (string) $wpdb->last_error : '';
-        if ( '' !== $error && ! isset( self::$failed[ $read . '|' . $error ] ) ) {
-            self::$failed[ $read . '|' . $error ] = true;
-            Log::error( 'A bookings read failed: the database refused the query', [
-                'read'     => $read,
-                'error'    => $error,
-                'database' => method_exists( $wpdb, 'db_server_info' ) ? (string) $wpdb->db_server_info() : '',
-            ] );
-        }
-        return $result;
+        return DbRead::checked( $read, $result );
     }
 
     /**
@@ -627,30 +617,30 @@ class Bookings {
         global $wpdb;
         $endDay = Carbon::parse($startDate)->endOfDay()->toDateTimeString();
         // Own table, prepared, not cached (see the note at the top of this class).
-        return $wpdb->get_results($wpdb->prepare(
+        return \Sibooking\Model\DbRead::checked( 'Bookings::getBookingsByStartDate', $wpdb->get_results($wpdb->prepare(
             'SELECT * FROM %i WHERE start_datetime >= %s AND start_datetime <= %s GROUP BY order_id',
             $this->table(), $startDate, $endDay
-        ));
+        )) );
     }
 
     public function getBookingsByEndDate($endDate){
         global $wpdb;
         $endDay = Carbon::parse($endDate)->endOfDay()->toDateTimeString();
         // Own table, prepared, not cached (see the note at the top of this class).
-        return $wpdb->get_results($wpdb->prepare(
+        return \Sibooking\Model\DbRead::checked( 'Bookings::getBookingsByEndDate', $wpdb->get_results($wpdb->prepare(
             'SELECT * FROM %i WHERE end_datetime >= %s AND end_datetime <= %s GROUP BY order_id',
             $this->table(), $endDate, $endDay
-        ));
+        )) );
     }
 
     public function getBookingsOut($date){
         global $wpdb;
         $endDay = Carbon::parse($date)->endOfDay()->toDateTimeString();
         // Own table, prepared, not cached (see the note at the top of this class).
-        return $wpdb->get_results($wpdb->prepare(
+        return \Sibooking\Model\DbRead::checked( 'Bookings::getBookingsOut', $wpdb->get_results($wpdb->prepare(
             'SELECT * FROM %i WHERE start_datetime <= %s AND end_datetime >= %s GROUP BY order_id',
             $this->table(), $date, $endDay
-        ));
+        )) );
     }
 
     /**
@@ -664,11 +654,11 @@ class Bookings {
     public function getBookingsForProductInRange($productid, $start, $end){
         global $wpdb;
         // Own table, prepared, not cached (see the note at the top of this class).
-        return $wpdb->get_results($wpdb->prepare(
+        return \Sibooking\Model\DbRead::checked( 'Bookings::getBookingsForProductInRange', $wpdb->get_results($wpdb->prepare(
             'SELECT * FROM %i WHERE product_id = %d AND delete_status = 0 AND is_booked = 1
              AND start_datetime <= %s AND end_datetime >= %s ORDER BY start_datetime ASC',
             $this->table(), (int) $productid, $end, $start
-        ));
+        )) );
     }
 
     /**
@@ -720,23 +710,23 @@ class Bookings {
     public function getBookingById($id){
         global $wpdb;
         // Own table, prepared, not cached (see the note at the top of this class).
-        return $wpdb->get_row($wpdb->prepare('SELECT * FROM %i WHERE booking_id = %d LIMIT 1', $this->table(), (int) $id));
+        return \Sibooking\Model\DbRead::checked( 'Bookings::getBookingById', $wpdb->get_row($wpdb->prepare('SELECT * FROM %i WHERE booking_id = %d LIMIT 1', $this->table(), (int) $id)) );
     }
 
     public function getBookingByOrderId($orderid){
         global $wpdb;
         // Own table, prepared, not cached (see the note at the top of this class).
-        return $wpdb->get_results($wpdb->prepare('SELECT * FROM %i WHERE order_id = %d', $this->table(), (int) $orderid));
+        return \Sibooking\Model\DbRead::checked( 'Bookings::getBookingByOrderId', $wpdb->get_results($wpdb->prepare('SELECT * FROM %i WHERE order_id = %d', $this->table(), (int) $orderid)) );
     }
 
     /** One booking row for an order line. Used to filter on order_id only; now honours the product too. */
     public function getBookingByOrderIdandProductId($orderid,$productid){
         global $wpdb;
         // Own table, prepared, not cached (see the note at the top of this class).
-        return $wpdb->get_row($wpdb->prepare(
+        return \Sibooking\Model\DbRead::checked( 'Bookings::getBookingByOrderIdandProductId', $wpdb->get_row($wpdb->prepare(
             'SELECT * FROM %i WHERE order_id = %d AND product_id = %d LIMIT 1',
             $this->table(), (int) $orderid, (int) $productid
-        ));
+        )) );
     }
 
     /**
@@ -746,20 +736,20 @@ class Bookings {
     public function getUnclaimedBookingByOrderIdandProductId($orderid,$productid){
         global $wpdb;
         // Own table, prepared, not cached (see the note at the top of this class).
-        return $wpdb->get_row($wpdb->prepare(
+        return \Sibooking\Model\DbRead::checked( 'Bookings::getUnclaimedBookingByOrderIdandProductId', $wpdb->get_row($wpdb->prepare(
             'SELECT * FROM %i WHERE order_id = %d AND product_id = %d AND (item_id IS NULL OR item_id = 0) ORDER BY booking_id LIMIT 1',
             $this->table(), (int) $orderid, (int) $productid
-        ));
+        )) );
     }
 
     /** The row written for one order line (item_id), or null. */
     public function getBookingByOrderItemId($orderid,$itemid){
         global $wpdb;
         // Own table, prepared, not cached (see the note at the top of this class).
-        return $wpdb->get_row($wpdb->prepare(
+        return \Sibooking\Model\DbRead::checked( 'Bookings::getBookingByOrderItemId', $wpdb->get_row($wpdb->prepare(
             'SELECT * FROM %i WHERE order_id = %d AND item_id = %d LIMIT 1',
             $this->table(), (int) $orderid, (int) $itemid
-        ));
+        )) );
     }
 
     /**
@@ -850,6 +840,15 @@ class Bookings {
             return false;
         }
         ResponseCache::bump('inventory');
+        /**
+         * A booking's row changed: its dates, quantity or line, from any screen. `sibooking_booking_saved` says the
+         * same for rows written from an order line; this one also hears the order date editor and Bookings > Edit.
+         *
+         * @since 1.0.2 Fires for every updated row since 1.0.23.
+         *
+         * @param int $id the booking
+         */
+        do_action('sibooking_booking_updated', (int) $id);
         return true;
     }
 
@@ -904,13 +903,13 @@ class Bookings {
     public function getLiveBookingsForOrder($orderId) {
         global $wpdb;
         // Own table, prepared, not cached (see the note at the top of this class).
-        return $wpdb->get_results($wpdb->prepare(
+        return \Sibooking\Model\DbRead::checked( 'Bookings::getLiveBookingsForOrder', $wpdb->get_results($wpdb->prepare(
             'SELECT *
                FROM %i
               WHERE order_id = %d AND is_booked = 1 AND delete_status = 0 AND quantity > 0
               ORDER BY booking_id ASC', $this->table(),
             (int) $orderId
-        ), ARRAY_A);
+        ), ARRAY_A) );
     }
 
     /**
@@ -933,7 +932,7 @@ class Bookings {
         }
         // the anchor column is whitelisted just above and passed as an identifier (%i)
         // Own table, prepared, not cached (see the note at the top of this class).
-        return $wpdb->get_results($wpdb->prepare(
+        return \Sibooking\Model\DbRead::checked( 'Bookings::getForReminderWindow', $wpdb->get_results($wpdb->prepare(
             'SELECT *
                FROM %i
               WHERE is_booked = 1 AND delete_status = 0 AND quantity > 0 AND order_id > 0
@@ -942,20 +941,20 @@ class Bookings {
             $anchorColumn,
             $from,
             $to
-        ), ARRAY_A);
+        ), ARRAY_A) );
     }
 
     public function searchBookings($searchTerm) {
         global $wpdb;
         $searchPattern = '%' . $wpdb->esc_like($searchTerm) . '%';
         // Own table, prepared, not cached (see the note at the top of this class).
-        return $wpdb->get_results( $wpdb->prepare(
+        return \Sibooking\Model\DbRead::checked( 'Bookings::searchBookings', $wpdb->get_results( $wpdb->prepare(
             'SELECT b.*, p.post_title as product_name
                FROM %i b
                LEFT JOIN %i p ON b.product_id = p.ID
               WHERE p.post_title LIKE %s OR b.order_id LIKE %s',
             $this->table(), $wpdb->posts, $searchPattern, $searchPattern
-        ), OBJECT );
+        ), OBJECT ) );
     }
 
 }
