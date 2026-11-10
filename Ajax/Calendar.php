@@ -567,7 +567,14 @@ class Calendar {
         if ($isComposite) {
             [$productid, $stock] = $this->compositeStock($request, $excludeOrderIds);
         } elseif ($calendarDisplayType != 'global') {
-            $productid = !empty($request['variationid']) ? absint($request['variationid']) : wc_get_product($productid)->get_id();
+            if (!empty($request['variationid'])) {
+                $productid = absint($request['variationid']);
+            } else {
+                // an order line's product may have been deleted since (Rentals > Orders, Edit dates):
+                // its id then has no stock to read, and the calendar shows no free days
+                $product   = wc_get_product($productid);
+                $productid = $product ? $product->get_id() : absint($productid);
+            }
             $stock = $this->productStock($productid, $stockId, $excludeOrderIds);
         } else {
             $stock = ['inventoryArray' => [], 'fullyBookedDates' => [], 'inventoryQuantity' => 0];

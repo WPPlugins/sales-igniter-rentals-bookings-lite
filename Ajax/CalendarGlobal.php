@@ -3,6 +3,7 @@
 namespace Sibooking\Ajax;
 
 use Sibooking\Vendor\Carbon\Carbon;
+use Sibooking\Vendor\Carbon\Exceptions\InvalidFormatException;
 use Sibooking\Includes\DatesCart;
 use Sibooking\Model\DisabledDates;
 use Sibooking\Model\Inventory;
@@ -47,19 +48,26 @@ class CalendarGlobal {
             wp_send_json_error( [ 'message' => 'invalid range' ], 400 );
         }
 
-        if(!empty($fromtime)){
-            $fromtime = Carbon::parse($fromtime)->format('H:i:s');
-            $fromDateTime = $from . ' ' . $fromtime;
-        } else {
-            $fromDateTime = $from;
-        }
+        // the widget sends HH:mm; anything Carbon cannot read is a bad request, answered like a
+        // bad range above (it threw before: a visitor's request ended in a fatal error and the
+        // site owner's "technical issue" email)
+        try {
+            if(!empty($fromtime)){
+                $fromtime = Carbon::parse($fromtime)->format('H:i:s');
+                $fromDateTime = $from . ' ' . $fromtime;
+            } else {
+                $fromDateTime = $from;
+            }
 
-        if(!empty($totime)){
-            $totime = Carbon::parse($totime)->format('H:i:s');
-            $toDateTime = $to . ' ' . $totime;
-        } else {
-            // set to end of day if time of day is not enabled
-            $toDateTime = $to . ' 23:59:00';
+            if(!empty($totime)){
+                $totime = Carbon::parse($totime)->format('H:i:s');
+                $toDateTime = $to . ' ' . $totime;
+            } else {
+                // set to end of day if time of day is not enabled
+                $toDateTime = $to . ' 23:59:00';
+            }
+        } catch ( InvalidFormatException $e ) {
+            wp_send_json_error( [ 'message' => 'invalid time' ], 400 );
         }
 
         $this->datesCart->set_global_dates($fromDateTime,$toDateTime);

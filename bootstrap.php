@@ -22,7 +22,7 @@ if ( ! defined( 'WPINC' ) ) {
  * is the base other Sales Igniter plugins build on, and they read these.
  */
 define( 'SIBOOKING_URL', plugin_dir_url( __FILE__ ) );
-define( 'SIBOOKING_VERSION', '1.0.24' );
+define( 'SIBOOKING_VERSION', '1.0.25' );
 /**
  * The add-on contract's version (Sibooking\Api, review ARCH-01). Raised only when a method
  * of Sibooking\Api changes incompatibly or goes away, never for an addition; add-ons refuse

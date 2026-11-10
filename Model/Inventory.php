@@ -174,7 +174,10 @@ class Inventory
      * @return int|array|null
      */
     public function getBookedQty($productid, $startDate = '', $endDate = '', $excludingBookingIds = [], $inventoryArray = null, $inventoryArrayStartIndex = null, $returnInventoryArrayStartIndex = null){
-        $maxQty = wc_get_product($productid)->get_stock_quantity();
+        $product = wc_get_product($productid);
+        // a booking row can outlive its product (deleted since): nothing of it is left to rent,
+        // as getMaxQty() says
+        $maxQty = $product ? $product->get_stock_quantity() : 0;
         if ($startDate === '' || $endDate === '') {
             return intval($maxQty);
         }
