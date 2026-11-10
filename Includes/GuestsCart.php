@@ -3,6 +3,7 @@
 namespace Sibooking\Includes;
 
 use Sibooking\Model\Guests;
+use Sibooking\Model\Money;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -87,7 +88,7 @@ class GuestsCart {
 		$money = static function ( $amount ) use ( $product ) {
 			$args  = [ 'qty' => 1, 'price' => abs( (float) $amount ) ];
 			$value = ( function_exists( 'WC' ) && WC()->cart && WC()->cart->display_prices_including_tax() ) ? wc_get_price_including_tax( $product, $args ) : wc_get_price_excluding_tax( $product, $args );
-			return ( (float) $amount < 0 ? '&minus;' : '' ) . wc_price( $value );
+			return ( (float) $amount < 0 ? '&minus;' : '' ) . wc_price( Money::settle( $value ) );
 		};
 		$out = '<span class="sib-cart-rate">' . $money( $line['unit'] ) . '</span>';
 		foreach ( $line['lines'] as $extra ) {

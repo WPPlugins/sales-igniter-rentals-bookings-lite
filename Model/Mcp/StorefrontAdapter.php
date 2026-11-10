@@ -15,6 +15,7 @@ use Sibooking\Model\DailyAvailability;
 use Sibooking\Model\DisabledDates;
 use Sibooking\Model\Guests;
 use Sibooking\Model\Pricing\ConfigFactory;
+use Sibooking\Model\Money as Settle;
 use Sibooking\Model\RentalTypes;
 use Sibooking\Model\Stay;
 use Sibooking\Vendor\SalesIgniter\RentalMcp\Error\ErrorCode;
@@ -725,6 +726,6 @@ final class StorefrontAdapter implements Storefront {
 
 	private function money( $amount ) {
 		$decimals = max( 0, min( 4, (int) wc_get_price_decimals() ) );
-		return Money::fromDecimal( number_format( (float) $amount, $decimals, '.', '' ), get_woocommerce_currency(), $decimals );
+		return Money::fromDecimal( number_format( Settle::settle( (float) $amount ), $decimals, '.', '' ), get_woocommerce_currency(), $decimals );
 	}
 }

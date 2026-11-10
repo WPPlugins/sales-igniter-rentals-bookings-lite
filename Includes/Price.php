@@ -6,6 +6,7 @@ use Sibooking\Vendor\Carbon\Carbon;
 use Sibooking\Vendor\Carbon\CarbonInterval;
 use Sibooking\Vendor\Carbon\CarbonPeriod;
 use Sibooking\Vendor\League\Period\Period;
+use Sibooking\Model\Money;
 use Sibooking\Model\PriceCalculation;
 use Sibooking\Model\CalendarStyle;
 use Sibooking\Includes\DatesCart;
@@ -389,7 +390,7 @@ class Price {
         $explicit = 'auto' !== self::productPeriod($id);
         $single   = count($rows) === 1 && ($exact || (isset($rows[0]['unit']) && ($rows[0]['unit'] === 'day') === !in_array($period, ['hour', 'week', 'month'], true)));
         return [
-            'amount' => round($amount, 2),
+            'amount' => round(Money::settle($amount), 2),
             'period' => $period,
             'label'  => self::periodName($period),
             'prefix' => !($explicit && $single),
@@ -953,12 +954,12 @@ class Price {
 
     /** Plain-text price for use inside a label: "$20.00" (entities decoded, no markup). */
     public static function priceText($amount) {
-        return html_entity_decode(wp_strip_all_tags(wc_price($amount)), ENT_QUOTES, 'UTF-8');
+        return html_entity_decode(wp_strip_all_tags(wc_price(Money::settle($amount))), ENT_QUOTES, 'UTF-8');
     }
 
     /** wc_price() without the decimals when the amount is whole ("$50", "$12.50"). */
     public static function priceShort($amount) {
-        $amount = (float) $amount;
+        $amount = Money::settle($amount);
         return wc_price($amount, ['decimals' => abs($amount - round($amount)) < 0.005 ? 0 : wc_get_price_decimals()]);
     }
 
@@ -1046,8 +1047,8 @@ class Price {
         // "as low as" only against a daily headline: a week's or an event's price is not a per-day figure
         if ($best && $shortest['unit'] === 'day' && in_array($headline['period'], ['day', 'night', 'person'], true) && $best['perDay'] < $fromAmount - 0.005) {
             $sub = $night
-                ? sprintf(/* translators: 1: price per night, 2: period label */ __('As low as %1$s / night on %2$s', 'sales-igniter-rentals-bookings-lite'), wc_price($best['perDay']), $best['row']['label'])
-                : sprintf(/* translators: 1: price per day, 2: period label */ __('As low as %1$s / day on %2$s', 'sales-igniter-rentals-bookings-lite'), wc_price($best['perDay']), $best['row']['label']);
+                ? sprintf(/* translators: 1: price per night, 2: period label */ __('As low as %1$s / night on %2$s', 'sales-igniter-rentals-bookings-lite'), wc_price(Money::settle($best['perDay'])), $best['row']['label'])
+                : sprintf(/* translators: 1: price per day, 2: period label */ __('As low as %1$s / day on %2$s', 'sales-igniter-rentals-bookings-lite'), wc_price(Money::settle($best['perDay'])), $best['row']['label']);
         }
         $units = null;
         if ((new CalendarStyle())->showUnitsLeft() && $product->managing_stock()) {
@@ -1212,12 +1213,12 @@ class Price {
                 $addonUnit = (new self())->periodWord(1, $addonPeriod);
                 $per = sprintf(/* translators: 1: add-on price, 2: add-on period */ __('then %1$s / extra %2$s', 'sales-igniter-rentals-bookings-lite'), wc_price($r['addon']['price']), ($r['addon']['number'] > 1 ? $r['addon']['number'] . ' ' : '') . $addonUnit);
             } elseif ($r['unit'] === 'hour') {
-                $per = $r['number'] > 1 && !$person ? sprintf(/* translators: %s: price */ __('%s / hour', 'sales-igniter-rentals-bookings-lite'), wc_price($r['price'] / max(1, $r['number']))) : '';
+                $per = $r['number'] > 1 && !$person ? sprintf(/* translators: %s: price */ __('%s / hour', 'sales-igniter-rentals-bookings-lite'), wc_price(Money::settle($r['price'] / max(1, $r['number'])))) : '';
                 $hourly += '' !== $per ? 1 : 0;
             } elseif ($r['days'] > 1) {
                 $per = $night
-                    ? sprintf(/* translators: %s: price */ __('%s / night', 'sales-igniter-rentals-bookings-lite'), wc_price($r['price'] / $r['days']))
-                    : sprintf(/* translators: %s: price */ __('%s / day', 'sales-igniter-rentals-bookings-lite'), wc_price($r['price'] / $r['days']));
+                    ? sprintf(/* translators: %s: price */ __('%s / night', 'sales-igniter-rentals-bookings-lite'), wc_price(Money::settle($r['price'] / $r['days'])))
+                    : sprintf(/* translators: %s: price */ __('%s / day', 'sales-igniter-rentals-bookings-lite'), wc_price(Money::settle($r['price'] / $r['days'])));
             }
             $pers[$i] = $per;
         }

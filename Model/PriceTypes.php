@@ -99,10 +99,10 @@ class PriceTypes {
         }
         $rates['fixed'] = null;
         if ( $shortest['minutes'] < 1440 ) {
-            $rates['hourly'] = round( $shortest['price'] / ( $shortest['minutes'] / 60 ), 2 );
+            $rates['hourly'] = round( Money::settle( $shortest['price'] / ( $shortest['minutes'] / 60 ) ), 2 );
             $rates['daily']  = round( $rates['hourly'] * 24, 2 );
         } else {
-            $rates['daily']  = round( $shortest['price'] / ( $shortest['minutes'] / 1440 ), 2 );
+            $rates['daily']  = round( Money::settle( $shortest['price'] / ( $shortest['minutes'] / 1440 ) ), 2 );
             $rates['hourly'] = null;
         }
         /**

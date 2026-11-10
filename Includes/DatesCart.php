@@ -277,9 +277,12 @@ class DatesCart {
         $dropTimes = $productId && GroupedRentals::dropsTimes( (int) $productId, $this->groupedRequestId() );
 
         $usingGlobalDates = false;
+        // the shop-wide dates live in the shopper's session, which wp-admin, the REST API
+        // (the block editor renders a page's product grid through it) and cron do not have
+        $session = self::session();
         // if added from category page uses global dates
-        if(empty($from) && !empty(WC()->session->get('fromdate'))){
-            $from =  WC()->session->get('fromdate');
+        if(empty($from) && $session && !empty($session->get('fromdate'))){
+            $from =  $session->get('fromdate');
             $usingGlobalDates = true;
         }
         if(empty($from)){
@@ -299,7 +302,7 @@ class DatesCart {
 
             // added from category or non product page
             if(empty($to)){
-                $to =  WC()->session->get('todate');
+                $to = $session ? $session->get('todate') : null;
             }
             $to = $this->splitRangeValue($to, 'end');
 
@@ -516,11 +519,27 @@ class DatesCart {
     }
 
     public function set_global_dates($fromdate, $todate) {
-        if (!WC()->session->has_session()) {
-            WC()->session->set_customer_session_cookie(true);
+        $session = self::session();
+        if (!$session) {
+            return; // no shopper session to remember them in (wp-admin, the REST API, cron)
         }
-            WC()->session->set('fromdate',$fromdate);
-            WC()->session->set('todate',$todate);
+        if (!$session->has_session()) {
+            $session->set_customer_session_cookie(true);
+        }
+        $session->set('fromdate',$fromdate);
+        $session->set('todate',$todate);
+    }
+
+    /**
+     * WooCommerce's customer session, or null where there is none. WooCommerce sets one up
+     * for a shopper's request only: in wp-admin, the REST API, cron and WP-CLI it is null,
+     * and a product loop's Reserve button asks for the remembered dates there too (the
+     * block editor renders a page's product grid through the REST API).
+     *
+     * @return \WC_Session|null
+     */
+    private static function session() {
+        return function_exists('WC') && WC()->session ? WC()->session : null;
     }
 
 

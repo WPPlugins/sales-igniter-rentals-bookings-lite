@@ -4,7 +4,7 @@ Tags: woocommerce rental, rental booking, booking calendar, equipment rental, re
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.0.23
+Stable tag: 1.0.24
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -186,8 +186,8 @@ Bugs go to the WordPress.org support forum. Feature requests go to the [feature 
 
 == Changelog ==
 
-= 1.0.23 =
-* New: make products rentable in bulk, one set of dates for the whole order, Docs links with a Help entry, and a Store phone field; on PHP 8.4, amounts round as on earlier versions. [Full changelog](https://rentalbookingsoftware.com/docs/lite-changelog/)
+= 1.0.24 =
+* Fix: editing a page with a product grid in the block editor or a page builder no longer stops with an error. New: make products rentable in bulk, one set of dates for the whole order, Docs links with a Help entry, and a Store phone field; on PHP 8.4, amounts round as on earlier versions. [Full changelog](https://rentalbookingsoftware.com/docs/lite-changelog/)
 
 == Upgrade Notice ==
 

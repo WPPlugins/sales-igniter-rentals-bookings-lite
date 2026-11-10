@@ -2,6 +2,7 @@
 
 namespace Sibooking\Model\Kits;
 
+use Sibooking\Model\Money;
 use Sibooking\Model\PriceTypes;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -197,8 +198,8 @@ class RentalFields {
 			return null;
 		}
 		$timed  = in_array( (string) ( $values['sibooking_rental_type'] ?? '' ), [ 'datetime' ], true );
-		$hourly = $hour ? round( $hour['price'] / ( $hour['minutes'] / 60 ), 2 ) : null;
-		$daily  = $day ? round( $day['price'] / ( $day['minutes'] / 1440 ), 2 ) : null;
+		$hourly = $hour ? round( Money::settle( $hour['price'] / ( $hour['minutes'] / 60 ) ), 2 ) : null;
+		$daily  = $day ? round( Money::settle( $day['price'] / ( $day['minutes'] / 1440 ) ), 2 ) : null;
 		if ( ! $timed ) {
 			// a date-only rental is priced by the day: a shorter point only helps when there is no day price
 			if ( null === $daily && $hour ) {

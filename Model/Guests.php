@@ -369,7 +369,7 @@ class Guests {
 		$line['lines'][] = [
 			/* translators: %d: number of infants */
 			'label'  => sprintf( _n( '%d infant, free', '%d infants, free', $n, 'sales-igniter-rentals-bookings-lite' ), $n ),
-			'amount' => round( $amount, 2 ),
+			'amount' => round( Money::settle( $amount ), 2 ), // settled: a legacy seat price of 10.004999999999999 is 10.01 on PHP 8.4 as on 8.1 to 8.3
 			'kind'   => 'discount',
 			'code'   => 'infants',
 		];

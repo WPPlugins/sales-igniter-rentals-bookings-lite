@@ -3,6 +3,7 @@
 namespace Sibooking\Ajax;
 
 use Sibooking\Vendor\Carbon\Carbon;
+use Sibooking\Model\Money;
 use Sibooking\Model\PriceCalculation;
 use Sibooking\Includes\Price as PriceHtml;
 
@@ -281,7 +282,9 @@ class Price {
         $lines   = [];
         $html    = new PriceHtml();
         $line    = function ( $label, $amount, $kind = 'rate' ) {
-            return [ 'label' => $label, 'amount' => round( (float) $amount, 2 ), 'amount_html' => wc_price( $amount ), 'kind' => $kind ];
+            // settled: legacy pricing's rate lines (an hour and a half at 6.67 is 10.004999999999999) show the same cent on PHP 8.4 as on 8.1 to 8.3
+            $amount = Money::settle( $amount );
+            return [ 'label' => $label, 'amount' => round( $amount, 2 ), 'amount_html' => wc_price( $amount ), 'kind' => $kind ];
         };
         $lengthUnit = PriceHtml::lengthUnit( $id );
         $nDays  = function ( $n ) use ( $lengthUnit ) { return PriceHtml::lengthText( $n, $lengthUnit ); };
