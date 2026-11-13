@@ -1036,6 +1036,21 @@
     }
 
     /**
+     * The days the booking summary says (B07): once the price for these very dates is in, the
+     * days that price charged (Ajax\Price::quote()'s `days`, from the pricing engine), so the
+     * summary and the price are one answer; before it arrives, dayCount(). A stay of nights
+     * always counts its nights. quote: the last answer for the current selection, or null.
+     */
+    function summaryDays(start, end, nightly, chargeReturnDay, quote) {
+        if (!nightly && quote && parseInt(quote.days, 10) > 0
+            && String(quote.start || '').slice(0, 10) === toMoment(start).format(DAY)
+            && String(quote.end || '').slice(0, 10) === toMoment(end).format(DAY)) {
+            return parseInt(quote.days, 10);
+        }
+        return dayCount(start, end, nightly, chargeReturnDay);
+    }
+
+    /**
      * Hours from one day and time to another on the wall clock, as the store prices them (W05).
      * A moment diff counts elapsed time in the visitor's own time zone, so a rental over the
      * autumn clock change ran 73 hours and was labelled 4 days while it was priced as 3.
@@ -1076,6 +1091,42 @@
             from: inside(f) ? f.format('HH:mm') : hhmm(open),
             to: inside(t) ? t.format('HH:mm') : hhmm(close)
         };
+    }
+
+
+    /**
+     * Day prices on demand (Ajax\\Calendar::forPage()): the days to load so that the month on show
+     * and the `ahead` months after it have their prices before the visitor gets there.
+     *
+     * @param {{first:string,last:string,from:string,to:string}} win sibooking.data.dayPricesWindow:
+     *        the year the prices cover and the days the page printed (Y-m-d)
+     * @param {Array<string[]>} loaded [[from, to], ...] the days loaded (or asked for) since
+     * @param {string} viewDay any day ('YYYY-MM-DD') of the month on show
+     * @param {number} ahead   how many months after it
+     * @return {{from:string,to:string}|null} the first run of months not loaded yet, whole months
+     *         inside the year, or null when nothing is missing
+     */
+    function dayPricesToLoad(win, loaded, viewDay, ahead) {
+        if (!win || !win.first || !win.last || !viewDay || !/^\d{4}-\d{2}/.test(viewDay)) { return null; }
+        var have = [[win.from, win.to]].concat(loaded || []);
+        var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+        var ymd = function (dt) { return dt.getUTCFullYear() + '-' + pad(dt.getUTCMonth() + 1) + '-' + pad(dt.getUTCDate()); };
+        var y = parseInt(viewDay.slice(0, 4), 10), m = parseInt(viewDay.slice(5, 7), 10) - 1;
+        var from = null, to = null;
+        for (var i = 0; i <= (ahead || 0); i++) {
+            var a = ymd(new Date(Date.UTC(y, m + i, 1))), b = ymd(new Date(Date.UTC(y, m + i + 1, 0)));
+            if (a < win.first) { a = win.first; }
+            if (b > win.last) { b = win.last; }
+            if (a > b) { continue; }
+            var known = have.some(function (r) { return r && r[0] <= a && r[1] >= b; });
+            if (known) {
+                if (from) { break; }
+                continue;
+            }
+            if (!from) { from = a; }
+            to = b;
+        }
+        return from ? { from: from, to: to } : null;
     }
 
     return {
@@ -1121,10 +1172,12 @@
         toMinutes: toMinutes,
         buildSteps: buildSteps,
         dayCount: dayCount,
+        summaryDays: summaryDays,
         wallHours: wallHours,
         initialTimes: initialTimes,
         nightsBetween: nightsBetween,
         dayState: dayState,
-        soldNights: soldNights
+        soldNights: soldNights,
+        dayPricesToLoad: dayPricesToLoad
     };
 }));

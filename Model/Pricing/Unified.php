@@ -47,6 +47,62 @@ final class Unified {
     /** The store setting "Use legacy pricing (deprecated)" (ACF option, Settings > Advanced). */
     const LEGACY_OPTION = 'sibooking_legacy_pricing';
 
+    /** @var array<string, array<string, mixed>>|null what batch() keeps: kind => product and context => answer; null outside a batch */
+    private static $batch = null;
+
+    /**
+     * Prices worked out in a row for the same products (a calendar's day prices: a year of days; a
+     * tour's departures: hundreds) read each product's pricing setup once instead of once per price
+     * (speed audit 2026-11-12: the setup was ~40% of each day price). Inside $fn, request() keeps the
+     * product's config (ConfigFactory::forProduct(), add-ons' `sibooking_pricing_config` included)
+     * and its stay rule (Stay::nightly()) per product and context, and forgets them when $fn
+     * returns or throws. A batch inside a batch shares the outer one's. Only a plain context (no
+     * cart or order line objects) is kept. Nothing may change a product or the store's pricing
+     * settings while $fn runs; the calendar's price loops only read.
+     *
+     * @param callable $fn
+     * @return mixed what $fn returns
+     */
+    public static function batch( callable $fn ) {
+        $outer       = self::$batch;
+        self::$batch = $outer ?? [];
+        try {
+            return $fn();
+        } finally {
+            self::$batch = $outer;
+        }
+    }
+
+    /**
+     * $build()'s answer, kept for the rest of the batch (batch()); outside a batch, or for a
+     * context that holds an object, $build() every time.
+     *
+     * @param string     $kind
+     * @param int|string $productId
+     * @param array      $context
+     * @param callable   $build
+     * @return mixed
+     */
+    private static function batched( $kind, $productId, array $context, callable $build ) {
+        if ( null === self::$batch ) {
+            return $build();
+        }
+        $plain = true;
+        array_walk_recursive( $context, static function ( $value ) use ( &$plain ) {
+            if ( is_object( $value ) || is_resource( $value ) ) {
+                $plain = false;
+            }
+        } );
+        if ( ! $plain ) {
+            return $build();
+        }
+        $key = (string) $productId . '|' . md5( (string) wp_json_encode( $context ) );
+        if ( ! isset( self::$batch[ $kind ] ) || ! array_key_exists( $key, self::$batch[ $kind ] ) ) {
+            self::$batch[ $kind ][ $key ] = $build();
+        }
+        return self::$batch[ $kind ][ $key ];
+    }
+
     /**
      * The store asked for the legacy (classic) pricing code: deprecated, kept for checking a price a
      * customer questions.
@@ -99,12 +155,16 @@ final class Unified {
      * @param array|null $rates    the plain rates after `sibooking_price_rates`, when an add-on changed them
      */
     public static function request( $productId, $start, $end, $qty = 1, array $guests = [], array $context = [], $rates = null ) {
-        $config = ConfigFactory::forProduct( $productId, $context );
+        $config = self::batched( 'config', $productId, $context, static function () use ( $productId, $context ) {
+            return ConfigFactory::forProduct( $productId, $context );
+        } );
         if ( is_array( $rates ) ) {
             $config = ConfigFactory::withRates( $config, $rates );
         }
         $nightly = isset( $context['nightly'] ) ? (bool) $context['nightly']
-            : ( class_exists( Stay::class ) ? Stay::nightly( $productId, $context ) : false );
+            : ( class_exists( Stay::class ) ? self::batched( 'nightly', $productId, $context, static function () use ( $productId, $context ) {
+                return Stay::nightly( $productId, $context );
+            } ) : false );
         // a day's price on the calendars is a one-day date pick
         if ( ! $nightly && 'day_prices' === ( $context['source'] ?? '' ) && preg_match( '/^(\d{4}-\d{2}-\d{2}) 00:00(:00)?$/', trim( (string) $start ), $m ) && substr( trim( (string) $end ), 0, 16 ) === $m[1] . ' 23:59' ) {
             $start = $m[1];
@@ -405,6 +465,57 @@ final class Unified {
             return Snapshot::fromJson( $stored );
         }
         return null;
+    }
+
+    /**
+     * How many days the engine charged for a rental booked by the day: the billable days of its
+     * day window ("Also charge the return day" on: the 1st to the 3rd is 3, off: 2; a same-day
+     * rental 1). Every length a customer or staff member reads beside a price ("3 days" in the
+     * booking bar, the cart's Length row, the order screen) takes this number, so the label and
+     * the price are one answer. Null when the engine did not price it by the day: a timed
+     * rental, a stay of nights, classic pricing, an override price, a failure; the caller then
+     * words the length itself.
+     *
+     * With $from / $to (the line's dates as stored), a snapshot only answers for those dates: a
+     * line whose dates were changed without a new price still carries the old dates' snapshot.
+     *
+     * @param PriceResult|Snapshot|array|string|\WC_Order_Item|null $priced an engine answer, a
+     *        linePrice() array (`engine`), a cart line (SNAPSHOT_META), a snapshot (JSON or array)
+     *        or an order line
+     * @param string|null $from
+     * @param string|null $to
+     * @return int|null
+     */
+    public static function chargedDays( $priced, $from = null, $to = null ) {
+        if ( is_array( $priced ) && array_key_exists( 'engine', $priced ) ) {
+            $priced = $priced['engine'];
+        } elseif ( is_array( $priced ) && array_key_exists( self::SNAPSHOT_META, $priced ) ) {
+            $priced = $priced[ self::SNAPSHOT_META ];
+        }
+        if ( $priced instanceof PriceResult ) {
+            if ( ! $priced->ok ) {
+                return null;
+            }
+            $window = is_array( $priced->inputs['window'] ?? null ) ? $priced->inputs['window'] : [];
+            $days   = $priced->billable->days;
+        } else {
+            $snapshot = $priced instanceof Snapshot ? $priced : self::snapshot( $priced );
+            if ( ! $snapshot ) {
+                return null;
+            }
+            $window = $snapshot->window ?: ( is_array( $snapshot->inputs['window'] ?? null ) ? $snapshot->inputs['window'] : [] );
+            $days   = (int) ( $snapshot->billable['days'] ?? 0 );
+        }
+        if ( Window::DAY !== ( $window['type'] ?? '' ) || $days < 1 ) {
+            return null;
+        }
+        if ( null !== $from && substr( (string) $from, 0, 10 ) !== (string) ( $window['from'] ?? '' ) ) {
+            return null;
+        }
+        if ( null !== $to && substr( (string) $to, 0, 10 ) !== (string) ( $window['to'] ?? '' ) ) {
+            return null;
+        }
+        return (int) $days;
     }
 
     /**

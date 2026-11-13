@@ -42,7 +42,6 @@ class SettingsGroups {
         'field_63d752d79c698' => 'advanced',           // Advanced
         'field_64ab54b3e8a86' => 'messages-documents', // Emails
         'calendar-styler'     => 'storefront',         // Admin\CalendarStyler's panel
-        'upgrade'             => 'advanced',           // Admin\Upgrade's panel (only without the paid edition)
     ];
 
     public function init() {

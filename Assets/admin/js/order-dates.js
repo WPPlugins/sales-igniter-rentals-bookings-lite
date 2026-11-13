@@ -461,6 +461,7 @@
 			$status.text(t.saved).addClass('sib-od-status--ok');
 			self.$od.find('.sib-od-text').html(r.data.summary);
 			self.$od.find('.sib-od-clash').remove();
+			self.$od.find('.sib-od-hold--released').remove();
 			// an overbooking saved: the red badge, until the items box is drawn again with it (MVP-10)
 			if (!c.ok && (c.shortfall || []).length && !r.data.covered && !self.$od.find('.sib-od-over').length) {
 				self.$od.find('.sib-od-text').after(' <span class="sib-od-over" title="' + esc(t.overbookedTip) + '">' + esc(t.overbooked) + '</span>');

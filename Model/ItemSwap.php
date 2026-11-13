@@ -716,7 +716,7 @@ final class ItemSwap {
             'order_total' => (float) $order->get_total(),
             'booking_ids' => $bookingIds,
             'name'        => $newName,
-            'summary'     => $this->editor->summary_html( $line['from'], $line['to'], $useTime, $item->get_product_id() ),
+            'summary'     => $this->editor->summary_html( $line['from'], $line['to'], $useTime, $item->get_product_id(), $item ),
         ];
     }
 

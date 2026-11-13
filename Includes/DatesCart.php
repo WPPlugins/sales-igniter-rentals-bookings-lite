@@ -167,6 +167,68 @@ class DatesCart {
         self::$apiQuantity = null;
     }
 
+    /** The rental form names a caller may give withInput(), besides the party's. */
+    const INPUT_FIELDS = ['sibooking-from', 'sibooking-to', 'sibooking-from-time', 'sibooking-to-time', 'isbookingpurchase'];
+
+    /**
+     * Run $add with these rental fields read as a Store API request's are (Api::withRentalInput()): code that
+     * builds a cart outside the storefront (the Rental Counter) adds through any product type's own add-to-cart
+     * API and this plugin dates, validates and prices the line exactly as for the product page. Whatever the
+     * request had before is put back afterwards, even when $add throws.
+     *
+     * @param array    $input    form names (hyphens or underscores) => values
+     * @param int      $quantity
+     * @param callable $add
+     * @return mixed
+     */
+    public static function withInput(array $input, $quantity, callable $add) {
+        $clean = [];
+        foreach (array_merge(self::INPUT_FIELDS, self::guestFields()) as $key) {
+            $value = $input[$key] ?? $input[str_replace('-', '_', $key)] ?? null;
+            if ($value !== null && $value !== '') {
+                $clean[$key] = sanitize_text_field((string) $value);
+            }
+        }
+        $before = [self::$apiInput, self::$apiQuantity, self::$refused];
+        self::$apiInput    = $clean ?: null;
+        self::$apiQuantity = max(1, (int) $quantity);
+        try {
+            return $add();
+        } finally {
+            [self::$apiInput, self::$apiQuantity, self::$refused] = $before;
+        }
+    }
+
+    /**
+     * The quantity a rental line adds: as asked, or the seats of a party whose guests each take a place (the
+     * Store API path sets the same in store_api_add_to_cart_data()).
+     *
+     * @param int   $productId
+     * @param array $input
+     * @param int   $quantity
+     * @return int
+     */
+    public static function quantityFor($productId, array $input, $quantity = 1) {
+        $quantity = max(1, (int) $quantity);
+        $purchase = strtolower((string) ($input['isbookingpurchase'] ?? ''));
+        if (!$productId || '1' === $purchase || 'true' === $purchase) {
+            return $quantity;
+        }
+        $config = \Sibooking\Model\Guests::config((int) $productId);
+        if (\Sibooking\Model\Guests::MODE_PERSON !== $config['mode']) {
+            return $quantity;
+        }
+        $posted = [];
+        foreach (self::guestFields() as $name) {
+            $v = $input[$name] ?? $input[str_replace('-', '_', $name)] ?? null;
+            if ($v !== null && $v !== '') {
+                $posted[$name] = (string) $v;
+            }
+        }
+        $guests = \Sibooking\Model\Guests::resolve($config, $posted, $quantity);
+        return max(1, (int) \Sibooking\Model\Guests::seats($config, $guests));
+    }
+
     /** The form names of the party: sibooking-guests, sibooking-adults, ... */
     public static function guestFields() {
         return array_map(static function ($k) {
@@ -280,8 +342,9 @@ class DatesCart {
         // the shop-wide dates live in the shopper's session, which wp-admin, the REST API
         // (the block editor renders a page's product grid through it) and cron do not have
         $session = self::session();
-        // if added from category page uses global dates
-        if(empty($from) && $session && !empty($session->get('fromdate'))){
+        // if added from category page uses global dates (with "Remember dates between products"
+        // off, only dates the shopper chose for this visit: Model\RememberDates::usable())
+        if(empty($from) && $session && !empty($session->get('fromdate')) && \Sibooking\Model\RememberDates::usable((int) $productId)){
             $from =  $session->get('fromdate');
             $usingGlobalDates = true;
         }
@@ -457,6 +520,9 @@ class DatesCart {
      *
      * Only a real add-to-cart of a range the shopper chose qualifies:
      *
+     * - The store remembers dates between products (Rentals > Settings > Bookings, on by
+     *   default; Model\RememberDates). Off: nothing is remembered after an add to cart, the
+     *   party neither.
      * - Not a simulated cart. PayPal Payments adds the product to a throwaway
      *   cart on every product page, and again whenever the form changes, to
      *   price its buttons -- through this same filter. With a start date picked
@@ -478,6 +544,9 @@ class DatesCart {
      * @return bool
      */
     private function should_remember_dates($product, $from, $to) {
+        if ( ! \Sibooking\Model\RememberDates::enabled() ) {
+            return false;
+        }
         // WooCommerce PayPal Payments' own filter, answered by that plugin while it simulates a cart;
         // read here, never added to
         $simulated = (bool) apply_filters( 'woocommerce_paypal_payments_is_simulating_cart', false ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- PayPal Payments' hook
@@ -518,16 +587,100 @@ class DatesCart {
         return (bool) apply_filters( 'sibooking_remember_chosen_dates', true, $product, $from, $to );
     }
 
+    /**
+     * Remember a range as the shop's dates: one added to the cart, finished on a product page
+     * (sibookingCalendarUi.js rememberDates()) or the cart was moved to (Change dates for all).
+     * With "Remember dates between products" off (Model\RememberDates) nothing is remembered.
+     * The shopper's own choice (the shop-wide widget, a dated link, Api::rememberDates()) goes
+     * through choose() instead.
+     *
+     * @param string $fromdate
+     * @param string $todate
+     */
     public function set_global_dates($fromdate, $todate) {
+        if (!\Sibooking\Model\RememberDates::enabled()) {
+            return;
+        }
+        if (self::writeSession($fromdate, $todate)) {
+            \Sibooking\Model\RememberDates::remembered(self::session());
+        }
+    }
+
+    /**
+     * Keep dates the shopper chose for this visit (Model\RememberDates): the shop-wide date
+     * widget, a date search or Api::rememberDates() (scope SHOP), or a link to a product that
+     * carries dates (that product's id). They are used whether or not the store remembers dates
+     * between products.
+     *
+     * @param string     $fromdate as the cart stores it
+     * @param string     $todate
+     * @param string|int $scope    Model\RememberDates::SHOP or a product id
+     * @return bool false without a shopper session
+     */
+    public static function choose($fromdate, $todate, $scope = \Sibooking\Model\RememberDates::SHOP) {
+        if (!self::writeSession($fromdate, $todate)) {
+            return false;
+        }
+        \Sibooking\Model\RememberDates::choose(self::session(), $scope);
+        return true;
+    }
+
+    /**
+     * Remember dates for the visitor as an add to cart does (Api::rememberDates()): the
+     * session's fromdate / todate, which the date picker opens on and an add to cart without
+     * posted dates uses. A plugin calls it for the shopper (a quote line being changed), so the
+     * dates are a choice of this visit (choose(), scope SHOP): they are used also while the store
+     * does not remember dates between products. Values as the cart stores them: a start `Y-m-d` or
+     * `Y-m-d H:i[:s]`, an end the same (Lite's end rule is the caller's: `Y-m-d 00:00:00`
+     * for a later day, `Y-m-d 23:59:00` for the start's day). Times get their seconds.
+     *
+     * @param string $from
+     * @param string $to
+     * @return bool false for values that are not dates, an end before the start, or no session
+     */
+    public static function remember($from, $to) {
+        $from = self::sessionValue($from);
+        $to   = self::sessionValue($to);
+        if (null === $from || null === $to || strcmp($to, $from) < 0 || !self::session()) {
+            return false;
+        }
+        return self::choose($from, $to);
+    }
+
+    /** A remembered date as the cart stores it, or null when it is not one. */
+    private static function sessionValue($value) {
+        if (!is_string($value) || !preg_match('/^(\d{4}-\d{2}-\d{2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/', trim($value), $m)) {
+            return null;
+        }
+        list($y, $mo, $d) = array_map('intval', explode('-', $m[1]));
+        if (!checkdate($mo, $d, $y)) {
+            return null;
+        }
+        if (!isset($m[2]) || '' === $m[2]) {
+            return $m[1];
+        }
+        if ((int) $m[2] > 23 || (int) $m[3] > 59 || (isset($m[4]) && '' !== $m[4] && (int) $m[4] > 59)) {
+            return null;
+        }
+        return sprintf('%s %02d:%02d:%02d', $m[1], (int) $m[2], (int) $m[3], isset($m[4]) ? (int) $m[4] : 0);
+    }
+
+    /**
+     * The session write (its cookie first, for a visitor who has none yet).
+     *
+     * @return bool false without a shopper session
+     */
+    private static function writeSession($fromdate, $todate) {
         $session = self::session();
         if (!$session) {
-            return; // no shopper session to remember them in (wp-admin, the REST API, cron)
+            return false; // no shopper session to remember them in (wp-admin, the REST API, cron)
         }
         if (!$session->has_session()) {
             $session->set_customer_session_cookie(true);
         }
         $session->set('fromdate',$fromdate);
         $session->set('todate',$todate);
+        return true;
     }
 
     /**
@@ -626,7 +779,8 @@ class DatesCart {
         $pid       = !empty($cart_item['variation_id']) ? (int) $cart_item['variation_id'] : $productId;
         $useTime   = $productId && (new AdminOrderDates())->uses_time($productId);
         // a stay of nights has its own "Nights" row (Includes\Stays::cart_dates())
-        $length    = $pid && \Sibooking\Model\Stay::nightly($pid) ? '' : AdminOrderDates::lengthText($from, $to, $useTime, $productId);
+        // the days the line's price charged (its snapshot, B07), so the row and the price agree
+        $length    = $pid && \Sibooking\Model\Stay::nightly($pid) ? '' : AdminOrderDates::lengthText($from, $to, $useTime, $productId, $cart_item);
         /**
          * The "Length" row under a rental's cart and checkout line ("2 days", "3 nights").
          * '' leaves the row out (a recurring line, whose end date is not a return date).

@@ -14,11 +14,13 @@ if($sibooking_calendar_type != 'global' && $sibooking_calendar_type != 'preview'
 } else {
     $sibooking_product_id = null;
 }
-$sibooking_booking_data = (new Sibooking\Ajax\Calendar())->getCalendarData($sibooking_calendar_type,$sibooking_product_id);
+// the product page prints the day prices of the months the picker opens on; it loads the rest (forPage())
+$sibooking_booking_data = (new Sibooking\Ajax\Calendar())->forPage()->getCalendarData($sibooking_calendar_type,$sibooking_product_id);
 
 // the picker's scripts and styles load only where a calendar renders (PERF-01); a
-// calendar in a widget, a page builder or a theme template enqueues them here
-Sibooking\Includes\LoadAssets::ensure_frontend_assets();
+// calendar in a widget, a page builder or a theme template enqueues them here (a simple
+// rental's without the scripts of other kinds of product, LoadAssets::KIND_SCRIPTS)
+Sibooking\Includes\LoadAssets::ensure_frontend_assets( isset( $sibooking_product ) ? $sibooking_product : null );
 
 // printed here, before the picker scripts run; sibooking-fresh.js refetches the volatile
 // half of it on a cached page

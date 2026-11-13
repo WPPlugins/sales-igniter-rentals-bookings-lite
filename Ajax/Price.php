@@ -44,6 +44,11 @@ class Price {
         $to        = isset( $_POST['to'] ) ? sanitize_text_field( wp_unslash( $_POST['to'] ) ) : '';
         $fromtime  = isset( $_POST['fromtime'] ) ? sanitize_text_field( wp_unslash( $_POST['fromtime'] ) ) : '';
         $totime    = isset( $_POST['totime'] ) ? sanitize_text_field( wp_unslash( $_POST['totime'] ) ) : '';
+        // a price a plugin keeps off the storefront gets the "no price" answer (the bar shows no
+        // total), before the shared cache: the answer may differ from one visitor to the next
+        if ( $productid > 0 && ! PriceHtml::visible( $productid, PriceHtml::SHOWN_BOOKING_BAR ) ) {
+            wp_send_json_error( [ 'message' => 'no price', 'code' => 'hidden' ] );
+        }
         // the party from the booking bar's guest stepper (sibooking-guests, -adults, ...), each a count
         $party = [];
         foreach ( \Sibooking\Model\Guests::KEYS as $key ) {
@@ -58,11 +63,7 @@ class Price {
             wp_send_json_error( [ 'message' => 'too long', 'code' => 'span' ], 400 );
         }
         $guestArg = \Sibooking\Model\Guests::isEmpty( $guests ) ? [] : $guests;
-        // the store's date is part of the key: a length rule is measured from today (until the
-        // shared pricing engine), so a quote cached before midnight must not answer after it
-        $result   = \Sibooking\Model\ResponseCache::remember( 'quote', [ $productid, $from, $to, $fromtime, $totime, $quantity, $guestArg, \Sibooking\Model\Clock::todayString( \Sibooking\Model\Clock::PRICING ) ], static function () use ( $productid, $from, $to, $fromtime, $totime, $quantity, $guestArg ) {
-            return self::quote( $productid, $from, $to, $fromtime, $totime, $quantity, $guestArg );
-        }, [ 'pricing' ] );
+        $result   = self::cachedQuote( $productid, $from, $to, $fromtime, $totime, $quantity, $guestArg );
         if ( $result === null ) {
             wp_send_json_error( [ 'message' => 'no price' ] );
         }
@@ -70,6 +71,20 @@ class Price {
         // the day, the store's settings or the rest of the request
         $result['notes'] = self::notes( [ self::noteLine( $productid, $result, $from, $to, $fromtime, $totime ) ], [ 'source' => 'product', 'product_id' => $productid ] );
         wp_send_json_success( $result );
+    }
+
+    /**
+     * quote() as the booking bar gets it: from the public response cache (Model\ResponseCache,
+     * group 'quote') while nothing it depends on has changed. The store's date is part of the
+     * key: a length rule is measured from today, so a quote cached before midnight must not
+     * answer after it.
+     *
+     * @return array|null see quote()
+     */
+    public static function cachedQuote( $productid, $from, $to, $fromtime = '', $totime = '', $quantity = 1, array $guests = [] ) {
+        return \Sibooking\Model\ResponseCache::remember( 'quote', [ $productid, $from, $to, $fromtime, $totime, $quantity, $guests, \Sibooking\Model\Clock::todayString( \Sibooking\Model\Clock::PRICING ) ], static function () use ( $productid, $from, $to, $fromtime, $totime, $quantity, $guests ) {
+            return self::quote( $productid, $from, $to, $fromtime, $totime, $quantity, $guests );
+        }, [ 'pricing' ] );
     }
 
     /**
@@ -222,9 +237,16 @@ class Price {
         $unit  = (float) $line['unit'];
         $total = (float) $line['total'];
         $breakdown = self::breakdown( $product, $dates['start'], $dates['end'], $unit, $line['engine'] ?? null );
-        // "Also charge the return day" (Model\Pricing\ConfigFactory): a date-only rental from the
-        // 1st to the 3rd is charged, and so counted, as 3 days
-        if ( ! $nightly && '' === $totime && $to > $from && \Sibooking\Model\Pricing\ConfigFactory::countsReturnDay( $product->get_id() ) ) {
+        // the length the customer reads is the length the price charged (B07): a rental the
+        // engine priced by the day says the days it charged ("Also charge the return day": the
+        // 1st to the 3rd is 3 days, else 2), never a count worked out beside the price
+        if ( ( $line['engine'] ?? null ) instanceof \Sibooking\Vendor\SalesIgniter\RentalPricing\PriceResult ) {
+            $charged = \Sibooking\Model\Pricing\Unified::chargedDays( $line );
+            if ( ! $nightly && null !== $charged ) {
+                $breakdown['days'] = $charged;
+            }
+        } elseif ( ! $nightly && '' === $totime && $to > $from && \Sibooking\Model\Pricing\ConfigFactory::countsReturnDay( $product->get_id() ) ) {
+            // not priced by the engine (another plugin's price): the store's rule for the return day
             $breakdown['days'] = max( 1, \Sibooking\Model\Stay::nights( $from, $to ) ) + 1;
         }
         $extra = [];

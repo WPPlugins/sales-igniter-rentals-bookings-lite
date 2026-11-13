@@ -21,6 +21,10 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Read without a nonce on purpose: the link is meant to be shared, it is a public GET, and all it
  * changes is which dates this visitor's picker shows first. Dates that are not real, in the past or
  * in the wrong order are ignored.
+ *
+ * The dates are the shopper's choice for that product (Model\RememberDates, scope: the product's
+ * id): with "Remember dates between products" off, this product's page still opens on them for the
+ * rest of the visit, and the other products open with nothing picked.
  */
 class LinkDates {
 
@@ -76,6 +80,7 @@ class LinkDates {
 		}
 		WC()->session->set( 'fromdate', $start );
 		WC()->session->set( 'todate', $end );
+		\Sibooking\Model\RememberDates::choose( WC()->session, (int) $product->get_id() );
 		return true;
 	}
 

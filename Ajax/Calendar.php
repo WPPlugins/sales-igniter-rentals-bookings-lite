@@ -58,11 +58,172 @@ class Calendar {
     /** Set while building a refresh payload: skip everything VOLATILE_KEYS does not need. */
     private $slim = false;
 
+    /** Set by forPage(): the day prices cover the months the picker opens on (dayPricesWindow()). */
+    private $page = false;
+
+    /** The most days one sibooking_day_prices request prices (three months). */
+    const DAY_PRICES_MAX_SPAN = 93;
+
+    /**
+     * sibooking_day_prices requests a minute per client, in a bucket of their own ('day_prices'):
+     * a visitor makes one per month change, so shoppers sharing an address (an office, a proxy
+     * that does not pass the visitor's) can browse the year without using up the calendar
+     * refresh's own limit. Over it the picker shows no price on those days, never an error.
+     */
+    const DAY_PRICES_RATE = 120;
+
     public function init( ) {
         add_action( 'wp_ajax_sibooking_calendar', [$this, 'sibooking_calendar'] );
         add_action( 'wp_ajax_nopriv_sibooking_calendar', [$this,'sibooking_calendar'] );
         add_action( 'wp_ajax_sibooking_calendar_fresh', [$this, 'sibooking_calendar_fresh'] );
         add_action( 'wp_ajax_nopriv_sibooking_calendar_fresh', [$this, 'sibooking_calendar_fresh'] );
+        // the product page's own two calls on WooCommerce's front-end endpoint too (shopperUrl())
+        foreach ( self::SHOPPER_CALLS as $call ) {
+            add_action( 'wc_ajax_' . $call, [ __CLASS__, 'shopperCall' ] );
+        }
+        add_action( 'wp_ajax_sibooking_day_prices', [$this, 'sibooking_day_prices'] );
+        add_action( 'wp_ajax_nopriv_sibooking_day_prices', [$this, 'sibooking_day_prices'] );
+    }
+
+    /** The calls a product page makes on its own, answered on ?wc-ajax= too (shopperUrl()). */
+    const SHOPPER_CALLS = [ 'sibooking_calendar_fresh', 'sibooking_rental_price' ];
+
+    /**
+     * `wc_ajax_sibooking_calendar_fresh` / `wc_ajax_sibooking_rental_price`: runs the action's
+     * `wp_ajax_` (signed in) or `wp_ajax_nopriv_` hook, as admin-ajax.php does, so everything
+     * hung there answers on this endpoint too -- this plugin's handler, and another plugin's
+     * callback before it (one that answers first for a product whose price it hides, say: skip
+     * it and the price would show). Ends as admin-ajax.php does when nothing answered.
+     */
+    public static function shopperCall() {
+        $call = substr( (string) current_action(), strlen( 'wc_ajax_' ) );
+        if ( ! in_array( $call, self::SHOPPER_CALLS, true ) ) {
+            wp_die( '0', 400 );
+        }
+        do_action( ( is_user_logged_in() ? 'wp_ajax_' : 'wp_ajax_nopriv_' ) . $call );
+        wp_die( '0' );
+    }
+
+    /**
+     * WooCommerce's front-end AJAX address, `?wc-ajax=%%endpoint%%`, for the two calls a
+     * visitor's product page makes on its own: the cached-page refresh
+     * (sibooking_calendar_fresh) and the price quote (Ajax\Price, sibooking_rental_price).
+     * Both answer there too (shopperCall()). admin-ajax.php boots wp-admin and every admin-only
+     * service of every plugin for each call; the storefront endpoint skips that (about
+     * 0.05 s a call on the demo). The scripts take this address first and fall back to
+     * `ajaxurl` when a call fails (sibAjax.url(), sibooking-fresh.js).
+     *
+     * Empty on a wp-admin screen (the order screen's dates box keeps admin-ajax.php) and
+     * without WooCommerce's AJAX class.
+     *
+     * @since 1.0.26
+     * @return string
+     */
+    public static function shopperUrl() {
+        if ( ( is_admin() && ! wp_doing_ajax() ) || ! class_exists( '\WC_AJAX' ) ) {
+            return '';
+        }
+        return (string) \WC_AJAX::get_endpoint( '%%endpoint%%' );
+    }
+
+    /**
+     * The product page's own build (templates/single-product/add-to-cart/calendar.php): its
+     * day prices cover the months the picker opens on, not the whole year (dayPricesWindow());
+     * the picker loads the others as the visitor goes towards them (sibooking_day_prices(),
+     * sibookingCalendarUi.js loadDayPrices()). A year of one-day prices was the most expensive
+     * part of a product page and of the page an add to cart sends back (speed audit 2026-11-12).
+     *
+     * @since 1.0.26
+     * @return $this
+     */
+    public function forPage() {
+        $this->page = true;
+        return $this;
+    }
+
+    /**
+     * The day prices of some more days of a product page's calendar, for the picker to show as
+     * the visitor goes to them (forPage()). Public and read-only like the cached-page refresh: the
+     * price per day the page itself would have printed, for a visitor who may open the product;
+     * rate limited per client in its own bucket (DAY_PRICES_RATE). Each answer is the same as the
+     * whole year's build for its days and goes through the same getDayPrices() and
+     * sibooking_calendar_day_prices, so a plugin that hides a product's day prices hides them here
+     * too, and a product whose price a plugin keeps off the storefront (Price::visible()) gets none,
+     * as its page prints none; nothing is stored.
+     *
+     * GET productid (int), from and to (Y-m-d, inside the year the page prices; at most
+     * DAY_PRICES_MAX_SPAN days). Answers { dayPrices: { 'Y-m-d': '$50', ... }, from, to }.
+     */
+    public function sibooking_day_prices() {
+        // phpcs:disable WordPress.Security.NonceVerification.Recommended -- public, read-only (see the docblock)
+        $productid = isset( $_GET['productid'] ) ? absint( wp_unslash( $_GET['productid'] ) ) : 0;
+        $from      = isset( $_GET['from'] ) ? sanitize_text_field( wp_unslash( $_GET['from'] ) ) : '';
+        $to        = isset( $_GET['to'] ) ? sanitize_text_field( wp_unslash( $_GET['to'] ) ) : '';
+        // phpcs:enable WordPress.Security.NonceVerification.Recommended
+        if ( ! self::isPublicProduct( $productid ) ) {
+            wp_send_json_error( [ 'message' => 'unknown product' ], 404 );
+        }
+        if ( ! self::isDay( $from ) || ! self::isDay( $to ) || $to < $from ) {
+            wp_send_json_error( [ 'message' => 'bad dates' ], 400 );
+        }
+        if ( ! \Sibooking\Model\RateLimit::hit( 'day_prices', self::DAY_PRICES_RATE ) ) {
+            \Sibooking\Model\RateLimit::refuse();
+        }
+        nocache_headers();
+        [ $first, $last ] = self::dayPricesYear();
+        // a product whose price a plugin keeps from this visitor: no day prices, as its page prints none (getCalendarData())
+        if ( ! \Sibooking\Includes\Price::visible( $productid, \Sibooking\Includes\Price::SHOWN_CALENDAR ) ) {
+            wp_send_json_success( [ 'dayPrices' => (object) [], 'from' => max( $from, $first ), 'to' => min( $to, $last ) ] );
+        }
+        $from = max( $from, $first );
+        $to   = min( $to, $last, self::addDays( $from, self::DAY_PRICES_MAX_SPAN - 1 ) );
+        $settingsId = \Sibooking\Model\PricingSubject::of( $productid );
+        $prices = $from > $to ? [] : $this->getDayPrices( $settingsId, $this->pickerType( $settingsId, null ), false, null, ( new CalendarStyle() )->getUiData(), $from, $to );
+        wp_send_json_success( [ 'dayPrices' => (object) $prices, 'from' => $from, 'to' => $to ] );
+    }
+
+    /** @return string[] [ first, last ]: the days a calendar's day prices cover, today and the 365 after it (the store's pricing clock) */
+    private static function dayPricesYear() {
+        $first = \Sibooking\Model\Clock::todayString( \Sibooking\Model\Clock::PRICING );
+        return [ $first, self::addDays( $first, 365 ) ];
+    }
+
+    /** A real day as 'Y-m-d' (not 2026-02-30, which DateTime would roll into March). */
+    private static function isDay( $value ) {
+        if ( ! is_string( $value ) || ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $value ) ) {
+            return false;
+        }
+        $day = \DateTime::createFromFormat( '!Y-m-d', $value );
+        return $day && $day->format( 'Y-m-d' ) === $value;
+    }
+
+    private static function addDays( $day, $days ) {
+        return ( new \DateTime( $day ) )->modify( ( $days < 0 ? '' : '+' ) . (int) $days . ' days' )->format( 'Y-m-d' );
+    }
+
+    /**
+     * The days a product page prints the day prices of (forPage()): from the first of the month
+     * the picker opens on -- the earliest start's (minDate), as flatpickr opens there -- to the
+     * end of the month after it; through the month after the visitor's remembered start too when
+     * that is later (the picker opens on it, setInitialDates()). Inside the year the prices cover.
+     * The picker loads the rest month by month, always two months ahead of the one on show.
+     *
+     * @param string $minDate         the payload's minDate
+     * @param string $sessionFromDate the payload's sessionFromDate
+     * @return array{first:string,last:string,from:string,to:string}
+     */
+    public static function dayPricesWindow( $minDate, $sessionFromDate ) {
+        [ $first, $last ] = self::dayPricesYear();
+        $opening = substr( (string) $minDate, 0, 10 );
+        $opening = self::isDay( $opening ) && $opening > $first ? min( $opening, $last ) : $first;
+        $month   = new \DateTime( substr( $opening, 0, 8 ) . '01' );
+        $from    = max( $first, $month->format( 'Y-m-d' ) );
+        $to      = ( clone $month )->modify( 'last day of next month' )->format( 'Y-m-d' );
+        $session = substr( (string) $sessionFromDate, 0, 10 );
+        if ( self::isDay( $session ) && $session > $to && $session <= $last ) {
+            $to = ( new \DateTime( substr( $session, 0, 8 ) . '01' ) )->modify( 'last day of next month' )->format( 'Y-m-d' );
+        }
+        return [ 'first' => $first, 'last' => $last, 'from' => $from, 'to' => min( $to, $last ) ];
     }
 
     public function __construct(){
@@ -154,6 +315,14 @@ class Calendar {
         }
         try {
             $params = [ 'ids' => $ids, 'request' => $request, 'day' => \Sibooking\Model\Clock::todayString() ];
+            // day prices a plugin keeps from this visitor are left out of the answer, so the
+            // shared cache keeps the two answers apart
+            $hidden = array_values( array_filter( $ids, static function ( $id ) {
+                return ! \Sibooking\Includes\Price::visible( $id, \Sibooking\Includes\Price::SHOWN_CALENDAR );
+            } ) );
+            if ( $hidden ) {
+                $params['pricesHidden'] = $hidden;
+            }
             $result = $this->withVisitor( \Sibooking\Model\ResponseCache::remember( 'calendar', $params, function () use ( $plain, $request ) {
                 return $this->getCalendarData( null, $plain, [], 0, $request );
             }, [ 'inventory', 'pricing' ] ) );
@@ -320,13 +489,15 @@ class Calendar {
         }
         if ( isset( WC()->session ) ) {
             if ( array_key_exists( 'sessionFromDate', $data ) ) {
-                $data['sessionFromDate'] = WC()->session->get( 'fromdate' );
-                $data['sessionToDate']   = WC()->session->get( 'todate' );
+                // "Remember dates between products" off: only dates the shopper chose for this visit
+                $usable                  = \Sibooking\Model\RememberDates::usable( 'global' === $display ? 0 : (int) $productid );
+                $data['sessionFromDate'] = $usable ? WC()->session->get( 'fromdate' ) : null;
+                $data['sessionToDate']   = $usable ? WC()->session->get( 'todate' ) : null;
             }
             if ( array_key_exists( 'sessionGuests', $data ) ) {
                 $remembered            = WC()->session->get( \Sibooking\Model\Guests::SESSION_KEY );
                 $data['sessionGuests'] = null;
-                if ( is_array( $remembered ) && $remembered ) {
+                if ( \Sibooking\Model\RememberDates::partyUsable( $remembered ) ) {
                     $guests                = \Sibooking\Model\Guests::normalize( $remembered );
                     $guests['searched']    = \Sibooking\Model\Guests::SOURCE_CART !== ( $remembered[ \Sibooking\Model\Guests::SOURCE_KEY ] ?? '' );
                     $data['sessionGuests'] = $guests;
@@ -405,7 +576,7 @@ class Calendar {
         $ownCalendar = $productid && $calendarDisplayType !== 'global' && !$nightly && !$isComposite;
         $timed = $ownCalendar && \Sibooking\Model\RentalTypes::usesTime($calendarType);
         $dated = $ownCalendar && !$timed;
-        [$sessionFromDate, $sessionToDate, $sessionGuests] = $this->sessionSelection();
+        [$sessionFromDate, $sessionToDate, $sessionGuests] = $this->sessionSelection($calendarDisplayType === 'global' ? 0 : (int) $settingsId);
         [$disabledDates, $disabledDatesStart, $disabledDatesEnd] = $this->closedDays($settingsId);
         $data = [
             'qtyinstock' => $isComposite ? $stock['inventoryQuantity'] : ($calendarDisplayType != 'global' ? $this->inventory->getMaxQty((int) $stockId > 0 ? (int) $stockId : $productid) : 0),
@@ -419,6 +590,7 @@ class Calendar {
             'productid' => (int) $productid,
             'displayType' => $calendarDisplayType === 'global' ? 'global' : '',
             'ajaxurl' => admin_url( 'admin-ajax.php' ),
+            'shopperurl' => self::shopperUrl(),
             'nonce' => wp_create_nonce( 'sibooking-calendar' ),
             'storeopen' => $calendarConfig->getStoreOpenTime(),
             'storeclose' => $calendarConfig->getStoreCloseTime(),
@@ -433,6 +605,9 @@ class Calendar {
             'sessionFromDate' => $sessionFromDate,
             'sessionToDate' => $sessionToDate,
             'sessionGuests' => $sessionGuests,
+            // "Remember dates between products": off, a range finished here is not posted to be
+            // remembered (sibookingCalendarUi.js rememberDates(); the widget's always is)
+            'rememberDates' => \Sibooking\Model\RememberDates::enabled(),
             'sameDates' => \Sibooking\Model\SameDates::forPicker((int) $productid, $calendarDisplayType),
             // "3 nights" or "3 days" in the booking bar (Includes\Price::lengthUnit())
             'lengthUnit' => $productid ? \Sibooking\Includes\Price::lengthUnit($settingsId) : \Sibooking\Includes\Price::defaultPeriod(),
@@ -477,7 +652,15 @@ class Calendar {
         }
         // 366 one-day prices through PriceCalculation, the most expensive part of the
         // payload and pure configuration: never rebuilt for a refresh
-        $data['dayPrices'] = $this->slim ? [] : $this->getDayPrices($settingsId, $calendarType, $isComposite, $calendarDisplayType, $data['ui']);
+        // ... and none for a product whose price a plugin keeps off the storefront (Price::visible()): no window
+        // either, so the picker asks sibooking_day_prices for nothing (which would answer none anyway)
+        $pricesHidden = $productid && !\Sibooking\Includes\Price::visible((int) $productid, \Sibooking\Includes\Price::SHOWN_CALENDAR);
+        // on the product page (forPage()), the months the picker opens on; the picker loads the rest
+        $window = !$this->slim && !$pricesHidden && $this->page && $this->showsDayPrices($productid ? $settingsId : 0, $calendarType, $isComposite, $calendarDisplayType, $data['ui'])
+            ? self::dayPricesWindow($data['minDate'], $data['sessionFromDate'])
+            : null;
+        $data['dayPrices'] = $this->slim || $pricesHidden ? [] : $this->getDayPrices($settingsId, $calendarType, $isComposite, $calendarDisplayType, $data['ui'], $window['from'] ?? null, $window['to'] ?? null);
+        $data['dayPricesWindow'] = $window;
         /**
          * The date picker's data for one product (or the global widget), after it is
          * built and before it is printed on the page or returned by the refresh request.
@@ -508,7 +691,7 @@ class Calendar {
     private function groupedCalendarData($groupId) {
         $calendarConfig = new CalendarConfig();
         $settings = \Sibooking\Includes\GroupedRentals::settings($groupId);
-        [$sessionFromDate, $sessionToDate, $sessionGuests] = $this->sessionSelection();
+        [$sessionFromDate, $sessionToDate, $sessionGuests] = $this->sessionSelection((int) $groupId);
         return [
             'qtyinstock' => 0,
             'disabled_dates' => $this->slim ? [] : $settings['closed']['both'],
@@ -521,6 +704,7 @@ class Calendar {
             'productid' => (int) $groupId,
             'displayType' => \Sibooking\Includes\GroupedRentals::DISPLAY,
             'ajaxurl' => admin_url('admin-ajax.php'),
+            'shopperurl' => self::shopperUrl(),
             'nonce' => wp_create_nonce('sibooking-calendar'),
             'storeopen' => $calendarConfig->getStoreOpenTime(),
             'storeclose' => $calendarConfig->getStoreCloseTime(),
@@ -534,6 +718,7 @@ class Calendar {
             'sessionFromDate' => $sessionFromDate,
             'sessionToDate' => $sessionToDate,
             'sessionGuests' => $sessionGuests,
+            'rememberDates' => \Sibooking\Model\RememberDates::enabled(),
             'sameDates' => \Sibooking\Model\SameDates::forPicker((int) $groupId, \Sibooking\Includes\GroupedRentals::DISPLAY),
             'lengthUnit' => $settings['lengthUnit'],
             'isComposite' => false,
@@ -671,16 +856,21 @@ class Calendar {
     /**
      * What the visitor's session remembers: [ from date, to date, the party or null ]. The party
      * says whether a search remembered it (the add-on) or the last add to cart did (DatesCart).
+     * With "Remember dates between products" off, only what the shopper chose for this visit
+     * (Model\RememberDates): no dates [ null, null ], no party null.
+     *
+     * @param int $productId the picker's product; 0 for the shop-wide widget
      */
-    private function sessionSelection() {
+    private function sessionSelection($productId = 0) {
         if (!isset(WC()->session)) {
             return ['', '', null];
         }
-        $from = WC()->session->get('fromdate');
-        $to = WC()->session->get('todate');
+        $usable = \Sibooking\Model\RememberDates::usable((int) $productId);
+        $from = $usable ? WC()->session->get('fromdate') : null;
+        $to = $usable ? WC()->session->get('todate') : null;
         $guests = null;
         $remembered = WC()->session->get(\Sibooking\Model\Guests::SESSION_KEY);
-        if (is_array($remembered) && $remembered) {
+        if (\Sibooking\Model\RememberDates::partyUsable($remembered)) {
             $guests = \Sibooking\Model\Guests::normalize($remembered);
             $guests['searched'] = \Sibooking\Model\Guests::SOURCE_CART !== ($remembered[\Sibooking\Model\Guests::SOURCE_KEY] ?? '');
         }
@@ -806,21 +996,44 @@ class Calendar {
      *
      * @return array<string,string>
      */
-    public function getDayPrices($productid, $calendarType, $isComposite, $calendarDisplayType, array $ui) {
-        if (empty($ui['showPrices']) || $isComposite || $calendarDisplayType === 'global' || !$productid) {
+    public function getDayPrices($productid, $calendarType, $isComposite, $calendarDisplayType, array $ui, $from = null, $to = null) {
+        if (!$this->showsDayPrices($productid, $calendarType, $isComposite, $calendarDisplayType, $ui)) {
             return [];
         }
-        if (\Sibooking\Model\RentalTypes::usesTime($calendarType)) {
-            return [];
-        }
+        // a year of prices in a row: each product's pricing setup is read once (speed audit 2026-11-12)
+        return \Sibooking\Model\Pricing\Unified::batch(function () use ($productid, $calendarType, $ui, $from, $to) {
+            return $this->dayPricesFor($productid, $calendarType, $ui, $from, $to);
+        });
+    }
+
+    /** Whether a calendar shows day prices at all (getDayPrices()). */
+    private function showsDayPrices($productid, $calendarType, $isComposite, $calendarDisplayType, array $ui) {
+        return !empty($ui['showPrices']) && !$isComposite && $calendarDisplayType !== 'global' && $productid
+            && !\Sibooking\Model\RentalTypes::usesTime($calendarType);
+    }
+
+    /**
+     * getDayPrices() for a product that shows them, inside a pricing batch (Model\Pricing\Unified::batch()).
+     * With $from and $to (Y-m-d), only those days of the year: each the same as in the whole year's
+     * build, so a page's window and the days loaded later add up to it (forPage()).
+     */
+    private function dayPricesFor($productid, $calendarType, array $ui, $from = null, $to = null) {
+        $window = null !== $from && null !== $to;
         // a variation is priced by its product's rates, as the cart prices it (PRC-26)
         $productid = \Sibooking\Model\PricingSubject::of($productid);
+        [$first, $last] = self::dayPricesYear();
+        if ($window) {
+            $to = min((string) $to, $last);
+        }
         /**
          * The day prices of a product that is not priced by the day, answered by the plugin that
          * knows how it is priced: an amount per day ('Y-m-d' => number, before formatting), or null
          * to let the calendar price each day as a one-day rental at the product's rates. Days left out
          * show no price. The Regular add-on answers for its departures: what one place on a departure
-         * that day costs, never the whole day at the departure's rate.
+         * that day costs, never the whole day at the departure's rate. An empty array shows no day
+         * prices at all (a plugin that hides this product's prices from the visitor, at a later
+         * priority): the product page and the months the picker loads later (sibooking_day_prices)
+         * both go through here.
          *
          * @since 1.0.22
          *
@@ -828,11 +1041,16 @@ class Calendar {
          * @param int        $productId    the product whose rates price it (the parent of a variation)
          * @param string     $calendarType the rental type (date, fixeddate, ...)
          * @param array      $ui           the calendar's display options (showPrices, ...)
+         * @param string     $from         since 1.0.26: the first day asked (Y-m-d, today for the whole year); days before it are dropped
+         * @param string     $to           since 1.0.26: the last day asked (Y-m-d, today + 365 for the whole year); days after it are dropped
          */
-        $own = apply_filters('sibooking_calendar_day_prices', null, (int) $productid, (string) $calendarType, $ui);
+        $own = apply_filters('sibooking_calendar_day_prices', null, (int) $productid, (string) $calendarType, $ui, $window ? (string) $from : $first, $window ? (string) $to : $last);
         if (is_array($own)) {
             $out = [];
             foreach ($own as $d => $price) {
+                if ($window && ((string) $d < $from || (string) $d > $to)) {
+                    continue;
+                }
                 if (is_numeric($price) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $d)) {
                     $out[(string) $d] = html_entity_decode(wp_strip_all_tags(wc_price((float) $price, ['decimals' => 0])), ENT_QUOTES, 'UTF-8');
                 }
@@ -842,9 +1060,12 @@ class Calendar {
         $calc = new \Sibooking\Model\PriceCalculation();
         $out = [];
         // the store's today (Model\Clock), so the first price is for a day a customer can still pick
-        $day = new \DateTime(\Sibooking\Model\Clock::todayString(\Sibooking\Model\Clock::PRICING));
+        $day = new \DateTime($window ? max((string) $from, $first) : $first);
         for ($i = 0; $i < 366; $i++) {
             $d = $day->format('Y-m-d');
+            if ($window && $d > $to) {
+                break;
+            }
             // a price that cannot be worked out used to fail the whole calendar request (PRC-02): the
             // failure is logged once and the calendar shows no day prices instead
             $failed = false;

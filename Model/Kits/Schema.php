@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * A kit is a folder (or a zip with that folder at its top level):
  *
- *   kit.json          id, version, requires, presets, categories, products, patterns, licenses
+ *   kit.json          id, version, requires, presets, categories, tags, products, patterns, licenses
  *   LICENSES.md       the same licences for people
  *   patterns/*.html   core-block markup with {{kit:…}} tokens
  *   style.json        optional block-theme style variation (theme.json v3 shape)
@@ -23,6 +23,21 @@ if ( ! defined( 'ABSPATH' ) ) {
  * **Every file under images/ and fonts/ that the kit uses needs an entry in
  * `licenses`.** An image without one is refused at import, whatever else the
  * kit says (a kit may only carry images we are allowed to give away).
+ *
+ * **Product tags** (since 1.0.26): `tags` lists the kit's tags as
+ * `{ slug, name, description? }` and each product's `tags` names slugs. A product
+ * may name a tag the list does not define: it is created from its slug (the slug
+ * "family-homes" becomes the tag "Family homes"), the way kits exported before the
+ * list existed carried their tags. A slug is what WordPress makes one: lowercase
+ * letters, digits, - and _ (TAG_PATTERN).
+ *
+ * **One product in a page** (since 1.0.26): `{{kit:product_id:<key>}}` and
+ * `{{kit:product_url:<key>}}` in a pattern name a product of the kit by its key,
+ * for its booking form in a shortcode block
+ * (`<!-- wp:shortcode -->[product_page id="{{kit:product_id:studio-a}}"]<!-- /wp:shortcode -->`)
+ * or a link to it. A key the kit has no product for is an error. A kit that uses
+ * either needs `requires.lite` 1.0.26: an older importer leaves the tag names as
+ * slugs and the token empty, so it refuses such a kit by that requirement.
  *
  * No init(): InitLoader skips it.
  */
@@ -36,6 +51,12 @@ class Schema {
 	const ID_PATTERN = '/^[a-z0-9][a-z0-9-]{1,39}$/';
 
 	const KEY_PATTERN = '/^[a-z0-9][a-z0-9_-]{0,63}$/';
+
+	/** A tag slug as WordPress writes one (sanitize_title(): percent-encoded letters of other scripts included). */
+	const TAG_PATTERN = '/^[a-z0-9%_][a-z0-9%_-]{0,199}$/';
+
+	/** A product token in pattern markup; group 1 is the product key ('' when it names none). */
+	const PRODUCT_TOKEN = '/\{\{kit:product_(?:id|url)(?::([^}\s]*))?\}\}/';
 
 	/** x.y.z (the patch may carry a -pre suffix). */
 	const SEMVER_PATTERN = '/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/';
@@ -52,7 +73,7 @@ class Schema {
 	 * Every problem with a decoded kit.json, as translated sentences. Empty
 	 * means the kit can be imported (requirements are separate: see requirements()).
 	 * The checks run section by section, in this order: the kit's own fields, categories,
-	 * products, patterns, theme styling, fonts, presets and licences.
+	 * tags, products, patterns, theme styling, fonts, presets and licences.
 	 *
 	 * @param array  $data decoded kit.json
 	 * @param string $dir  the kit folder, to check that referenced files exist; '' skips that
@@ -65,6 +86,7 @@ class Schema {
 		return array_merge(
 			self::identity_errors( $data ),
 			self::category_errors( $data ),
+			self::tag_errors( $data ),
 			self::product_errors( $data, $dir ),
 			self::pattern_errors( $data, $dir ),
 			self::theme_errors( $data, $dir ),
@@ -127,6 +149,38 @@ class Schema {
 		return $e;
 	}
 
+	/** "tags": a list of { slug, name, description? }, each slug once. @return string[] */
+	private static function tag_errors( array $data ) {
+		if ( ! isset( $data['tags'] ) ) {
+			return [];
+		}
+		if ( ! is_array( $data['tags'] ) ) {
+			return [ __( '"tags" must be a list of tags.', 'sales-igniter-rentals-bookings-lite' ) ];
+		}
+		$e    = [];
+		$seen = [];
+		$n    = 0;
+		foreach ( $data['tags'] as $i => $t ) {
+			++$n;
+			if ( ! is_array( $t ) || ! self::is_tag_slug( $t['slug'] ?? null ) || ! is_string( $t['name'] ?? null ) || '' === trim( $t['name'] ) || ( isset( $t['description'] ) && ! is_string( $t['description'] ) ) ) {
+				/* translators: %d: position in the list */
+				$e[] = sprintf( __( 'Tag #%d needs a "slug" (lowercase letters, digits, - or _) and a "name".', 'sales-igniter-rentals-bookings-lite' ), self::position( $i, $n ) );
+				continue;
+			}
+			if ( isset( $seen[ $t['slug'] ] ) ) {
+				/* translators: %s: tag slug */
+				$e[] = sprintf( __( 'Two tags share the slug "%s".', 'sales-igniter-rentals-bookings-lite' ), $t['slug'] );
+			}
+			$seen[ $t['slug'] ] = true;
+		}
+		return $e;
+	}
+
+	/** A tag slug as WordPress writes one (TAG_PATTERN). */
+	public static function is_tag_slug( $slug ) {
+		return is_string( $slug ) && (bool) preg_match( self::TAG_PATTERN, $slug );
+	}
+
 	/** Every product: a unique key, then its fields and images (product_errors_for()). @return string[] */
 	private static function product_errors( array $data, $dir ) {
 		$e    = [];
@@ -167,6 +221,17 @@ class Schema {
 				$e[] = sprintf( __( 'Product "%s" lists a category that is not a slug.', 'sales-igniter-rentals-bookings-lite' ), $p['key'] );
 			}
 		}
+		if ( isset( $p['tags'] ) && ! is_array( $p['tags'] ) ) {
+			/* translators: %s: product key */
+			$e[] = sprintf( __( 'Product "%s": "tags" must be a list of tag slugs.', 'sales-igniter-rentals-bookings-lite' ), $p['key'] );
+		}
+		foreach ( (array) ( $p['tags'] ?? [] ) as $slug ) {
+			if ( ! self::is_tag_slug( $slug ) ) {
+				/* translators: %s: product key */
+				$e[] = sprintf( __( 'Product "%s" lists a tag that is not a slug (lowercase letters, digits, - or _).', 'sales-igniter-rentals-bookings-lite' ), $p['key'] );
+				break;
+			}
+		}
 		foreach ( array_merge( [ $p['image'] ?? '' ], (array) ( $p['gallery'] ?? [] ) ) as $img ) {
 			if ( '' === $img || null === $img ) {
 				continue;
@@ -182,11 +247,22 @@ class Schema {
 		return $e;
 	}
 
-	/** Every pattern: a key and an .html file under patterns/; "homepage" names one of them. @return string[] */
+	/**
+	 * Every pattern: a key and an .html file under patterns/; "homepage" names one of them.
+	 * With the folder, every product token in a pattern names a product of the kit.
+	 *
+	 * @return string[]
+	 */
 	private static function pattern_errors( array $data, $dir ) {
 		$e     = [];
 		$pkeys = [];
 		$n     = 0;
+		$products = [];
+		foreach ( (array) ( $data['products'] ?? [] ) as $p ) {
+			if ( is_array( $p ) && is_string( $p['key'] ?? null ) ) {
+				$products[ $p['key'] ] = true;
+			}
+		}
 		foreach ( (array) ( $data['patterns'] ?? [] ) as $i => $pat ) {
 			++$n;
 			if ( ! is_array( $pat ) || ! is_string( $pat['key'] ?? null ) || ! preg_match( self::KEY_PATTERN, $pat['key'] ) || ! is_string( $pat['file'] ?? null ) ) {
@@ -202,12 +278,47 @@ class Schema {
 				// an installed kit keeps its pages as .html.txt (Library::stored_name(), SEC-09)
 				/* translators: %s: pattern key */
 				$e[] = sprintf( __( 'Pattern "%s" is missing its file.', 'sales-igniter-rentals-bookings-lite' ), $pat['key'] );
+			} elseif ( $dir ) {
+				$e = array_merge( $e, self::product_token_errors( $pat['key'], self::read_pattern( $dir, $pat['file'] ), $products ) );
 			}
 		}
 		if ( ! empty( $data['homepage'] ) && ! in_array( $data['homepage'], $pkeys, true ) ) {
 			$e[] = __( '"homepage" names a pattern the theme does not have.', 'sales-igniter-rentals-bookings-lite' );
 		}
 		return $e;
+	}
+
+	/**
+	 * A pattern's product tokens that name no product of the kit.
+	 *
+	 * @param string              $key      pattern key
+	 * @param string              $markup   the pattern's markup
+	 * @param array<string,bool>  $products the kit's product keys
+	 * @return string[]
+	 */
+	public static function product_token_errors( $key, $markup, array $products ) {
+		$e = [];
+		if ( ! preg_match_all( self::PRODUCT_TOKEN, (string) $markup, $m ) ) {
+			return $e;
+		}
+		foreach ( array_unique( $m[1] ) as $product ) {
+			if ( ! isset( $products[ $product ] ) ) {
+				/* translators: 1: pattern key, 2: product key */
+				$e[] = sprintf( __( 'Pattern "%1$s" names the product "%2$s", which is not in the theme.', 'sales-igniter-rentals-bookings-lite' ), $key, $product );
+			}
+		}
+		return $e;
+	}
+
+	/** A pattern file's markup ('' when unreadable); an installed kit stores it as .html.txt. */
+	private static function read_pattern( $dir, $file ) {
+		foreach ( [ $file, Library::stored_name( $file ) ] as $rel ) {
+			$path = $dir . '/' . $rel;
+			if ( is_file( $path ) ) {
+				return (string) file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a file of the kit being checked
+			}
+		}
+		return '';
 	}
 
 	/** theme.astra / theme.block_style: a .json file in the kit. @return string[] */

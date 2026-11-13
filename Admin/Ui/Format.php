@@ -112,6 +112,68 @@ class Format {
     }
 
     /**
+     * What a booking row with no order stands for, when the plugin that wrote it names it
+     * (another plugin's stock hold, say): [ label, url, customer ], or null.
+     *
+     * @param object $booking a bookings-table row
+     * @return array{label: string, url: string, customer: string}|null
+     */
+    public static function reference( $booking ) {
+        if ( ! is_object( $booking ) || ! empty( $booking->order_id ) ) {
+            return null;
+        }
+        /**
+         * What a booking row without an order stands for in the admin lists and reports
+         * (the Bookings list's Order column, the inventory report's day list; Regular's
+         * dashboard, send and return lists and usage report). A plugin that wrote the row
+         * (a stock hold for a quote, say) may name it and link it, for the current user.
+         * Nothing in this plugin listens: with no answer the row shows as before ("—",
+         * "Manual booking"). The label and customer are printed escaped, the url through
+         * esc_url().
+         *
+         * @since 1.0.26
+         *
+         * @param array|null $reference null, or [ 'label' => string, 'url' => string (optional),
+         *                              'customer' => string (optional) ]
+         * @param object     $booking   the bookings-table row (booking_id, product_id, notes, block_by, ...)
+         */
+        $reference = apply_filters( 'sibooking_booking_reference', null, $booking );
+        if ( ! is_array( $reference ) || ! isset( $reference['label'] ) || ! is_scalar( $reference['label'] ) || '' === trim( (string) $reference['label'] ) ) {
+            return null;
+        }
+        return [
+            'label'    => (string) $reference['label'],
+            'url'      => isset( $reference['url'] ) && is_string( $reference['url'] ) ? $reference['url'] : '',
+            'customer' => isset( $reference['customer'] ) && is_scalar( $reference['customer'] ) ? (string) $reference['customer'] : '',
+        ];
+    }
+
+    /**
+     * A booking row's Order cell: its order (order()), else what it stands for
+     * (reference()), else "—".
+     *
+     * @param object $booking       a bookings-table row
+     * @param bool   $with_customer the customer's name under it
+     * @return string HTML
+     */
+    public static function bookingOrder( $booking, $with_customer = true ) {
+        if ( is_object( $booking ) && ! empty( $booking->order_id ) ) {
+            return self::order( $booking->order_id, $with_customer );
+        }
+        $reference = self::reference( $booking );
+        if ( null === $reference ) {
+            return '<span class="sib-muted">—</span>';
+        }
+        $html = '' !== $reference['url']
+            ? sprintf( '<a class="sib-order sib-reference" href="%s">%s</a>', esc_url( $reference['url'] ), esc_html( $reference['label'] ) )
+            : '<span class="sib-order sib-reference">' . esc_html( $reference['label'] ) . '</span>';
+        if ( $with_customer && '' !== $reference['customer'] ) {
+            $html .= '<span class="sib-sub">' . esc_html( $reference['customer'] ) . '</span>';
+        }
+        return $html;
+    }
+
+    /**
      * Product name linked to its edit screen. A product deleted since is named by the order
      * line it was booked as ("Harbour kayak (deleted)", W-13), not by its id: pass the row's
      * order and line when the list has them (see productName()).
@@ -234,8 +296,9 @@ class Format {
 
     /**
      * A booking's state, [ pill kind, text ]: the first state of Model\BookingStates
-     * (by priority) that applies. This plugin's come from the dates (Upcoming,
-     * In progress, Past); another plugin adds its own through `sibooking_booking_states`.
+     * (by priority) that applies. This plugin's are Released (the booking holds no stock any
+     * more, first whatever the dates, 1.0.26) and from the dates Upcoming, In progress and Past;
+     * another plugin adds its own through `sibooking_booking_states`.
      *
      * @param object $booking a bookings-table row
      * @return array{0: string, 1: string}

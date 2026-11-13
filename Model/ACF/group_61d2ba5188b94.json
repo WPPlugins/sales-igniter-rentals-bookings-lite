@@ -738,6 +738,26 @@
             "ui_off_text": ""
         },
         {
+            "key": "field_68f6a00000043",
+            "label": "Remember dates between products",
+            "name": "sibooking_remember_dates",
+            "aria-label": "",
+            "type": "true_false",
+            "instructions": "On: the dates and number of guests a shopper picks for one rental are remembered, so the next rental opens with them already picked. Off: every rental opens with nothing picked, nothing is remembered after an add to cart, and emptying the cart (or removing its last rental) forgets the dates. Dates picked in the shop-wide date widget still apply to every rental until the cart is emptied, and a link that carries dates still opens its product on them.",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "message": "",
+            "default_value": 1,
+            "ui": 1,
+            "ui_on_text": "",
+            "ui_off_text": ""
+        },
+        {
             "key": "field_62134c6499cb8",
             "label": "Date formatting",
             "name": "",

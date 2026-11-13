@@ -267,6 +267,11 @@ class Validation
     /**
      * Check that start and end date are not on a disabled date
      *
+     * A closed period given as dates only (DisabledDates::removeTimeIfFullDay() turns a whole
+     * day's 00:00-23:59 into '2026-12-25') runs to the end of its last day. Until 1.0.26 its end
+     * was read as 00:00 of that day, so a timed booking of 10:00-11:00 on a closed day was let
+     * through (only a start or end at exactly midnight was caught).
+     *
      * @param $dates
      * @param $productid
      * @param $disabledDates
@@ -279,6 +284,9 @@ class Validation
             $endDate = new Carbon($dates[1]);
             $disabledDateStart = new Carbon($disabledDate['from']);
             $disabledDateEnd = new Carbon($disabledDate['to']);
+            if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', trim( (string) $disabledDate['to'] ) ) ) {
+                $disabledDateEnd->endOfDay();
+            }
             if(
                 $startDate->between($disabledDateStart,$disabledDateEnd) ||
                     $endDate->between($disabledDateStart, $disabledDateEnd)

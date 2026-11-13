@@ -4,7 +4,7 @@ Tags: woocommerce rental, rental booking, booking calendar, equipment rental, re
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.0.25
+Stable tag: 1.0.26
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -186,8 +186,8 @@ Bugs go to the WordPress.org support forum. Feature requests go to the [feature 
 
 == Changelog ==
 
-= 1.0.25 =
-* Fix: no more errors when an order for a deleted rental comes back from Cancelled, Failed or Refunded or has its dates edited, when the shop-wide date picker gets a time it cannot read, or when you edit a page with a product grid in the block editor or a page builder. New: make products rentable in bulk, one set of dates for the whole order, Docs links with a Help entry, and a Store phone field; on PHP 8.4, amounts round as on earlier versions. [Full changelog](https://rentalbookingsoftware.com/docs/lite-changelog/)
+= 1.0.26 =
+* New: Remember dates between products (a setting), Released bookings with their own filter, Repair missing bookings, and a New booking screen that fills in from its link. Fix: an unsaved new order holds its rentals for 2 hours instead of for good; removed order lines free their dates at once; editing a booking moves only its own line; return-day stores count the same days everywhere; timed bookings on closed days are refused; exact part-hour lengths. Faster product pages. [Full changelog](https://rentalbookingsoftware.com/docs/lite-changelog/)
 
 == Upgrade Notice ==
 

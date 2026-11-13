@@ -14,7 +14,6 @@ use Sibooking\Model\Clock;
 use Sibooking\Model\DailyAvailability;
 use Sibooking\Model\DisabledDates;
 use Sibooking\Model\Guests;
-use Sibooking\Model\Pricing\ConfigFactory;
 use Sibooking\Model\Money as Settle;
 use Sibooking\Model\RentalTypes;
 use Sibooking\Model\Stay;
@@ -514,11 +513,9 @@ final class StorefrontAdapter implements Storefront {
 		if ( $query->start->hasTime() && (float) $q['hours'] < 24 ) {
 			return new Length( (int) ceil( (float) $q['hours'] ), 'hour' );
 		}
-		$days = (int) $q['days'];
-		if ( ! $query->start->hasTime() && $query->end->date > $query->start->date && ! ConfigFactory::countsReturnDay( $productId ) ) {
-			$days = $query->start->daysUntil( $query->end ); // the return day is not billed
-		}
-		return new Length( max( 1, $days ), 'day' );
+		// the quote's days are the days its price charged (Ajax\Price::quote(), B07): the return day
+		// is in them exactly when the price charged it
+		return new Length( max( 1, (int) $q['days'] ), 'day' );
 	}
 
 	/** A published, visible rental product, or the tool error that says why not. */

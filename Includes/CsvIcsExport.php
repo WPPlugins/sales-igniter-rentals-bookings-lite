@@ -101,14 +101,15 @@ class CsvIcsExport {
         $calendar->timezone($timezone);
         //$calendar->withoutTimezone();
 
-        // one entry per order, the table read a page at a time
+        // one entry per order (one per booking without an order), the table read a page at a time
         $bookings = $this->feed_bookings();
 
         $events = [];
         foreach ($bookings as $booking){
-            $order = wc_get_order($booking['order_id']);
+            $order = ! empty( $booking['order_id'] ) ? wc_get_order( $booking['order_id'] ) : false;
             $name = 'reservation';
-            $unique = $booking['booking_id'];
+            // never a bare booking id: it could be the number of an order's event
+            $unique = 'booking-' . (int) $booking['booking_id'];
             if(is_object($order)){
                 $name = $order->get_order_number() . ' ' . $order->get_formatted_billing_full_name();
                 $unique = $order->get_order_number();
@@ -172,16 +173,21 @@ class CsvIcsExport {
 
     /**
      * The feed's entries: one per order (its first booking row as an array, its lines
-     * joined in 'description'), read from the bookings table a page at a time.
+     * joined in 'description'), and one per booking without an order, read from the bookings
+     * table a page at a time. Only bookings that hold stock (a cancelled, refunded or failed
+     * order's or a released line's are left out) and that ended no more than
+     * windowDays() ago (1.0.26: until then every booking ever made, on every poll, and every
+     * booking without an order merged into one event).
      *
      * @param int $afterId start after this booking id (0: the whole table)
-     * @return array[] order id => entry
+     * @return array[] order id (or 'booking-<id>') => entry
      */
     public function feed_bookings( $afterId = 0 ) {
         $combined = [];
         $after    = (int) $afterId;
+        $from     = \Sibooking\Model\Clock::now()->subDays( self::windowDays() )->format( 'Y-m-d 00:00:00' );
         do {
-            $page = $this->bookings->bookingsAfter( $after, $this->pageSize );
+            $page = $this->bookings->bookingsAfter( $after, $this->pageSize, $from );
             if ( $page ) {
                 $after    = (int) end( $page )->booking_id;
                 $combined = $this->combine_bookings( $page, $combined );
@@ -191,20 +197,39 @@ class CsvIcsExport {
     }
 
     /**
-     * Booking rows combined per order id, the order's lines joined in 'description'.
+     * How many days back the feed reaches: bookings that ended earlier are left out.
+     *
+     * @return int
+     */
+    public static function windowDays() {
+        /**
+         * How many days back the bookings calendar feed (.ics) reaches: bookings that ended
+         * earlier are not in it. Every booking still to come is.
+         *
+         * @since 1.0.26
+         *
+         * @param int $days 30
+         */
+        return max( 0, (int) apply_filters( 'sibooking_ics_feed_days_back', 30 ) );
+    }
+
+    /**
+     * Booking rows combined per order id, the order's lines joined in 'description'. A booking
+     * without an order is an entry of its own (until 1.0.26 they all merged into one).
      *
      * @param object[] $bookings
      * @param array[]  $combined_bookings entries so far (a page continues the last one)
-     * @return array[] order id => entry
+     * @return array[] order id (or 'booking-<id>') => entry
      */
     public function combine_bookings( $bookings, array $combined_bookings = [] ){
         foreach ( $bookings as $booking ) {
             $line = $booking->quantity . ' x ' . $this->product_name( (int) $booking->product_id );
-            if ( ! isset( $combined_bookings[ $booking->order_id ] ) ) {
-                $combined_bookings[ $booking->order_id ]                = (array) $booking;
-                $combined_bookings[ $booking->order_id ]['description'] = $line;
+            $key  = (int) $booking->order_id > 0 ? (int) $booking->order_id : 'booking-' . (int) $booking->booking_id;
+            if ( ! isset( $combined_bookings[ $key ] ) ) {
+                $combined_bookings[ $key ]                = (array) $booking;
+                $combined_bookings[ $key ]['description'] = $line;
             } else {
-                $combined_bookings[ $booking->order_id ]['description'] .= "\n" . $line;
+                $combined_bookings[ $key ]['description'] .= "\n" . $line;
             }
         }
         return $combined_bookings;

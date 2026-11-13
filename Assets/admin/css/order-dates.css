@@ -115,6 +115,10 @@
 .sib-od-cal .flatpickr-day.sib-od-full.selected,.sib-od-cal .flatpickr-day.sib-od-full.selected:hover{background:var(--sib-accent);border-color:var(--sib-accent);color:#fff;text-decoration:none;box-shadow:0 0 0 2px var(--sib-crit)}
 .sib-od-cal .flatpickr-day.sib-od-closed.selected,.sib-od-cal .flatpickr-day.sib-od-closed.selected:hover{background:var(--sib-accent);border-color:var(--sib-accent);color:#fff;text-decoration:none}
 .sib-od-clash{font-size:11.5px;color:var(--sib-crit);background:var(--sib-crit-bg);border:1px solid var(--sib-crit-line);border-radius:7px;padding:2px 8px}
+/* an unsaved order's line: held until when, or no longer held (Includes\DraftHold) */
+.sib-od-hold{font-size:11.5px;border-radius:7px;padding-block:2px;padding-inline:8px;border:1px solid transparent}
+.sib-od-hold--held{color:var(--sib-util-3);background:var(--sib-util-1)}
+.sib-od-hold--released{color:var(--sib-warn);background:var(--sib-surface);border-color:#EAD9A9;font-weight:600}
 .sib-od-warn{margin:0 0 8px;padding:8px 12px;border-radius:7px;background:var(--sib-warn-bg);border:1px solid #EAD9A9;color:var(--sib-warn)}
 .sib-od-warn p{margin:0 0 6px}
 .sib-od-warn b{color:var(--sib-crit)}

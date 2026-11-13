@@ -94,10 +94,18 @@ class InventoryReport {
                 }
             }
 
+            // a row with no order may be another plugin's: its name and link (Format::reference())
+            $reference = \Sibooking\Admin\Ui\Format::reference($booking);
+            if ($reference) {
+                $customername = '' !== $reference['customer'] ? $reference['customer'] : $reference['label'];
+            }
+
             $rows[] = [
                 'customer' => $customername,
                 'order_id' => !empty($booking->order_id) ? (int) $booking->order_id : null,
                 'order_url' => $orderurl,
+                'reference' => $reference ? $reference['label'] : '',
+                'reference_url' => $reference ? esc_url_raw($reference['url']) : '',
                 'is_subscription' => $issubscription,
                 'is_renewal' => $isrenewal,
                 'quantity' => (int) $booking->quantity,

@@ -95,6 +95,12 @@ class CalendarReport {
 
         // group by same dates and same order id
         foreach($bookings as $booking){
+            // a booking that no longer holds stock (cancelled, refunded or failed order, a line
+            // taken off its order or released from Rentals > Bookings) is not on the calendar:
+            // until 1.0.26 it showed as a live booking here (the Out / In view never counted it)
+            if ( \Sibooking\Model\BookingStates::isReleased( $booking ) ) {
+                continue;
+            }
             $test = '';
             $customername = '';
             // a booking whose product post has since gone still has to render

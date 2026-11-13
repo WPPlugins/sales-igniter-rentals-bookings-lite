@@ -6,11 +6,11 @@ namespace Sibooking\Vendor\SalesIgniter\RentalMcp;
 
 /**
  * Package identity. VERSION follows the git tag (no "v" prefix); CONTRACT is the tool contract revision every
- * platform serves (spec/tools/*.json, `x-rental-mcp.contract`).
+ * platform serves (the spec files under spec/, `x-rental-mcp.contract`).
  */
 final class Package
 {
-    public const VERSION = '0.1.0';
+    public const VERSION = '0.5.0';
     public const CONTRACT = 1;
 
     /** Protocol versions answered, newest first. The first is the modern (2026-07-28) revision. */

@@ -50,6 +50,12 @@ class AdminOrder {
      * alert), unless an override already recorded that row at those dates and quantity.
      */
     public function save_booking_after_order_update($orderid,$items = null){
+        // Lite 1.0.26: Create on an unsaved order whose hold ran out (Includes\DraftHold) puts the dates
+        // its lines kept aside back first; they are checked and booked below as lines added here are.
+        $draft = wc_get_order( $orderid );
+        if ( $draft && DraftHold::creating( $draft ) ) {
+            DraftHold::restore( $draft );
+        }
         $before = \Sibooking\Model\Overbooking::liveRows( (int) $orderid );
         // Lite 1.0.22, the overbook gap: someone who may not overbook (Rentals > Settings > "Who can
         // overbook") never books a new line over the stock with Create / Update. Its units are checked
@@ -89,7 +95,8 @@ class AdminOrder {
     }
 
     /**
-     * The new rental lines (dates, no booking row yet) the stock cannot cover now, in the order's line
+     * The new rental lines (dates, no booking row yet, or only the row an unsaved order let go of when
+     * its hold ran out: Includes\DraftHold) the stock cannot cover now, in the order's line
      * order, each counted with the lines before it: their dates are kept aside on the line as a proposal
      * (Model\Overbooking::PROPOSED_*, what "Add item(s)" does when the unit is short at that moment), so
      * the save books nothing over the stock and nothing is flagged. A kit's part held back holds back the
@@ -105,10 +112,12 @@ class AdminOrder {
                 || \Sibooking\Model\KitTypes::isContainer( $item->get_product() ) ) {
                 continue;
             }
-            if ( $this->bookings->getBookingByOrderItemId( $order->get_id(), $item->get_id() )
-                || $this->bookings->getUnclaimedBookingByOrderIdandProductId( $order->get_id(), $item->get_product_id() ) ) {
+            $row = $this->bookings->getBookingByOrderItemId( $order->get_id(), $item->get_id() )
+                ?: $this->bookings->getUnclaimedBookingByOrderIdandProductId( $order->get_id(), $item->get_product_id() );
+            if ( $row && ! DraftHold::released( $item, $row ) ) {
                 continue; // booked already: a save never takes a booking back
             }
+            // (a row an unsaved order let go of when its hold ran out holds nothing: the line is checked as a new one)
             $kit          = \Sibooking\Model\KitLines::of( $order, $item );
             $lines[ $id ] = [ $item, $kit ? (int) $kit->lines()[0]->get_id() : 0 ];
         }

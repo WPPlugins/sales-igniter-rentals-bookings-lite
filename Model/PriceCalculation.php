@@ -86,12 +86,33 @@ class PriceCalculation {
 
         $remainingDateInterval = (new Carbon($startdate))->diffAsCarbonInterval(new Carbon($enddate));
 
-        $price = intval($productPriceArray['fixed']);
+        $price = self::fixedFee($productPriceArray['fixed'] ?? null);
         if($remainingDateInterval->totalHours > 0){
             $price = $price + $this->calculateRegularPriceRule($remainingDateInterval,$productPriceArray);
         }
 
         return $price;
+    }
+
+    /**
+     * The fixed fee as an amount, cents and all: a fee of 25.50 is 25.50. Until 1.0.26 the
+     * legacy path read it with intval() and a 25.50 fee charged 25. Nothing else changes: a
+     * blank fee (null, '', never saved) is 0, and a value that is not a plain number reads as
+     * the number it starts with, as intval() read it, now with its decimals.
+     *
+     * @param mixed $value the `fixed` rate
+     * @return float|int
+     * @deprecated legacy pricing: use the unified engine; kept for debugging client price complaints. Runs only while "Use legacy pricing (deprecated)" is on (Model\Pricing\Unified::legacy()).
+     */
+    private static function fixedFee($value) {
+        if (is_int($value) || is_float($value)) {
+            return $value;
+        }
+        $value = is_scalar($value) ? trim((string) $value) : '';
+        if (is_numeric($value)) {
+            return (float) $value;
+        }
+        return preg_match('/^[+-]?(\d+(\.\d*)?|\.\d+)/', $value, $m) ? (float) $m[0] : 0;
     }
 
     /**

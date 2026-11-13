@@ -174,12 +174,12 @@ class Inventory
      * @return int|array|null
      */
     public function getBookedQty($productid, $startDate = '', $endDate = '', $excludingBookingIds = [], $inventoryArray = null, $inventoryArrayStartIndex = null, $returnInventoryArrayStartIndex = null){
-        $product = wc_get_product($productid);
-        // a booking row can outlive its product (deleted since): nothing of it is left to rent,
-        // as getMaxQty() says
-        $maxQty = $product ? $product->get_stock_quantity() : 0;
+        // The product's stock is only the answer without dates or for a window that cannot be
+        // read, so the product is loaded only then: a calendar or a tour checks hundreds of
+        // windows in a row, and loading the product for each was most of their time (~1,500
+        // product loads on a daily tour's page, speed audit 2026-11-12).
         if ($startDate === '' || $endDate === '') {
-            return intval($maxQty);
+            return intval(self::stockOf($productid));
         }
         try {
             $window = new Period($startDate, $endDate);
@@ -190,7 +190,7 @@ class Inventory
                 'end'        => (string) $endDate,
                 'error'      => $e->getMessage(),
             ]);
-            return $maxQty;
+            return self::stockOf($productid);
         }
 
         $intervals = $inventoryArray ?? (new InventoryArray())->getInventoryArrayForProductId($productid, $startDate, $endDate, $excludingBookingIds);
@@ -206,6 +206,19 @@ class Inventory
             return [$bookedQty, $inventoryArrayStartIndex];
         }
         return intval($bookedQty);
+    }
+
+    /**
+     * getBookedQty()'s answer when it has no window to measure: the product's stock. A booking
+     * row can outlive its product (deleted since): nothing of it is left to rent, as getMaxQty()
+     * says.
+     *
+     * @param int|string $productid
+     * @return int|float|null
+     */
+    private static function stockOf($productid) {
+        $product = wc_get_product($productid);
+        return $product ? $product->get_stock_quantity() : 0;
     }
 
     /**

@@ -16,6 +16,30 @@ class Order {
     /** @var bool bookIfFree() is writing: a row over the stock is let go, not reported */
     private $holding = false;
 
+    /** @var int[] the rows the last save_booking_after_order( ..., 'heal' ) wrote */
+    private $healed = [];
+
+    /**
+     * Orders a checkout is placing in this request (note_placing()): by order id, and by object for
+     * a classic checkout's new order, which has no id until its first save.
+     *
+     * @var array<int,true>
+     */
+    private static $placing = [];
+
+    /** @var \WeakMap<\WC_Order, true>|null */
+    private static $placingOrders = null;
+
+    /** @var bool a heal is writing (its own saves do not heal again) */
+    private static $healing = false;
+
+    /**
+     * Orders saved in this request that heal() looks at when the request ends (flushHeals()).
+     *
+     * @var array<int,true>
+     */
+    private static $healQueue = [];
+
     public function __construct(){
         $this->buffer = new \Sibooking\Model\Buffer();
         $this->bookings = new \Sibooking\Model\Bookings();
@@ -38,6 +62,8 @@ class Order {
         // an order whose rentals clashed with another order's at the moment of writing (a
         // true race, CHK-01 step 3) goes on hold instead of processing when it is paid
         add_filter( 'woocommerce_payment_complete_order_status', [$this, 'hold_clashed_order'], 20, 3 );
+        // lines staff delete on the order screen let go of their rows at once (release_removed_lines())
+        add_action( 'woocommerce_ajax_order_items_removed', [$this, 'release_removed_lines'], 20, 4 );
         // release / re-reserve when the order's status changes, drop the rows when the order is gone.
         // Hooked on the save, not only on woocommerce_order_status_changed: WooCommerce runs the
         // transition emails first and abandons the remaining transition hooks if one of them
@@ -49,6 +75,13 @@ class Order {
         add_action('woocommerce_untrash_order', [$this, 'restore_bookings_for_order'], 10, 1);
         add_action('woocommerce_before_delete_order', [$this, 'delete_bookings_for_order'], 10, 1);
         add_action('before_delete_post', [$this, 'delete_bookings_for_order_post'], 10, 2);
+        // a live order saved with a rental line that has no booking row at all (an order another
+        // plugin or an import wrote, a booking the database refused) gets one (heal_saved_order());
+        // an order a checkout is placing is left to the checkout, which books it itself (MVP-11)
+        add_action('woocommerce_checkout_create_order', [$this, 'note_placing'], 1, 1);
+        add_action('woocommerce_store_api_checkout_update_order_meta', [$this, 'note_placing'], 1, 1);
+        add_action('woocommerce_store_api_checkout_update_order_from_request', [$this, 'note_placing'], 1, 1);
+        add_action('woocommerce_after_order_object_save', [$this, 'heal_saved_order'], 30, 1);
         // the admin order screen prints every line meta key WooCommerce is not told to hide
         add_filter('woocommerce_hidden_order_itemmeta', [$this, 'hide_line_meta']);
     }
@@ -69,7 +102,8 @@ class Order {
      * the nights of a stay. Under unified pricing a line also carries the engine's snapshot of
      * its price (`_sibooking_price`, Model\Pricing\Unified::SNAPSHOT_META). A line added on the
      * order screen with dates the stock could not cover keeps them aside (Model\Overbooking::
-     * PROPOSED_*), shown by the rental editor.
+     * PROPOSED_*), shown by the rental editor; so does a line of an unsaved order whose hold ran
+     * out, marked (Includes\DraftHold::LINE_META).
      */
     const HIDDEN_LINE_META = [
         self::NIGHTLY_META,
@@ -78,6 +112,7 @@ class Order {
         \Sibooking\Model\Overbooking::PROPOSED_FROM,
         \Sibooking\Model\Overbooking::PROPOSED_TO,
         \Sibooking\Model\Overbooking::PROPOSED_WHY,
+        DraftHold::LINE_META,
     ];
 
     /**
@@ -240,6 +275,237 @@ class Order {
         $this->sync_bookings_with_order_status($id, $from, $order->get_status(), $order);
     }
 
+    /**
+     * A checkout is placing this order (the classic checkout's woocommerce_checkout_create_order,
+     * before the order's first save; the Store API's draft and request hooks, before it goes to
+     * pending): the checkout books it through its own hook, under the locks, and refuses a lost
+     * last unit before payment (MVP-11). The heal must not write its rows first.
+     *
+     * @param \WC_Order $order
+     */
+    public function note_placing( $order ) {
+        if ( ! $order instanceof \WC_Order ) {
+            return;
+        }
+        if ( null === self::$placingOrders ) {
+            self::$placingOrders = new \WeakMap();
+        }
+        self::$placingOrders[ $order ] = true;
+        if ( $order->get_id() ) {
+            self::$placing[ (int) $order->get_id() ] = true;
+        }
+    }
+
+    /** Whether a checkout is placing this order in this request (note_placing()). */
+    private static function placing( \WC_Order $order ) {
+        if ( null !== self::$placingOrders && isset( self::$placingOrders[ $order ] ) ) {
+            if ( $order->get_id() ) {
+                // later copies of the order in this request (a gateway's) are known by id
+                self::$placing[ (int) $order->get_id() ] = true;
+            }
+            return true;
+        }
+        return $order->get_id() && isset( self::$placing[ (int) $order->get_id() ] );
+    }
+
+    /**
+     * woocommerce_after_order_object_save, 30: a saved order is looked at when the request ends
+     * (flushHeals(), on shutdown), and heal() books its rental lines that have no booking row (item
+     * 12 of the 2026-11-12 review). At the end, not on the save: code that makes an order and then
+     * books it itself (a waitlist hold that keeps a unit aside only if it is free, a quote turned
+     * into an order, a renewal that moves the first order's booking on) has done so by then, and a
+     * checkout has booked its order through its own hook. Not an order a checkout is placing
+     * (note_placing()); heal() leaves drafts and released statuses alone.
+     *
+     * @param \WC_Order $order
+     */
+    public function heal_saved_order( $order ) {
+        if ( self::$healing || ! $order instanceof \WC_Order || ! $order->get_id() || self::placing( $order ) ) {
+            return;
+        }
+        if ( ! self::$healQueue ) {
+            add_action( 'shutdown', [ __CLASS__, 'flushHeals' ], 1 );
+        }
+        self::$healQueue[ (int) $order->get_id() ] = true;
+    }
+
+    /**
+     * shutdown, 1: heal() the orders saved in this request (heal_saved_order()), as they are now.
+     *
+     * @return int rows written
+     */
+    public static function flushHeals() {
+        $queue           = array_keys( self::$healQueue );
+        self::$healQueue = [];
+        remove_action( 'shutdown', [ __CLASS__, 'flushHeals' ], 1 );
+        $written = 0;
+        $heal    = null;
+        foreach ( $queue as $orderId ) {
+            if ( isset( self::$placing[ $orderId ] ) ) {
+                continue;
+            }
+            $order = wc_get_order( $orderId );
+            if ( ! $order instanceof \WC_Order ) {
+                continue; // deleted meanwhile (a waitlist hold that found no free unit)
+            }
+            $heal     = $heal ? $heal : new self();
+            $written += $heal->heal( $order );
+        }
+        return $written;
+    }
+
+    /**
+     * Write the booking rows an order's rental lines are missing: lines with rental dates that have
+     * no row at all (an order another plugin or an import wrote with the dates on its lines, a
+     * row the database refused, DATA-04) while the order holds its units. Through
+     * save_booking_after_order( ..., 'heal' ): the pools' locks, each line checked again under them.
+     *
+     * Never for a released status or a draft; never a second row for a line: a row in any state
+     * counts, so a booking released from Rentals > Bookings stays released. Only lines that need
+     * one (lineNeedsBooking()). A healed row over the stock is recorded (Model\Overbooking::HEALED),
+     * the order is not refused or put on hold here.
+     *
+     * @param \WC_Order $order
+     * @return int rows written
+     */
+    public function heal( \WC_Order $order ) {
+        $status = (string) $order->get_status();
+        if ( in_array( $status, $this->released_statuses(), true ) || in_array( $status, array_merge( DraftHold::DRAFTS, [ 'checkout-draft', 'trash' ] ), true ) ) {
+            return 0;
+        }
+        if ( ! $this->missingLines( $order ) ) {
+            return 0;
+        }
+        self::$healing = true;
+        $this->healed  = [];
+        try {
+            $this->save_booking_after_order( $order->get_id(), 'heal' );
+        } finally {
+            self::$healing = false;
+        }
+        return count( $this->healed );
+    }
+
+    /**
+     * The order's lines that need a booking row and have none (no row of their own in any state,
+     * and no row of the order written before rows carried their line, for their product).
+     *
+     * @param \WC_Order $order
+     * @return \WC_Order_Item_Product[]
+     */
+    private function missingLines( \WC_Order $order ) {
+        $candidates = [];
+        foreach ( $order->get_items( 'line_item' ) as $item ) {
+            if ( $item instanceof \WC_Order_Item_Product && '' !== (string) $item->get_meta( 'sibooking-from' ) ) {
+                $candidates[] = $item;
+            }
+        }
+        if ( ! $candidates ) {
+            return [];
+        }
+        $items       = [];
+        $unclaimed   = [];
+        foreach ( (array) $this->bookings->getBookingByOrderId( (int) $order->get_id() ) as $row ) {
+            if ( (int) $row->item_id > 0 ) {
+                $items[ (int) $row->item_id ] = true;
+            } else {
+                $unclaimed[ (int) $row->product_id ] = true;
+            }
+        }
+        $out = [];
+        foreach ( $candidates as $item ) {
+            if ( isset( $items[ (int) $item->get_id() ] ) || isset( $unclaimed[ (int) $item->get_product_id() ] ) ) {
+                continue;
+            }
+            if ( self::lineNeedsBooking( $item, $order ) ) {
+                $out[] = $item;
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Whether an order line with rental dates needs a booking row of its own: what the heal on save,
+     * Rentals > Bookings' "Repair missing bookings" and WooCommerce > Status ("Rental order lines
+     * without a booking row") agree on. Not a kit's container (its parts are lines of their own),
+     * not a product that is gone or no longer a rental, not a purchase line, not a rental that has
+     * been over for more than Diagnostics::LOOKBACK_DAYS (nothing left to hold), and not a line
+     * whose dates the same customer's booking on another order already holds for the product (a
+     * renewal or a copy of that order: booking it again would hold the units twice).
+     *
+     * @param \WC_Order_Item_Product $item
+     * @param \WC_Order              $order
+     * @return bool
+     */
+    public static function lineNeedsBooking( $item, $order ) {
+        $needs = false;
+        if ( $item instanceof \WC_Order_Item_Product && $order instanceof \WC_Order && $item->is_type( 'line_item' ) ) {
+            // real dates only: a line an import wrote with dates the database cannot store would
+            // fail its insert (and say so on the order) at every save
+            $from    = \Sibooking\Model\SqlDate::value( (string) $item->get_meta( 'sibooking-from' ) );
+            $to      = \Sibooking\Model\SqlDate::value( (string) $item->get_meta( 'sibooking-to' ) );
+            $product = $item->get_product();
+            $since   = gmdate( 'Y-m-d', strtotime( \Sibooking\Model\Clock::todayString() . ' -' . Diagnostics::LOOKBACK_DAYS . ' days' ) );
+            $needs   = null !== $from && null !== $to && $from <= $to
+                && substr( $to, 0, 10 ) >= $since
+                && $product
+                && ! \Sibooking\Model\KitTypes::isContainer( $product )
+                && sibooking_is_booking( wc_get_product( $item->get_product_id() ) )
+                && ! $item->get_meta( '_sibooking-isbookingpurchase' )
+                && ! self::heldByCustomer( $item, $order, $from, $to );
+        }
+        /**
+         * Whether an order line with rental dates needs a booking row of its own when its order is
+         * saved without one: the heal on save, Rentals > Bookings' "Repair missing bookings" and
+         * the WooCommerce > Status count follow the answer. A plugin whose lines hold their dates
+         * through another booking row (a renewal that moves the first order's booking on) answers
+         * false for them.
+         *
+         * @since 1.0.26
+         *
+         * @param bool                   $needs the base plugin's answer
+         * @param \WC_Order_Item_Product $item
+         * @param \WC_Order              $order
+         */
+        return (bool) apply_filters( 'sibooking_line_needs_booking', $needs, $item, $order );
+    }
+
+    /**
+     * Whether the order's customer already holds this product over (or right up to) the line's
+     * dates through a live booking of another order: a renewal order whose line carries the period
+     * it pays for, or a copy of an order, while the first order's booking holds the units.
+     *
+     * @param \WC_Order_Item_Product $item
+     * @param \WC_Order              $order
+     * @param string                 $from
+     * @param string                 $to
+     * @return bool
+     */
+    private static function heldByCustomer( $item, $order, $from, $to ) {
+        $customer = (int) $order->get_customer_id();
+        $email    = strtolower( trim( (string) $order->get_billing_email() ) );
+        if ( ! $customer && '' === $email ) {
+            return false;
+        }
+        $seen = [];
+        foreach ( (array) ( new \Sibooking\Model\Bookings() )->getBookingsForProductInRange( (int) $item->get_product_id(), $from, $to ) as $row ) {
+            $other = (int) $row->order_id;
+            if ( $other <= 0 || $other === (int) $order->get_id() || isset( $seen[ $other ] ) || count( $seen ) >= 20 ) {
+                continue;
+            }
+            $seen[ $other ] = true;
+            $theirs         = wc_get_order( $other );
+            if ( ! $theirs instanceof \WC_Order ) {
+                continue;
+            }
+            if ( ( $customer && (int) $theirs->get_customer_id() === $customer )
+                || ( '' !== $email && strtolower( trim( (string) $theirs->get_billing_email() ) ) === $email ) ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public function release_bookings_for_order($order_id) {
         $this->bookings->setBookedByOrderId($order_id, 0);
     }
@@ -359,8 +625,11 @@ class Order {
      * cancels the checkout's own object when one is handed in (the Store API's, the classic
      * checkout's), the one WooCommerce saves again afterwards.
      *
+     * 'heal' (heal()) writes only the rows of lines that have none and need one (lineNeedsBooking()),
+     * checked again under the locks; a healed row over the stock is recorded, never refused.
+     *
      * @param int|\WC_Order $order_id
-     * @param string        $newOrUpdate 'new' | 'update'
+     * @param string        $newOrUpdate 'new' | 'update' | 'heal'
      * @throws \Exception when a checkout is refused (a RouteException in the Store API)
      */
     public function save_booking_after_order($order_id,$newOrUpdate = 'new'){
@@ -370,8 +639,10 @@ class Order {
         if ( ! $order ) {
             return;
         }
-        $order_items = $order->get_items();
-        if ( ! $order_items ) {
+        // An order with no line left goes on: its rows are released below, as a removed line's are
+        // (until 1.0.26 it returned here and every row kept holding the stock). Not on a failed read.
+        $order_items = $this->linesOf( $order );
+        if ( null === $order_items ) {
             return;
         }
 
@@ -383,13 +654,17 @@ class Order {
             if ( \Sibooking\Model\KitTypes::isContainer( $order_item->get_product() ) ) {
                 continue; // a kit's rentable parts are lines of their own (Model\KitTypes)
             }
+            if ( 'heal' === $newOrUpdate && ! self::lineNeedsBooking( $order_item, $order ) ) {
+                continue;
+            }
             $lines[] = $order_item;
         }
 
         // Rows of lines that are no longer on the order. WooCommerce re-creates every line
         // (new item ids) when a customer retries a failed or pending order, so the first
         // attempt's rows stayed and the customer's units were held twice; an admin removing
-        // a line left its row too. Released, not deleted: send / return history keeps its row.
+        // a line left its row too, and one removing every line (or a REST edit that did) left
+        // all of them. Released, not deleted: send / return history keeps its row.
         $this->releaseRowsOfRemovedLines( $order );
 
         if ( ! $lines ) {
@@ -412,6 +687,7 @@ class Order {
         $locks   = self::lockProducts( $productIds );
         $written = 0;
         $refused = [];
+        $healed  = [];
         try {
             foreach ( $lines as $order_item ) {
                 // check for existing booking for this order line
@@ -443,7 +719,14 @@ class Order {
                 // the start tells a date-only rental's end whether its return day is held (Model\Buffer)
                 $endDateWithBuffer = $this->buffer->calculateBufferAfterEndDate($order_item->get_product_id(),$endDate, $stayContext + [ 'start' => $order_item->get_meta('sibooking-from') ]);
 
-                $this->saveOrUpdateBookings($order_item,$startDateWithBuffer,$endDateWithBuffer,$newOrUpdate);
+                if ( 'heal' === $newOrUpdate ) {
+                    $bookingId = $this->insertLineBooking( $order_item, $startDateWithBuffer, $endDateWithBuffer );
+                    if ( $bookingId > 0 ) {
+                        $healed[ $bookingId ] = $order_item;
+                    }
+                } else {
+                    $this->saveOrUpdateBookings($order_item,$startDateWithBuffer,$endDateWithBuffer,$newOrUpdate);
+                }
                 $written++;
 
                 // The bookings row saved above is the reservation. Availability is built
@@ -461,11 +744,45 @@ class Order {
                     $this->checkForClash( $order, $clashes );
                 }
             }
+            // counted under the same locks: the healed rows over the stock (Model\Overbooking::overRows())
+            $over = [];
+            if ( $healed ) {
+                $rows = array_values( array_filter( array_map( [ $this->bookings, 'getBookingById' ], array_keys( $healed ) ) ) );
+                $over = $rows ? \Sibooking\Model\Overbooking::overRows( $order, $rows ) : [];
+            }
         } finally {
             self::unlockProducts( $locks );
         }
         if ( $refused ) {
             $this->refuseCheckout( $order, $refused, $own );
+        }
+        if ( $healed ) {
+            $this->healed = array_keys( $healed );
+            $this->noteHealed( $order, $healed, $over );
+        }
+    }
+
+    /**
+     * The trail of a heal: a private order note naming each line that got its booking row, a log
+     * line, and for rows over the stock the double-booking record (Model\Overbooking::HEALED: the
+     * order is listed in WooCommerce > Status, an admin alert, and on hold when it is paid).
+     *
+     * @param \WC_Order                                $order
+     * @param array<int, \WC_Order_Item_Product>        $healed booking id => line
+     * @param array[]                                  $over   Model\Overbooking::overRows()
+     */
+    private function noteHealed( \WC_Order $order, array $healed, array $over ) {
+        $lines = [];
+        foreach ( $healed as $item ) {
+            $useTime = \Sibooking\Model\RentalTypes::usesTime( \Sibooking\Model\RentalTypes::of( (int) $item->get_product_id() ) );
+            /* translators: 1: product name, 2: quantity, 3: the rental period */
+            $lines[] = sprintf( __( '%1$s × %2$d, %3$s', 'sales-igniter-rentals-bookings-lite' ), $item->get_name(), (int) $item->get_quantity(), \Sibooking\Model\Overbooking::period( (string) $item->get_meta( 'sibooking-from' ), (string) $item->get_meta( 'sibooking-to' ), $useTime ) );
+        }
+        /* translators: %s: the lines, e.g. "Kayak × 1, Fri 20 Nov → Sun 22 Nov" */
+        $order->add_order_note( sprintf( __( 'Booking added for %s: the line had no booking, so its units were free for other orders (an order made outside the checkout, imported, or a booking the database refused).', 'sales-igniter-rentals-bookings-lite' ), implode( '; ', $lines ) ) );
+        Log::info( 'Booked order lines that had no booking row', [ 'order' => (int) $order->get_id(), 'bookings' => array_keys( $healed ) ] );
+        if ( $over ) {
+            \Sibooking\Model\Overbooking::record( $order, \Sibooking\Model\Overbooking::HEALED, $over, get_current_user_id() );
         }
     }
 
@@ -872,7 +1189,74 @@ class Order {
     }
 
     /**
+     * woocommerce_ajax_order_items_removed, 20: staff deleted lines on the order screen (the items
+     * box's delete button, or its bulk "Delete selected row(s)"). WooCommerce deletes them at once and
+     * saves only the totals, so nothing reached save_booking_after_order() until the order's next
+     * Update: their rows kept holding the stock meanwhile, all of the order's when every line went.
+     *
+     * Only the rows of the lines this request deleted are released (is_booked 0, delete_status 1,
+     * through Bookings::update(), as Includes\DraftHold releases), and only rows that still hold
+     * (delete_status 0: a row an unsaved order's hold already let go of is left as it is). A deleted
+     * line with no row (not a rental) changes nothing. The next save finds nothing more to release.
+     * WooCommerce names only the last line it deleted; the request lists them all, read after its
+     * nonce and capability are checked again here.
+     *
+     * @param int                  $itemId       the last line deleted
+     * @param \WC_Order_Item|false $item
+     * @param mixed                $changedStock
+     * @param mixed                $order        the order, read again after the deletion
+     * @return int rows released
+     */
+    public function release_removed_lines( $itemId = 0, $item = false, $changedStock = false, $order = false ) {
+        if ( ! $order instanceof \WC_Order ) {
+            return 0;
+        }
+        $deleted = [ (int) $itemId ];
+        if ( wp_doing_ajax() && false !== check_ajax_referer( 'order-item', 'security', false ) && current_user_can( 'edit_shop_orders' ) && isset( $_POST['order_item_ids'] ) ) {
+            $deleted = array_merge( $deleted, array_map( 'absint', (array) wp_unslash( $_POST['order_item_ids'] ) ) );
+        }
+        // a line still on the order was not deleted, whatever the request said
+        $deleted = array_diff( array_filter( array_unique( $deleted ) ), array_map( 'intval', array_keys( $order->get_items( 'line_item' ) ) ) );
+        if ( ! $deleted ) {
+            return 0;
+        }
+        $released = [];
+        foreach ( (array) $this->bookings->getBookingByOrderId( (int) $order->get_id() ) as $row ) {
+            if ( 0 === (int) $row->delete_status && in_array( (int) $row->item_id, $deleted, true )
+                && $this->bookings->update( (int) $row->booking_id, [ 'is_booked' => 0, 'delete_status' => 1 ] ) ) {
+                $released[] = (int) $row->booking_id;
+            }
+        }
+        if ( $released ) {
+            Log::info( 'Released booking rows of lines deleted on the order screen', [ 'order' => (int) $order->get_id(), 'bookings' => $released ] );
+        }
+        return count( $released );
+    }
+
+    /**
+     * The order's lines, or null when the database refused to read them. WooCommerce answers a
+     * refused read with no lines, and an order that only seems empty must not release its rows:
+     * an empty answer from a read that ran just now with the database's error is a failed read
+     * (logged once, Model\DbRead).
+     *
+     * @param \WC_Order $order
+     * @return \WC_Order_Item[]|null
+     */
+    private function linesOf( \WC_Order $order ) {
+        global $wpdb;
+        $queries = (int) $wpdb->num_queries;
+        $items   = $order->get_items();
+        if ( ! $items && (int) $wpdb->num_queries > $queries && '' !== (string) $wpdb->last_error ) {
+            \Sibooking\Model\DbRead::checked( 'Order::linesOf', $items );
+            return null;
+        }
+        return $items;
+    }
+
+    /**
      * Release the rows of lines that are no longer on the order (see save_booking_after_order()).
+     * With no line left that is every row of the order's lines; a row written without a line
+     * (item_id 0: a booking written for the order without a line of its own) is never touched.
      *
      * @param \WC_Order $order
      * @return int rows released
@@ -938,6 +1322,8 @@ class Order {
     /**
      * A new booking row for the line. When the database refuses it the order and the admin
      * are told (reportFailedBooking()).
+     *
+     * @return int the new row's id, 0 when the database refused it
      */
     private function insertLineBooking($order_item, $startDateWithBuffer, $endDateWithBuffer) {
         $item = [
@@ -983,7 +1369,7 @@ class Order {
             // could be sold again. Say so on the order and to the admin (DATA-04);
             // Bookings::insert() has already logged the database's error.
             $this->reportFailedBooking($order_item);
-            return;
+            return 0;
         }
         /**
          * A line's booking row has been written (inserted, or re-saved by an order
@@ -997,6 +1383,7 @@ class Order {
          * @param string                      $mode 'new' | 'update'
          */
         do_action('sibooking_booking_saved', $bookingId, $order_item, 'new');
+        return (int) $bookingId;
     }
 
     /**
@@ -1016,6 +1403,12 @@ class Order {
             // the rule the row's dates were written under (Model\Stay)
             'nightly'                    => self::lineNightly( $order_item ) ? 1 : 0,
         ];
+        // a row an unsaved order let go of when its hold ran out (Includes\DraftHold) counts again
+        $order = $order_item->get_order();
+        if ( DraftHold::revives( $order, $order_item ) ) {
+            $changes['delete_status'] = 0;
+            $changes['is_booked']     = in_array( $order->get_status(), $this->released_statuses(), true ) ? 0 : 1;
+        }
         /**
          * This filter is documented in insertLineBooking().
          *

@@ -7,7 +7,8 @@ namespace Sibooking\Vendor\SalesIgniter\RentalMcp\Spec;
 use Sibooking\Vendor\SalesIgniter\RentalMcp\Support\Json;
 
 /**
- * The tool contract: every spec in spec/tools/, in a fixed order (name order, so `tools/list` is deterministic).
+ * The tool contract, in a fixed order (name order, so `tools/list` is deterministic): every spec in this copy's
+ * spec/ folders, plus any folder added with withDirectory().
  */
 final class Catalog
 {
@@ -26,7 +27,7 @@ final class Catalog
     }
 
     /**
-     * The package's own contract.
+     * The package's own contract: spec/tools/ and any other folder under spec/ in this copy.
      */
     public static function default(): self
     {
@@ -34,7 +35,23 @@ final class Catalog
         if ($cache instanceof self) {
             return $cache;
         }
-        return $cache = self::fromDirectory(dirname(__DIR__, 2) . '/spec/tools');
+        $catalog = self::fromDirectory(dirname(__DIR__, 2) . '/spec/tools');
+        $more = glob(dirname(__DIR__, 2) . '/spec/*', GLOB_ONLYDIR) ?: [];
+        sort($more, SORT_STRING);
+        foreach ($more as $dir) {
+            if (basename($dir) !== 'tools') {
+                $catalog = $catalog->withDirectory($dir);
+            }
+        }
+        return $cache = $catalog;
+    }
+
+    /**
+     * This contract plus every spec in another folder (a later spec with the same name wins).
+     */
+    public function withDirectory(string $dir): self
+    {
+        return new self([...array_values($this->tools), ...self::fromDirectory($dir)->all()]);
     }
 
     public static function fromDirectory(string $dir): self

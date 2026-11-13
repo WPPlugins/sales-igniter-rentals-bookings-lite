@@ -47,19 +47,26 @@ class Bookings {
 
     /**
      * One page of booking rows in id order, for a reader that walks the whole table
-     * without holding all of it at once (the ICS feed).
+     * without holding all of it at once (the ICS feed). With $endsFrom (1.0.26), only the rows
+     * that hold stock (is_booked 1, delete_status 0) and end on or after that moment: the feed
+     * read every row ever written, released ones included, on every poll.
      *
-     * @param int $afterId the last booking_id of the previous page (0 for the first)
-     * @param int $limit   rows per page
+     * @param int         $afterId  the last booking_id of the previous page (0 for the first)
+     * @param int         $limit    rows per page
+     * @param string|null $endsFrom 'Y-m-d H:i:s' site time, or null for every row
      * @return object[]
      */
-    public function bookingsAfter( $afterId, $limit = 500 ) {
+    public function bookingsAfter( $afterId, $limit = 500, $endsFrom = null ) {
         global $wpdb;
+        // switched off with a real datetime (MySQL 8 refuses '' against a datetime column, SqlDate)
+        $window = null === $endsFrom ? [ 0, SqlDate::OFF ] : [ 1, SqlDate::value( (string) $endsFrom ) ?? SqlDate::OFF ];
         // Own table, prepared, not cached (see the note at the top of this class).
         return (array) \Sibooking\Model\DbRead::checked( 'Bookings::bookingsAfter', $wpdb->get_results( $wpdb->prepare(
-            'SELECT * FROM %i WHERE booking_id > %d ORDER BY booking_id ASC LIMIT %d',
+            'SELECT * FROM %i WHERE booking_id > %d AND ( %d = 0 OR ( is_booked = 1 AND delete_status = 0 AND end_datetime >= %s ) ) ORDER BY booking_id ASC LIMIT %d',
             $this->table(),
             max( 0, (int) $afterId ),
+            $window[0],
+            $window[1],
             max( 1, (int) $limit )
         ) ) );
     }
@@ -292,7 +299,8 @@ class Bookings {
      * The one query behind getBookings(), getBookingsCount(), query() and
      * ordersInRange(). Every filter is always in the SQL and is switched off by its
      * value (see filterValues()), so the statement itself never changes shape. A state
-     * filter (Model\BookingStates::filter()) is its dates test plus its booking-id lists.
+     * filter (Model\BookingStates::filter()) is its dates test, its booked test (whether the
+     * booking holds stock, 1.0.26) plus its booking-id lists.
      *
      * @param string $what rows | count | orders | order_count
      * @param array  $args number, offset, orderby, order, s, state, product_id,
@@ -323,6 +331,7 @@ class Bookings {
                   WHERE ( %s = \'\' OR b.order_id LIKE %s OR p.post_title LIKE %s OR b.notes LIKE %s )
                     AND ( %s = \'\'
                        OR ( ( %d = 0 OR ( %d = 1 AND b.start_datetime >= %s ) OR ( %d = 2 AND b.start_datetime < %s AND b.end_datetime >= %s ) OR ( %d = 3 AND b.end_datetime < %s ) )
+                            AND ( %d = 0 OR ( %d = 1 AND b.is_booked = 1 AND b.delete_status = 0 ) OR ( %d = 2 AND ( b.is_booked = 0 OR b.delete_status = 1 ) ) )
                             AND ( %d = 0 OR b.booking_id IN (' . implode( ',', array_fill( 0, count( $st['in'][1] ), '%d' ) ) . ') )
                             AND ( %d = 0 OR b.booking_id NOT IN (' . implode( ',', array_fill( 0, count( $st['not_in'][1] ), '%d' ) ) . ') ) )
                        OR ( %d = 1 AND b.booking_id IN (' . implode( ',', array_fill( 0, count( $st['or_in'][1] ), '%d' ) ) . ') ) )
@@ -344,6 +353,7 @@ class Bookings {
                   WHERE ( %s = \'\' OR b.order_id LIKE %s OR p.post_title LIKE %s OR b.notes LIKE %s )
                     AND ( %s = \'\'
                        OR ( ( %d = 0 OR ( %d = 1 AND b.start_datetime >= %s ) OR ( %d = 2 AND b.start_datetime < %s AND b.end_datetime >= %s ) OR ( %d = 3 AND b.end_datetime < %s ) )
+                            AND ( %d = 0 OR ( %d = 1 AND b.is_booked = 1 AND b.delete_status = 0 ) OR ( %d = 2 AND ( b.is_booked = 0 OR b.delete_status = 1 ) ) )
                             AND ( %d = 0 OR b.booking_id IN (' . implode( ',', array_fill( 0, count( $st['in'][1] ), '%d' ) ) . ') )
                             AND ( %d = 0 OR b.booking_id NOT IN (' . implode( ',', array_fill( 0, count( $st['not_in'][1] ), '%d' ) ) . ') ) )
                        OR ( %d = 1 AND b.booking_id IN (' . implode( ',', array_fill( 0, count( $st['or_in'][1] ), '%d' ) ) . ') ) )
@@ -365,6 +375,7 @@ class Bookings {
                   WHERE ( %s = \'\' OR b.order_id LIKE %s OR p.post_title LIKE %s OR b.notes LIKE %s )
                     AND ( %s = \'\'
                        OR ( ( %d = 0 OR ( %d = 1 AND b.start_datetime >= %s ) OR ( %d = 2 AND b.start_datetime < %s AND b.end_datetime >= %s ) OR ( %d = 3 AND b.end_datetime < %s ) )
+                            AND ( %d = 0 OR ( %d = 1 AND b.is_booked = 1 AND b.delete_status = 0 ) OR ( %d = 2 AND ( b.is_booked = 0 OR b.delete_status = 1 ) ) )
                             AND ( %d = 0 OR b.booking_id IN (' . implode( ',', array_fill( 0, count( $st['in'][1] ), '%d' ) ) . ') )
                             AND ( %d = 0 OR b.booking_id NOT IN (' . implode( ',', array_fill( 0, count( $st['not_in'][1] ), '%d' ) ) . ') ) )
                        OR ( %d = 1 AND b.booking_id IN (' . implode( ',', array_fill( 0, count( $st['or_in'][1] ), '%d' ) ) . ') ) )
@@ -391,6 +402,7 @@ class Bookings {
               WHERE ( %s = \'\' OR b.order_id LIKE %s OR p.post_title LIKE %s OR b.notes LIKE %s )
                 AND ( %s = \'\'
                    OR ( ( %d = 0 OR ( %d = 1 AND b.start_datetime >= %s ) OR ( %d = 2 AND b.start_datetime < %s AND b.end_datetime >= %s ) OR ( %d = 3 AND b.end_datetime < %s ) )
+                        AND ( %d = 0 OR ( %d = 1 AND b.is_booked = 1 AND b.delete_status = 0 ) OR ( %d = 2 AND ( b.is_booked = 0 OR b.delete_status = 1 ) ) )
                         AND ( %d = 0 OR b.booking_id IN (' . implode( ',', array_fill( 0, count( $st['in'][1] ), '%d' ) ) . ') )
                         AND ( %d = 0 OR b.booking_id NOT IN (' . implode( ',', array_fill( 0, count( $st['not_in'][1] ), '%d' ) ) . ') ) )
                    OR ( %d = 1 AND b.booking_id IN (' . implode( ',', array_fill( 0, count( $st['or_in'][1] ), '%d' ) ) . ') ) )
@@ -487,6 +499,7 @@ class Bookings {
         return array_merge( [
             $search, $like, $like, $like,
             $st['state'], $st['dates'], $st['dates'], $now, $st['dates'], $now, $now, $st['dates'], $now,
+            $st['booked'], $st['booked'], $st['booked'],
         ], [ $st['in'][0] ], $st['in'][1], [ $st['not_in'][0] ], $st['not_in'][1], [ $st['or_in'][0] ], $st['or_in'][1], [
             $pid, $pid,
             $oid, $oid,
@@ -817,6 +830,25 @@ class Bookings {
         // Own table, prepared, not cached (see the note at the top of this class).
         $wpdb->delete($this->table(), ['order_id' => (int) $orderid, 'product_id' => (int) $productid], ['%d', '%d']);
         ResponseCache::bump('inventory');
+    }
+
+    /**
+     * Release one booking row: it stays (its order's send / return history keeps it) but stops
+     * holding stock, the way a line removed from its order is released (`is_booked = 0`,
+     * `delete_status = 1`; availability reads only `is_booked = 1 AND delete_status = 0`). Its order
+     * going live again later does not bring it back: `delete_status` stays 1.
+     *
+     * @since 1.0.26
+     *
+     * @param int $id the booking
+     * @return bool false when the row is missing, already released or the database refused it
+     */
+    public function release($id){
+        $row = $this->getBookingById((int) $id);
+        if (!$row || (int) $row->delete_status === 1) {
+            return false;
+        }
+        return $this->update((int) $id, ['is_booked' => 0, 'delete_status' => 1]);
     }
 
     public function delete($id){

@@ -149,6 +149,9 @@
 form.cart .single_add_to_cart_button.button:focus-visible { outline: 2px solid var(--sib-accent); outline-offset: 2px; }
 .sib-fp .flatpickr-day.today { border-color: transparent; }
 .sib-fp .flatpickr-day.today::after { content: ""; position: absolute; bottom: 4px; width: 4px; height: 4px; border-radius: 50%; background: var(--sib-accent); }
+/* today with a units-left pill: the number, the price and the pill fill the cell and the dot sat on the
+   pill's text, so it moves to the cell's top corner */
+.sib-fp .flatpickr-day.today:has(.sib-left)::after { bottom: auto; top: 4px; inset-inline-end: 4px; }
 .sib-fp .flatpickr-day.today:hover, .sib-fp .flatpickr-day.today:focus { background: var(--sib-ground); color: var(--sib-ink); }
 .sib-fp .flatpickr-day.selected, .sib-fp .flatpickr-day.selected:hover, .sib-fp .flatpickr-day.selected:focus,
 .sib-fp .flatpickr-day.sib-range-start, .sib-fp .flatpickr-day.sib-range-end { background: var(--sib-accent); border-color: var(--sib-accent); color: #fff; }

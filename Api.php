@@ -332,6 +332,94 @@ final class Api {
         return Includes\DatesCart::rentalWindow( $from, $to, $fromTime, $toTime );
     }
 
+    /* ---------------------------------------------------------- cart lines */
+
+    /**
+     * Run $add -- an add to WC()->cart through any product type's own API (WC()->cart->add_to_cart(), a
+     * Product Bundles or Composite Products cart API, Bundles & Composites' Api::addToCart()) -- with this plugin
+     * reading these rental fields as if the product page had posted them: the same parsing, validation,
+     * availability check and line meta as the product page and the Store API (Includes\DatesCart). For code that
+     * builds a cart outside the storefront, such as the Rental Counter's register carts. The fields are forgotten
+     * afterwards, whatever $add does.
+     *
+     * WC_Cart::add_to_cart() does not run WooCommerce's add-to-cart checks: the dates, closed days and stock are
+     * checked on `woocommerce_add_to_cart_validation`, which the product form and the Store API's add-item apply
+     * first. $add must apply it too before it adds (addRentalToCart() does).
+     *
+     * @since api 1 (Lite 1.0.26)
+     * @param array    $input    the product page's form names: sibooking-from, sibooking-to (Y-m-d),
+     *                           sibooking-from-time, sibooking-to-time (HH:mm), isbookingpurchase, and the party
+     *                           (sibooking-guests, sibooking-adults, ...); underscores are accepted for hyphens
+     * @param int      $quantity the quantity being added (a party in "each guest takes a place" mode books its
+     *                           seats: pass rentalQuantity()'s answer)
+     * @param callable $add
+     * @return mixed what $add returns
+     */
+    public static function withRentalInput( array $input, $quantity, callable $add ) {
+        return Includes\DatesCart::withInput( $input, $quantity, $add );
+    }
+
+    /**
+     * The quantity to add for a rental line: the quantity asked for, or, for a party whose guests each take a place,
+     * the seats that party books (what the Store API's add-item does before WooCommerce checks the stock).
+     *
+     * @since api 1 (Lite 1.0.26)
+     * @param int   $productId
+     * @param array $input    as withRentalInput()
+     * @param int   $quantity
+     * @return int
+     */
+    public static function rentalQuantity( $productId, array $input, $quantity = 1 ) {
+        return Includes\DatesCart::quantityFor( (int) $productId, $input, $quantity );
+    }
+
+    /**
+     * Add a rental to WC()->cart for these dates, priced and checked as the product page would: WooCommerce's
+     * add-to-cart checks (`woocommerce_add_to_cart_validation`: dates, closed days, stock) run first, as on the product
+     * form and the Store API's add-item.
+     *
+     * @since api 1 (Lite 1.0.26)
+     * @param int    $productId the product (a variable rental's parent; the variation in $extra)
+     * @param string $from      Y-m-d
+     * @param string $to        Y-m-d
+     * @param string $fromTime  HH:mm or ''
+     * @param string $toTime    HH:mm or ''
+     * @param int    $quantity
+     * @param array  $extra     variation_id, variation (attribute => value), guests (type => count),
+     *                          cart_item_data
+     * @return string|false the cart item key; false with a WooCommerce notice saying why
+     */
+    public static function addRentalToCart( $productId, $from, $to, $fromTime = '', $toTime = '', $quantity = 1, array $extra = [] ) {
+        $input = [ 'sibooking-from' => (string) $from, 'sibooking-to' => (string) $to ];
+        if ( '' !== (string) $fromTime ) {
+            $input['sibooking-from-time'] = (string) $fromTime;
+        }
+        if ( '' !== (string) $toTime ) {
+            $input['sibooking-to-time'] = (string) $toTime;
+        }
+        foreach ( (array) ( $extra['guests'] ?? [] ) as $type => $count ) {
+            $input[ Guests::PREFIX . sanitize_key( (string) $type ) ] = (string) absint( $count );
+        }
+        $quantity = self::rentalQuantity( $productId, $input, $quantity );
+        return self::withRentalInput( $input, $quantity, static function () use ( $productId, $quantity, $extra ) {
+            if ( ! function_exists( 'WC' ) || ! WC()->cart ) {
+                return false;
+            }
+            $variationId = (int) ( $extra['variation_id'] ?? 0 );
+            $variation   = (array) ( $extra['variation'] ?? [] );
+            $itemData    = (array) ( $extra['cart_item_data'] ?? [] );
+            try {
+                if ( ! apply_filters( 'woocommerce_add_to_cart_validation', true, (int) $productId, $quantity, $variationId, $variation, $itemData ) ) { // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce core filter, run on purpose as the product form does.
+                    return false;
+                }
+                return WC()->cart->add_to_cart( (int) $productId, $quantity, $variationId, $variation, $itemData );
+            } catch ( \Exception $e ) {
+                wc_add_notice( $e->getMessage(), 'error' );
+                return false;
+            }
+        } );
+    }
+
     /** @since api 1 (Lite 1.0.13) @return int the longest rental a public price request prices, in days (filter sibooking_quote_max_days) */
     public static function quoteMaxDays() {
         return Ajax\Price::maxDays();
@@ -388,7 +476,80 @@ final class Api {
         return [ 'ok' => ! $result->isError, 'result' => $result->structured, 'error' => $error, 'text' => $result->text() ];
     }
 
+    /**
+     * Whether a rental product's price may be shown in one place on the storefront: the
+     * answer of `sibooking_price_visible`, which this plugin's own price outputs (the
+     * headline, the booking bar's total, the calendar's day prices, the Buy view) ask.
+     *
+     * @since api 1 (Lite 1.0.26)
+     * @param int    $productId a product or variation id
+     * @param string $context   headline | booking_bar | calendar | purchase
+     * @return bool
+     */
+    public static function priceVisible( $productId, $context = Includes\Price::SHOWN_HEADLINE ) {
+        return Includes\Price::visible( $productId, $context );
+    }
+
+    /**
+     * Remember rental dates for the current visitor, as an add to cart does: the date
+     * picker on a product page then opens on them, and an add to cart from a shop page
+     * uses them. Starts the visitor's session (its cookie) when there is none. The dates
+     * count as the shopper's own choice (a date search, a quote line being changed): they
+     * are used also while the store does not remember dates between products, until the
+     * cart is emptied (see remembersBetweenProducts()).
+     *
+     * @since api 1 (Lite 1.0.26)
+     * @param string $from a start as the cart stores it: Y-m-d or Y-m-d H:i[:s] (store time)
+     * @param string $to   an end the same way (Y-m-d 00:00:00 for a later day, Y-m-d 23:59:00 for the start's day)
+     * @return bool false for values that are not dates, an end before the start, or no session
+     */
+    public static function rememberDates( $from, $to ) {
+        return Includes\DatesCart::remember( $from, $to );
+    }
+
+    /**
+     * Whether the store remembers a shopper's choices between products (Rentals > Settings >
+     * Bookings, "Remember dates between products", on by default). Off: product pages open
+     * with nothing picked, nothing is remembered after an add to cart, and an emptied cart (or
+     * one that lost its last rental line) forgets the dates and the party. An add-on that
+     * remembers something of its own with them (a postcode, say) follows the same rule and
+     * clears it on `sibooking_remembered_dates_cleared`.
+     *
+     * @since api 1 (Lite 1.0.26)
+     * @return bool
+     */
+    public static function remembersBetweenProducts() {
+        return Model\RememberDates::enabled();
+    }
+
+    /**
+     * Whether the visitor's session dates (`fromdate` / `todate`) may pre-fill this product or
+     * be used where no dates were posted: always while the store remembers dates between
+     * products; otherwise only dates the shopper chose for this visit (the shop-wide widget, a
+     * date search, rememberDates(); a dated link only on its own product).
+     *
+     * @since api 1 (Lite 1.0.26)
+     * @param int $productId a product or variation; 0 for the whole shop (a listing, a widget)
+     * @return bool
+     */
+    public static function rememberedDatesUsable( $productId = 0 ) {
+        return Model\RememberDates::usable( $productId );
+    }
+
     /* ------------------------------------------------------------- bookings */
+
+    /**
+     * What a booking row without an order stands for, as the plugin that wrote it names it
+     * through `sibooking_booking_reference` (the admin lists' Order cell and the reports
+     * use it): [ label, url, customer ], or null.
+     *
+     * @since api 1 (Lite 1.0.26)
+     * @param object $booking a bookings-table row
+     * @return array{label: string, url: string, customer: string}|null
+     */
+    public static function bookingReference( $booking ) {
+        return Admin\Ui\Format::reference( $booking );
+    }
 
     /** @since api 1 @return object|null one booking row */
     public static function booking( $bookingId ) {
@@ -1141,5 +1302,68 @@ final class Api {
      */
     public static function navTabsShown() {
         return \Sibooking\Admin\Nav\Nav::drew_tabs();
+    }
+
+    /* ------------------------------------------------------ swap an item */
+
+    /**
+     * What a booked line could be swapped to (the order screen's "Swap item" list, Model\ItemSwap): the line, then
+     * groups of products and variations with the units each has free for the line's dates.
+     *
+     * @since api 1 (1.0.26)
+     * @param \WC_Order|int $order
+     * @param int           $itemId the order's rental line
+     * @param string        $search product name or SKU, '' for the suggestions
+     * @return array|\WP_Error line, groups (key, label, items)
+     */
+    public static function swapCandidates( $order, $itemId, $search = '' ) {
+        $line = self::swapLine( $order, $itemId );
+        if ( is_wp_error( $line ) ) {
+            return $line;
+        }
+        $can = Model\ItemSwap::swappable( $line[0], $line[1] );
+        return is_wp_error( $can ) ? $can : ( new Model\ItemSwap() )->candidates( $line[0], $line[1], (string) $search );
+    }
+
+    /**
+     * What swapping a line to another product or variation means, nothing written: ok, the shortfall, the rules it
+     * breaks, the units out with the customer, the price for the same dates (total, line_total, diff).
+     *
+     * @since api 1 (1.0.26)
+     * @param \WC_Order|int $order
+     * @param int           $itemId
+     * @param int           $targetId the product or variation to swap to
+     * @return array|\WP_Error Model\ItemSwap::check()
+     */
+    public static function swapCheck( $order, $itemId, $targetId ) {
+        $line = self::swapLine( $order, $itemId );
+        return is_wp_error( $line ) ? $line : ( new Model\ItemSwap() )->check( $line[0], $line[1], (int) $targetId );
+    }
+
+    /**
+     * Swap a booked line to another product or variation for the same dates, as the order screen's "Swap item" does
+     * (the booking rows move with it; units out come back first through the add-on that records returns).
+     *
+     * @since api 1 (1.0.26)
+     * @param \WC_Order|int $order
+     * @param int           $itemId
+     * @param int           $targetId
+     * @param array         $opts override, reprice, notify, return, user (Model\ItemSwap::swap())
+     * @return array|\WP_Error swapped, repriced, line_total, order_total, booking_ids, name, ...
+     */
+    public static function swapItem( $order, $itemId, $targetId, array $opts = [] ) {
+        $line = self::swapLine( $order, $itemId );
+        return is_wp_error( $line ) ? $line : ( new Model\ItemSwap() )->swap( $line[0], $line[1], (int) $targetId, $opts );
+    }
+
+    /** @return array{0:\WC_Order,1:\WC_Order_Item_Product}|\WP_Error the order and its line */
+    private static function swapLine( $order, $itemId ) {
+        $order = $order instanceof \WC_Order ? $order : wc_get_order( (int) $order );
+        // get_item() loads any order's line by id, so the line must also say it belongs to this order
+        $item  = $order instanceof \WC_Order ? $order->get_item( (int) $itemId ) : null;
+        if ( ! $item instanceof \WC_Order_Item_Product || (int) $item->get_order_id() !== (int) $order->get_id() ) {
+            return new \WP_Error( 'sibooking_swap_line', __( 'That line is not part of this order.', 'sales-igniter-rentals-bookings-lite' ) );
+        }
+        return [ $order, $item ];
     }
 }

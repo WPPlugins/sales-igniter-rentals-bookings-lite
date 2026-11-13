@@ -4,6 +4,7 @@ namespace Sibooking\Model\Kits;
 
 use Sibooking\Model\Money;
 use Sibooking\Model\PriceTypes;
+use Sibooking\Model\RentalTypes;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -20,11 +21,13 @@ if ( ! defined( 'ABSPATH' ) ) {
  *               "sibooking_daily_price": "40",
  *               "sibooking_buffer_after_booking_group": { "sibooking_buffer_after_booking": "1", … } }
  *
- * A setting this site has no field for is left out. One kind is translated
- * instead: price points (a rental period with its price, stored by a pricing
- * type another plugin registers) become this site's own daily or hourly rate
- * when that pricing type is not registered here, so an imported product is never
- * priced at nothing.
+ * A setting this site has no field for is left out. Two kinds are translated
+ * instead: a rental type the Rental Type field does not offer here becomes the
+ * nearest one it does (rental_type_here()), so the product edit screen shows it
+ * and saving the product keeps it; and price points (a rental period with its
+ * price, stored by a pricing type another plugin registers) become this site's
+ * own daily or hourly rate when that pricing type is not registered here, so an
+ * imported product is never priced at nothing.
  *
  * No init(): InitLoader skips it.
  */
@@ -38,6 +41,9 @@ class RentalFields {
 
 	/** Field types that carry no value. */
 	const LAYOUT_TYPES = [ 'tab', 'accordion', 'message' ];
+
+	/** The Rental Type select (its choices: the rental types this site books by). */
+	const RENTAL_TYPE = 'sibooking_rental_type';
 
 	/**
 	 * The rental fields this site knows, name => ACF field array.
@@ -109,8 +115,10 @@ class RentalFields {
 
 	/**
 	 * Write rental settings onto a product. Unknown names (a field this site
-	 * does not have) are skipped and returned; price points of a pricing type this
-	 * site does not register become its daily / hourly rate (points_to_rates()).
+	 * does not have) are skipped and returned; a rental type the Rental Type field
+	 * does not offer becomes the nearest one it does (rental_type_here()); price
+	 * points of a pricing type this site does not register become its daily /
+	 * hourly rate (points_to_rates(), from the rental type as written).
 	 *
 	 * @param int   $post_id
 	 * @param array $values name => value, as export() produces
@@ -120,7 +128,11 @@ class RentalFields {
 	public static function import( $post_id, array $values, array $opts = [] ) {
 		$fields  = self::fields();
 		$skipped = [];
-		foreach ( $values as $name => $value ) {
+		$here    = $values;
+		if ( isset( $here[ self::RENTAL_TYPE ] ) ) {
+			$here[ self::RENTAL_TYPE ] = self::rental_type_here( $here[ self::RENTAL_TYPE ], $fields );
+		}
+		foreach ( $here as $name => $value ) {
 			if ( ! isset( $fields[ $name ] ) || ! self::allowed( $name, $opts ) ) {
 				if ( self::meaningful( $value ) ) {
 					$skipped[] = (string) $name;
@@ -130,7 +142,7 @@ class RentalFields {
 			update_field( $fields[ $name ]['key'], self::normalise( $value, $fields[ $name ] ), $post_id );
 		}
 
-		$rates = self::points_to_rates( $values, $fields );
+		$rates = self::points_to_rates( $here, $fields );
 		if ( $rates ) {
 			foreach ( [ 'fixed' => 'sibooking_fixed_price', 'hourly' => 'sibooking_hourly_price', 'daily' => 'sibooking_daily_price' ] as $k => $name ) {
 				if ( isset( $fields[ $name ] ) ) {
@@ -155,6 +167,33 @@ class RentalFields {
 	}
 
 	/**
+	 * The rental type to write for a kit's value: the value itself when this site's
+	 * Rental Type field offers it (its choices), else the nearest type the field
+	 * offers, the way RentalTypes::of() books a type that is not registered: by date
+	 * and time when the name says it uses the time of day ("datetimefixed" becomes
+	 * "datetime"), else by date ("datefixed" and "fixeddate" become "date"). A site
+	 * whose field offers the value (a plugin registered that type) keeps it as it is;
+	 * so does a value when the field, or the nearest type, is not here.
+	 *
+	 * @param mixed $type   the kit's `sibooking_rental_type`
+	 * @param array $fields this site's rental fields (fields())
+	 * @return mixed
+	 */
+	public static function rental_type_here( $type, array $fields ) {
+		$choices = $fields[ self::RENTAL_TYPE ]['choices'] ?? null;
+		if ( ! is_string( $type ) || '' === $type || ! is_array( $choices ) || ! $choices || isset( $choices[ $type ] ) ) {
+			return $type;
+		}
+		$nearest = self::names_a_time( $type ) ? RentalTypes::DATETIME : RentalTypes::DATE;
+		return isset( $choices[ $nearest ] ) ? $nearest : $type;
+	}
+
+	/** A rental type whose name says the customer picks a time of day ("datetime", "datetimefixed"). */
+	private static function names_a_time( $type ) {
+		return false !== strpos( (string) $type, 'time' );
+	}
+
+	/**
 	 * The daily and hourly rates for a kit product priced by price points
 	 * (`sibooking_price_type` names a pricing type this site does not register, and
 	 * `sibooking_advanced_price` lists periods with their price). Null when the
@@ -163,7 +202,9 @@ class RentalFields {
 	 * Per unit, never cheaper than a point charged for its own period: the hourly
 	 * rate from the shortest point under a day, the daily rate from the shortest
 	 * point of a day or more (for a date-only product, a point under a day sets the
-	 * daily rate when there is nothing longer). "2 hours $24, 1 day $55" becomes
+	 * daily rate when there is nothing longer). A product is timed when its rental
+	 * type names a time of day ("datetime", or "datetimefixed" before import()
+	 * writes this site's nearest type). "2 hours $24, 1 day $55" becomes
 	 * $12 an hour and $55 a day; "1 week $349" becomes $49.86 a day.
 	 *
 	 * @param array $values the kit's rental settings
@@ -197,7 +238,7 @@ class RentalFields {
 		if ( ! $hour && ! $day ) {
 			return null;
 		}
-		$timed  = in_array( (string) ( $values['sibooking_rental_type'] ?? '' ), [ 'datetime' ], true );
+		$timed  = self::names_a_time( $values[ self::RENTAL_TYPE ] ?? '' );
 		$hourly = $hour ? round( Money::settle( $hour['price'] / ( $hour['minutes'] / 60 ) ), 2 ) : null;
 		$daily  = $day ? round( Money::settle( $day['price'] / ( $day['minutes'] / 1440 ) ), 2 ) : null;
 		if ( ! $timed ) {

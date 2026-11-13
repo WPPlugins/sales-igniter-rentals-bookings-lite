@@ -411,7 +411,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 rows.forEach((row) => {
                     const sub = row.is_subscription ? (row.is_renewal ? t.yesRenewal : t.yes) : t.no;
                     html += '<tr><td>' + esc(row.customer) + '</td>' +
-                        '<td>' + (row.order_id && row.order_url ? '<a class="sib-mono" target="_blank" href="' + esc(row.order_url) + '">#' + esc(row.order_id) + '</a>' : '—') + '</td>' +
+                        '<td>' + (row.order_id && row.order_url ? '<a class="sib-mono" target="_blank" href="' + esc(row.order_url) + '">#' + esc(row.order_id) + '</a>'
+                            : row.reference ? (row.reference_url ? '<a class="sib-reference" href="' + esc(row.reference_url) + '">' + esc(row.reference) + '</a>' : esc(row.reference))
+                            : '—') + '</td>' +
                         (withSub ? '<td class="sib-muted">' + esc(sub) + '</td>' : '') +
                         '<td class="sib-mono">' + esc(row.quantity) + '</td>' +
                         '<td class="sib-mono">' + esc(row.start) + '<span class="sib-buf">' + esc(t.buffer) + ' ' + esc(row.start_with_buffer) + '</span></td>' +

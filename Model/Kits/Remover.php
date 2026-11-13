@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * the kit's values. Everything else stays and is reported.
  *
  * Also kept whatever its state: a product with orders or bookings, an image
- * something outside the kit uses, and a category that still has products.
+ * something outside the kit uses, and a category or tag that still has products.
  *
  * No init(): InitLoader skips it.
  */
@@ -39,6 +39,7 @@ class Remover {
 		$this->products();
 		$this->images();
 		$this->categories();
+		$this->tags();
 
 		// settings the kit replaced
 		if ( ! empty( $state['applied']['presets'] ) ) {
@@ -98,7 +99,7 @@ class Remover {
 		}
 
 		// forget the import only when nothing of it is left
-		if ( ! Tracker::posts( $id ) && ! Tracker::terms( $id ) ) {
+		if ( ! Tracker::posts( $id ) && ! Tracker::terms( $id ) && ! Tracker::terms( $id, 'product_tag' ) ) {
 			Library::forget( $id );
 		} else {
 			$state['applied'] = [];
@@ -225,6 +226,29 @@ class Remover {
 			}
 			wp_delete_term( $tid, 'product_cat' );
 			$this->report->add( Report::REMOVED, 'category', $term->name );
+		}
+	}
+
+	/** The kit's product tags: each goes when unedited and no product (in any status, trashed included) has it. */
+	private function tags() {
+		foreach ( Tracker::terms( $this->kit_id, 'product_tag' ) as $tid ) {
+			$term = get_term( $tid, 'product_tag' );
+			if ( ! $term || is_wp_error( $term ) ) {
+				continue;
+			}
+			if ( ! Tracker::term_unedited( $tid ) ) {
+				$this->report->add( Report::KEPT, 'tag', $term->name, __( 'Edited since the import', 'sales-igniter-rentals-bookings-lite' ) );
+				continue;
+			}
+			// the term's own relationships: any product in any status, a trashed one too (the kit's own
+			// products are deleted for good above, so theirs are gone)
+			$left = get_objects_in_term( $tid, 'product_tag' );
+			if ( is_wp_error( $left ) || $left ) {
+				$this->report->add( Report::KEPT, 'tag', $term->name, __( 'It still has products', 'sales-igniter-rentals-bookings-lite' ) );
+				continue;
+			}
+			wp_delete_term( $tid, 'product_tag' );
+			$this->report->add( Report::REMOVED, 'tag', $term->name );
 		}
 	}
 

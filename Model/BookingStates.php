@@ -11,11 +11,16 @@ if ( ! defined( 'ABSPATH' ) ) {
  * plugin's screen that lists bookings, through Admin\Ui\Format::booking_state()), the
  * list's filters and its legend, and the marks on the Bookings Calendar.
  *
- * This plugin's states come from the dates alone:
+ * This plugin's states come from the dates, except the first:
  *
+ *   released  no longer holds stock: its order was cancelled, refunded or failed, or its
+ *             line was taken off the order or released from Rentals > Bookings
+ *             (is_booked 0 or delete_status 1)   filter "Released" (1.0.26)
  *   upcoming  starts later                       filter "Upcoming"
  *   out       started and not ended ("In progress") filter "Out"
  *   past      ended                               no filter
+ *
+ * Until 1.0.26 a released booking showed "Upcoming" and was listed under Upcoming / Out.
  *
  * A plugin that knows more about a rental adds states of its own, or changes these,
  * through `sibooking_booking_states` (the same registry pattern as the rental types
@@ -33,6 +38,9 @@ if ( ! defined( 'ABSPATH' ) ) {
  *   dates    string    which bookings the filter lists by their dates: any | upcoming
  *                      (starts at or after now) | current (started, not ended) | past
  *                      (ended)
+ *   booked   string    which bookings the filter lists by whether they hold stock: any
+ *                      (default) | live (is_booked 1 and delete_status 0) | released
+ *                      (the others); since 1.0.26
  *   ids      callable|null ( string $now ): array, narrowing the filter by booking id
  *                      ($now is 'Y-m-d H:i:s' site time): `in` (only these), `not_in`
  *                      (none of these), `or_in` (these as well, whatever their dates)
@@ -54,6 +62,22 @@ final class BookingStates {
 
 	/** dates => the code filtered() switches on */
 	const DATES = [ 'any' => 0, 'upcoming' => 1, 'current' => 2, 'past' => 3 ];
+
+	/** booked => the code filtered() switches on */
+	const BOOKED = [ 'any' => 0, 'live' => 1, 'released' => 2 ];
+
+	/**
+	 * Whether a booking no longer holds stock: its order is in a released status (is_booked 0),
+	 * or its line was taken off the order or released by hand (delete_status 1). A row without
+	 * those columns counts as live.
+	 *
+	 * @param object $booking a bookings-table row
+	 * @return bool
+	 */
+	public static function isReleased( $booking ) {
+		return ( isset( $booking->is_booked ) && 0 === (int) $booking->is_booked )
+			|| ( isset( $booking->delete_status ) && 1 === (int) $booking->delete_status );
+	}
 
 	/**
 	 * Every state, in the registry's order (the list's filters and legend read in it).
@@ -86,6 +110,11 @@ final class BookingStates {
 				$out[ $key ] = self::entry( $key, $def );
 			}
 		}
+		// Released is the last filter of the list (its pill comes first by priority): the
+		// other plugins' filters keep their places after Upcoming and Out
+		$released = $out['released'];
+		unset( $out['released'] );
+		$out['released'] = $released;
 		return $out;
 	}
 
@@ -96,6 +125,19 @@ final class BookingStates {
 	 */
 	public static function own() {
 		return [
+			// first in priority, whatever the dates: a released booking is never "Upcoming" (and
+			// last of the list's filters, see all())
+			'released' => [
+				'label'    => __( 'Released', 'sales-igniter-rentals-bookings-lite' ),
+				'pill'     => 'done',
+				'priority' => -10,
+				'match'    => static function ( $booking ) {
+					return self::isReleased( $booking ) ? __( 'Released', 'sales-igniter-rentals-bookings-lite' ) : null;
+				},
+				'tab'      => true,
+				'dates'    => 'any',
+				'booked'   => 'released',
+			],
 			'upcoming' => [
 				'label'    => __( 'Upcoming', 'sales-igniter-rentals-bookings-lite' ),
 				'pill'     => 'up',
@@ -105,6 +147,7 @@ final class BookingStates {
 				},
 				'tab'      => true,
 				'dates'    => 'upcoming',
+				'booked'   => 'live',
 			],
 			'out'      => [
 				'label'    => __( 'Out', 'sales-igniter-rentals-bookings-lite' ),
@@ -117,6 +160,7 @@ final class BookingStates {
 				},
 				'tab'      => true,
 				'dates'    => 'current',
+				'booked'   => 'live',
 			],
 			'past'     => [
 				'label'    => __( 'Past', 'sales-igniter-rentals-bookings-lite' ),
@@ -127,6 +171,7 @@ final class BookingStates {
 				},
 				'tab'      => false,
 				'dates'    => 'past',
+				'booked'   => 'live',
 			],
 		];
 	}
@@ -173,6 +218,7 @@ final class BookingStates {
 			'match'    => $def['match'],
 			'tab'      => ! empty( $def['tab'] ),
 			'dates'    => isset( $def['dates'] ) && isset( self::DATES[ $def['dates'] ] ) ? $def['dates'] : 'any',
+			'booked'   => isset( $def['booked'] ) && is_string( $def['booked'] ) && isset( self::BOOKED[ $def['booked'] ] ) ? $def['booked'] : 'any',
 			'ids'      => isset( $def['ids'] ) && is_callable( $def['ids'] ) ? $def['ids'] : null,
 			'calendar' => $calendar,
 		];
@@ -225,18 +271,19 @@ final class BookingStates {
 
 	/**
 	 * What filtered() needs for a state filter, in its placeholder order: the state key
-	 * ('' = no filter), the dates code and the three id lists with their switches.
+	 * ('' = no filter), the dates code, the booked code and the three id lists with their
+	 * switches.
 	 *
 	 * @param string $state
 	 * @param string $now   'Y-m-d H:i:s' site time
-	 * @return array{state: string, dates: int, in: array, not_in: array, or_in: array}
+	 * @return array{state: string, dates: int, booked: int, in: array, not_in: array, or_in: array}
 	 *         each list [ int $on, int[] $ids ], the ids at least [ 0 ] so IN () is valid SQL
 	 */
 	public static function filter( $state, $now ) {
 		$off = [ 0, [ 0 ] ];
 		$all = self::all();
 		if ( ! is_string( $state ) || '' === $state || ! isset( $all[ $state ] ) || ! $all[ $state ]['tab'] ) {
-			return [ 'state' => '', 'dates' => 0, 'in' => $off, 'not_in' => $off, 'or_in' => $off ];
+			return [ 'state' => '', 'dates' => 0, 'booked' => 0, 'in' => $off, 'not_in' => $off, 'or_in' => $off ];
 		}
 		$def   = $all[ $state ];
 		$lists = $def['ids'] ? call_user_func( $def['ids'], $now ) : null;
@@ -252,6 +299,6 @@ final class BookingStates {
 			// "these as well" with none adds nothing
 			$orIn = $off;
 		}
-		return [ 'state' => $state, 'dates' => self::DATES[ $def['dates'] ], 'in' => $list( 'in' ), 'not_in' => $list( 'not_in' ), 'or_in' => $orIn ];
+		return [ 'state' => $state, 'dates' => self::DATES[ $def['dates'] ], 'booked' => self::BOOKED[ $def['booked'] ], 'in' => $list( 'in' ), 'not_in' => $list( 'not_in' ), 'or_in' => $orIn ];
 	}
 }

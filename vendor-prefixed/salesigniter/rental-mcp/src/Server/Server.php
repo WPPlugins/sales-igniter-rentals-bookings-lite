@@ -90,10 +90,14 @@ final class Server
                 $version = $this->checkLegacy($request, $method, $params);
                 $client = is_array($params['clientInfo'] ?? null) ? $params['clientInfo'] : [];
             }
+            $reported = is_string($client['name'] ?? null) ? substr($client['name'], 0, 100) : null;
+            // the staff door names the client after the credential; what the AI app says it is stays its own words
+            $fixed = $context->audience === ToolSpec::AUDIENCE_STAFF && $context->clientName !== null;
             $context = $context->withClient(
-                is_string($client['name'] ?? null) ? substr($client['name'], 0, 100) : $context->clientName,
+                $fixed ? $context->clientName : ($reported ?? $context->clientName),
                 is_string($client['version'] ?? null) ? substr($client['version'], 0, 50) : $context->clientVersion,
                 $version,
+                $fixed && $reported !== null ? ['reported_client' => $reported] : [],
             );
             $result = $this->dispatch($method, $params, $context, $modern);
         } catch (ProtocolError $e) {
@@ -137,6 +141,9 @@ final class Server
                 }
             }
             $result = ToolResult::ok($structured);
+            if (($structured['applied'] ?? null) === false && isset($structured['confirm_token'])) {
+                $outcome = 'previewed';
+            }
         } catch (ToolError $e) {
             $outcome = $e->errorCode->value;
             $result = ToolResult::fromError($e);
@@ -291,7 +298,7 @@ final class Server
             $preview = $handler->preview($arguments, $context);
             $issued = $this->tokens->issue($context->principal, $spec->name, $arguments, $preview->fingerprint);
             return [
-                'preview' => $preview->jsonSerialize(),
+                'preview' => self::normalize($preview),
                 'confirm_token' => $issued['token'],
                 'expires_at' => $issued['expires_at'],
                 'applied' => false,
@@ -324,7 +331,27 @@ final class Server
                 throw new ToolError(ErrorCode::InsufficientScope, 'This connection lacks the scope ' . $scope . '.', ['scope' => $scope]);
             }
         }
-        $result = self::normalize($handler->apply($payload->arguments, $context, $payload->fingerprint));
+        try {
+            $this->limitChange($payload->tool, $context);
+        } catch (ToolError $e) {
+            $this->record($spec, $payload->arguments, $context, 'apply_' . $e->errorCode->value);
+            throw $e;
+        }
+        try {
+            $result = self::normalize($handler->apply($payload->arguments, $context, $payload->fingerprint));
+        } catch (ToolError $e) {
+            $this->record($spec, $payload->arguments, $context, 'apply_' . $e->errorCode->value);
+            throw $e;
+        }
+        if ($this->config->validateOutput && $spec->resultSchema !== null) {
+            $problems = Validator::validate($result, $spec->resultSchema, 'result');
+            if ($problems !== []) {
+                // The change is made: say so (a retry must not apply it twice), report the broken result, show no data.
+                $this->reporter?->report(new \UnexpectedValueException('Tool ' . $spec->name . ' applied, but broke its result schema: '
+                    . implode('; ', array_slice($problems, 0, 5))), $spec->name);
+                $result = ['done' => true, 'note' => 'Applied. The details could not be shown; look the change up again.'];
+            }
+        }
         $this->record($spec, $payload->arguments, $context, 'applied');
         return ['applied' => true, 'tool' => $payload->tool, 'result' => $result === [] ? ['done' => true] : $result];
     }
@@ -360,12 +387,11 @@ final class Server
             return;
         }
         foreach ($this->config->rateLimits as $rule) {
-            $who = match ($rule->scope) {
-                RateLimitRule::PER_IP => $context->ip,
-                RateLimitRule::PER_PRINCIPAL => $context->principal ?? $context->ip,
-                default => 'all',
-            };
-            if ($who === null || $who === '') {
+            if ($rule->changes !== null) {
+                continue;
+            }
+            $who = self::rateSubject($rule, $context);
+            if ($who === null) {
                 continue;
             }
             $key = $this->config->name . ':' . $rule->scope . ':' . $rule->windowSeconds . ':' . hash('sha256', $who);
@@ -374,6 +400,42 @@ final class Server
                 throw new ToolError(ErrorCode::RateLimited, 'Too many calls; try again in ' . max(1, $wait) . ' seconds.', [], max(1, $wait));
             }
         }
+    }
+
+    /** The change rules, when confirm_change is about to apply a change of `$tool`. */
+    private function limitChange(string $tool, CallContext $context): void
+    {
+        if ($this->rateLimiter === null) {
+            return;
+        }
+        foreach ($this->config->rateLimits as $rule) {
+            if (!$rule->countsChange($tool)) {
+                continue;
+            }
+            $who = self::rateSubject($rule, $context);
+            if ($who === null) {
+                continue;
+            }
+            $key = $this->config->name . ':changes:' . hash('sha256', implode(',', (array) $rule->changes)) . ':' . $rule->scope . ':'
+                . $rule->windowSeconds . ':' . hash('sha256', $who);
+            $wait = $this->rateLimiter->attempt($key, $rule->limit, $rule->windowSeconds, 1);
+            if ($wait !== null) {
+                $minutes = (int) ceil(max(1, $wait) / 60);
+                throw new ToolError(ErrorCode::RateLimited, 'Too many changes for now; nothing was changed. Try again in about '
+                    . $minutes . ($minutes === 1 ? ' minute' : ' minutes') . ', then preview the change again.', [], max(1, $wait));
+            }
+        }
+    }
+
+    private static function rateSubject(RateLimitRule $rule, CallContext $context): ?string
+    {
+        $who = match ($rule->scope) {
+            RateLimitRule::PER_IP => $context->ip,
+            RateLimitRule::PER_PRINCIPAL => $context->principal ?? $context->ip,
+            RateLimitRule::PER_PERSON => $context->person ?? $context->principal ?? $context->ip,
+            default => 'all',
+        };
+        return $who === null || $who === '' ? null : $who;
     }
 
     /**
@@ -402,6 +464,7 @@ final class Server
             $summary,
             $outcome,
             $context->audience,
+            is_string($context->attribute('reported_client')) ? (string) $context->attribute('reported_client') : null,
         ));
     }
 

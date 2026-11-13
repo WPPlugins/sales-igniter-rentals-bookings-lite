@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *   wp sibooking-kit import <id|zip|folder> [--steps=presets,content,patterns,homepage,astra,styles,styles_apply] [--front-page] [--shop-name=<name>]
  *   wp sibooking-kit remove <id>
  *   wp sibooking-kit export --id=<id> [--name=<name>] [--version=<x.y.z>] [--categories=<slugs>] [--products=<ids>]
- *                          [--presets] [--theme] [--images --licence=<note>] [--out=<folder>] [--zip]
+ *                          [--presets] [--theme] [--images --licence=<note>] [--homepage-page=<id>] [--out=<folder>] [--zip]
  */
 class CliCommand {
 
@@ -146,22 +146,26 @@ class CliCommand {
 	 * [--theme]
 	 * [--images]
 	 * [--licence=<note>]
+	 * [--homepage-page=<id>]
+	 * : A page whose content becomes the homepage pattern.
+	 *
 	 * [--out=<folder>]
 	 * [--zip]
 	 */
 	public function export( $args, $assoc ) {
 		$dir = Exporter::build( [
-			'id'           => $assoc['id'],
-			'name'         => $assoc['name'] ?? '',
-			'version'      => $assoc['version'] ?? '1.0.0',
-			'shop_name'    => $assoc['shop-name'] ?? '',
-			'categories'   => isset( $assoc['categories'] ) ? array_filter( explode( ',', $assoc['categories'] ) ) : [],
-			'products'     => isset( $assoc['products'] ) ? array_map( 'intval', explode( ',', $assoc['products'] ) ) : [],
-			'presets'      => ! empty( $assoc['presets'] ),
-			'theme'        => ! empty( $assoc['theme'] ),
-			'images'       => ! empty( $assoc['images'] ),
-			'licence_note' => $assoc['licence'] ?? '',
-			'dest'         => $assoc['out'] ?? '',
+			'id'            => $assoc['id'],
+			'name'          => $assoc['name'] ?? '',
+			'version'       => $assoc['version'] ?? '1.0.0',
+			'shop_name'     => $assoc['shop-name'] ?? '',
+			'categories'    => isset( $assoc['categories'] ) ? array_filter( explode( ',', $assoc['categories'] ) ) : [],
+			'products'      => isset( $assoc['products'] ) ? array_map( 'intval', explode( ',', $assoc['products'] ) ) : [],
+			'presets'       => ! empty( $assoc['presets'] ),
+			'theme'         => ! empty( $assoc['theme'] ),
+			'images'        => ! empty( $assoc['images'] ),
+			'licence_note'  => $assoc['licence'] ?? '',
+			'homepage_page' => isset( $assoc['homepage-page'] ) ? absint( $assoc['homepage-page'] ) : 0,
+			'dest'          => $assoc['out'] ?? '',
 		] );
 		if ( is_wp_error( $dir ) ) {
 			\WP_CLI::error( $dir->get_error_message() );

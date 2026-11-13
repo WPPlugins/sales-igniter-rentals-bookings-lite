@@ -449,7 +449,9 @@ class LoadAssets {
      *
      * Yes on a rental product's page (a variable, composite or bundle rental included),
      * on a grouped product's page whose children are rentals (Includes\GroupedRentals),
-     * and on a post or page whose content carries the calendar shortcode. Not on a
+     * on a post or page whose content carries the calendar shortcode, and on one that holds
+     * a rental's booking form through WooCommerce's `[product_page]` (a rental theme's
+     * homepage, say: rentalProductPageIn()). Not on a
      * composite, bundle or variable product that is not a rental: no calendar renders
      * there, so the scripts would only run without their sibooking.data (up to 1.0.12
      * they did, and bundle.js stopped the bundle's own script with "sibooking is not
@@ -469,7 +471,7 @@ class LoadAssets {
         }
         if ( ! $needed && is_singular() ) {
             $post   = get_post();
-            $needed = $post && has_shortcode( (string) $post->post_content, CalendarShortcode::TAG );
+            $needed = $post && ( has_shortcode( (string) $post->post_content, CalendarShortcode::TAG ) || self::rentalProductPageIn( (string) $post->post_content ) );
         }
         /**
          * Whether the booking calendar's scripts and styles load on this storefront page.
@@ -483,15 +485,57 @@ class LoadAssets {
     }
 
     /**
+     * Whether content holds a rental's booking form through WooCommerce's `[product_page]`
+     * (by id or sku; a variation's sku counts for its product). Without this the calendar
+     * still renders there, but its stylesheets would only arrive in the footer (a classic
+     * theme prints the content after the head), so the form showed unstyled first.
+     *
+     * @param string $content post content
+     * @return bool
+     */
+    public static function rentalProductPageIn( $content ) {
+        $content = (string) $content;
+        if ( false === strpos( $content, '[product_page' ) || ! function_exists( 'wc_get_product' ) || ! preg_match_all( '/' . get_shortcode_regex( [ 'product_page' ] ) . '/', $content, $found, PREG_SET_ORDER ) ) {
+            return false;
+        }
+        foreach ( $found as $m ) {
+            if ( '[' === $m[1] && ']' === $m[6] ) {
+                continue; // [[product_page]] prints the shortcode, it does not run it
+            }
+            $atts = shortcode_parse_atts( $m[3] );
+            $atts = is_array( $atts ) ? $atts : [];
+            $id   = absint( $atts['id'] ?? 0 );
+            if ( ! $id && ! empty( $atts['sku'] ) ) {
+                $id = (int) wc_get_product_id_by_sku( sanitize_text_field( (string) $atts['sku'] ) );
+            }
+            $product = $id ? wc_get_product( $id ) : null;
+            if ( $product && $product->get_parent_id() && $product->is_type( 'variation' ) ) {
+                $product = wc_get_product( $product->get_parent_id() );
+            }
+            if ( $product && ( sibooking_is_booking( $product ) || GroupedRentals::isRentalGroup( $product ) ) ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * The calendar is rendering: make sure its assets load, even on a page
      * frontend_assets_needed() said no to (they are then printed in the footer).
+     *
+     * @param \WC_Product|null $product the product whose calendar renders (null: every script, as
+     *                                  before; a simple rental's leaves out KIND_SCRIPTS)
      */
-    public static function ensure_frontend_assets() {
+    public static function ensure_frontend_assets( $product = null ) {
         foreach ( self::$frontHandles['style'] as $handle ) {
             wp_enqueue_style( $handle );
         }
+        // the calendar of one product: the scripts of other kinds of product stay out (KIND_SCRIPTS)
+        $kinds = null === $product || self::kindScriptsNeeded( $product );
         foreach ( self::$frontHandles['script'] as $handle ) {
-            wp_enqueue_script( $handle );
+            if ( $kinds || ! in_array( $handle, self::KIND_SCRIPTS, true ) ) {
+                wp_enqueue_script( $handle );
+            }
         }
         /**
          * The calendar is rendering on this page: a plugin that adds to the calendar
@@ -505,6 +549,41 @@ class LoadAssets {
 
     /** @var bool whether this request enqueues what it registers (frontend_assets_needed()) */
     private $enqueueFront = true;
+
+    /** @var bool a simple rental's own page: KIND_SCRIPTS are registered, not enqueued */
+    private $leaveOutKinds = false;
+
+    /**
+     * Storefront scripts that only some kinds of product use: variation.js a variable product's
+     * form (it brings WooCommerce's add-to-cart-variation), bundle.js a bundle's (it brings
+     * Product Bundles' own scripts) and sibooking-selection the parts of a bundle or a composite.
+     * A simple rental's page leaves them out: six files and some 90 KB of script on most rental
+     * pages (speed audit 2026-11-12). They stay registered, so a script that depends on one
+     * still gets it, and every other page loads them as before.
+     */
+    const KIND_SCRIPTS = [ 'sibookingVariation', 'sibookingBundle', 'sibooking-selection' ];
+
+    /**
+     * Whether the calendar of $product needs KIND_SCRIPTS: yes unless it is a simple product.
+     *
+     * @param \WC_Product|null $product
+     * @return bool
+     */
+    public static function kindScriptsNeeded( $product ) {
+        $needed = ! ( $product instanceof \WC_Product && $product->is_type( 'simple' ) );
+        /**
+         * Whether a product's calendar loads the scripts only variable, bundle and composite
+         * products use (variation.js, bundle.js and the parts selection, LoadAssets::KIND_SCRIPTS).
+         * A simple product's page leaves them out; return true to load them there too (a theme
+         * that shows another product's booking form on it, say).
+         *
+         * @since 1.0.26
+         *
+         * @param bool             $needed  false for a simple product
+         * @param \WC_Product|null $product the product whose calendar renders
+         */
+        return (bool) apply_filters( 'sibooking_kind_scripts_needed', $needed, $product );
+    }
 
     /** @var array{style: string[], script: string[]} the storefront handles registered this request */
     private static $frontHandles = [ 'style' => [], 'script' => [] ];
@@ -556,7 +635,7 @@ class LoadAssets {
         $served = self::served( $rel );
         wp_register_script( $handle, SIBOOKING_URL . $served, $deps, null === $ver ? $this->fileVersion( '/' . $served ) : $ver, self::FRONT_SCRIPT_ARGS );
         self::$frontHandles['script'][ $handle ] = $handle;
-        if ( $this->enqueueFront ) {
+        if ( $this->enqueueFront && ! ( $this->leaveOutKinds && in_array( $handle, self::KIND_SCRIPTS, true ) ) ) {
             wp_enqueue_script( $handle );
         }
     }
@@ -629,6 +708,9 @@ class LoadAssets {
         // ACF form (the Dokan vendor dashboard's acf_form_head() queues ACF itself), and it
         // loaded ACF's whole input bundle, plus SCF's bindings script, on every page.
         $this->enqueueFront = self::frontend_assets_needed();
+        // a simple rental's own page: nothing on it uses the other kinds' scripts (KIND_SCRIPTS)
+        $this->leaveOutKinds = $this->enqueueFront && function_exists( 'is_product' ) && is_product()
+            && ! self::kindScriptsNeeded( wc_get_product( get_queried_object_id() ) );
         $this->frontScript('loadingoverlay', 'Assets/admin/js/loadingoverlay.js', array('jquery'));
 
         // the date picker: flatpickr 4.6.13 + the rules engine + the UI, which provides

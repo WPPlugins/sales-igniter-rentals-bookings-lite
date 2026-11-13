@@ -11,9 +11,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Writes an industry kit from this site: the Calendar Styler settings, the
  * theme styling (Astra's palette and fonts, or a block
- * theme's global styles as a style variation), product categories, products
- * with their rental settings and, when the shop confirms it may share them,
- * their images.
+ * theme's global styles as a style variation), product categories and tags,
+ * products with their rental settings and, when the shop confirms it may share
+ * them, their images.
+ *
+ * A page exported as the homepage keeps its content, except that a product of the
+ * export in it is named by its kit key: `[product_page id="12"]` becomes
+ * `[product_page id="{{kit:product_id:<key>}}"]` and a link to the product's page
+ * `{{kit:product_url:<key>}}`, so the importing shop gets its own product there.
  *
  * Images are the one thing that cannot be exported blindly: a kit may only
  * carry images the shop is allowed to give away, so product images go into a
@@ -79,6 +84,18 @@ class Exporter {
 		];
 	}
 
+	/** A product tag as a kit entry. */
+	public static function tag_data( \WP_Term $term ) {
+		$entry = [
+			'slug' => $term->slug,
+			'name' => $term->name,
+		];
+		if ( '' !== (string) $term->description ) {
+			$entry['description'] = $term->description;
+		}
+		return $entry;
+	}
+
 	/** The Calendar Styler values stored now. */
 	public static function presets() {
 		return [
@@ -120,15 +137,20 @@ class Exporter {
 		}
 
 		$note     = self::plain( $o['licence_note'] ?? '' );
-		$products = self::product_entries( self::product_ids( $o ), ! empty( $o['images'] ) ? $note : '', $dest, $licenses );
+		$keys     = [];
+		$products = self::product_entries( self::product_ids( $o ), ! empty( $o['images'] ) ? $note : '', $dest, $licenses, $keys );
 		$cats     = self::category_entries( $products );
 		if ( $cats ) {
 			$kit['categories'] = $cats;
 		}
+		$tags = self::tag_entries( $products );
+		if ( $tags ) {
+			$kit['tags'] = $tags;
+		}
 		if ( $products ) {
 			$kit['products'] = $products;
 		}
-		$kit = array_merge( $kit, self::homepage_pattern( $o['homepage_page'] ?? 0, $name, $dest ) );
+		$kit = array_merge( $kit, self::homepage_pattern( $o['homepage_page'] ?? 0, $name, $dest, $keys ) );
 
 		if ( $licenses ) {
 			ksort( $licenses );
@@ -254,9 +276,10 @@ class Exporter {
 	 *
 	 * @param int[]  $ids
 	 * @param string $note the licence note; '' leaves the images out
+	 * @param array  $keys receives product id => kit key
 	 * @return array[]
 	 */
-	private static function product_entries( array $ids, $note, $dest, array &$licenses ) {
+	private static function product_entries( array $ids, $note, $dest, array &$licenses, array &$keys = [] ) {
 		$products  = [];
 		$used_keys = [];
 		foreach ( $ids as $pid ) {
@@ -268,6 +291,7 @@ class Exporter {
 				$entry['key'] .= '-2';
 			}
 			$used_keys[ $entry['key'] ] = true;
+			$keys[ (int) $pid ]         = $entry['key'];
 			if ( '' !== $note ) {
 				$entry = self::with_images( $entry, wc_get_product( $pid ), $note, $dest, $licenses );
 			}
@@ -304,25 +328,78 @@ class Exporter {
 		return $cats;
 	}
 
+	/** Every tag of these products, in the order first met, as kit entries. @return array[] */
+	private static function tag_entries( array $products ) {
+		$tags = [];
+		foreach ( array_unique( array_merge( [], ...array_column( $products, 'tags' ) ) ) as $slug ) {
+			$t = get_term_by( 'slug', $slug, 'product_tag' );
+			if ( $t && Schema::is_tag_slug( $t->slug ) ) {
+				$tags[] = self::tag_data( $t );
+			}
+		}
+		return $tags;
+	}
+
 	/**
-	 * A page's content as the homepage pattern, verbatim. In the public kits folder a page is
-	 * stored as plain text (SEC-09); the zip restores the name.
+	 * A page's content as the homepage pattern, verbatim but for the products of the export
+	 * (with_product_tokens()). In the public kits folder a page is stored as plain text
+	 * (SEC-09); the zip restores the name.
 	 *
-	 * @param int|string $page_id
+	 * @param int|string        $page_id
+	 * @param array<int,string> $keys product id => kit key of the exported products
 	 * @return array the kit.json keys to add: patterns, homepage
 	 */
-	private static function homepage_pattern( $page_id, $name, $dest ) {
+	private static function homepage_pattern( $page_id, $name, $dest, array $keys = [] ) {
 		$page = ! empty( $page_id ) ? get_post( (int) $page_id ) : null;
 		if ( ! $page || 'page' !== $page->post_type ) {
 			return [];
 		}
 		wp_mkdir_p( $dest . '/patterns' );
-		Files::put( $dest . '/' . ( Library::is_public( $dest ) ? Library::stored_name( 'patterns/home.html' ) : 'patterns/home.html' ), $page->post_content );
+		Files::put( $dest . '/' . ( Library::is_public( $dest ) ? Library::stored_name( 'patterns/home.html' ) : 'patterns/home.html' ), self::with_product_tokens( (string) $page->post_content, $keys ) );
 		return [
 			/* translators: %s: kit name */
 			'patterns' => [ [ 'key' => 'home', 'type' => 'homepage', 'title' => sprintf( __( '%s: homepage', 'sales-igniter-rentals-bookings-lite' ), $name ), 'file' => 'patterns/home.html' ] ],
 			'homepage' => 'home',
 		];
+	}
+
+	/**
+	 * Page content with the exported products named by their kit keys: the id of a
+	 * `[product_page]` becomes `{{kit:product_id:<key>}}`, and a link to the product's page
+	 * (an href holding exactly its permalink) `{{kit:product_url:<key>}}`. A product that is
+	 * not in the export, and an escaped `[[product_page]]`, stay as they are.
+	 *
+	 * @param string            $content
+	 * @param array<int,string> $keys product id => kit key
+	 * @return string
+	 */
+	public static function with_product_tokens( $content, array $keys ) {
+		$content = (string) $content;
+		if ( ! $keys ) {
+			return $content;
+		}
+		if ( false !== strpos( $content, '[product_page' ) ) {
+			$content = (string) preg_replace_callback( '/' . get_shortcode_regex( [ 'product_page' ] ) . '/', static function ( $m ) use ( $keys ) {
+				if ( '[' === $m[1] && ']' === $m[6] ) {
+					return $m[0];
+				}
+				$atts = (string) preg_replace_callback( '/(\bid\s*=\s*)(["\']?)(\d+)\2/', static function ( $a ) use ( $keys ) {
+					$id = (int) $a[3];
+					return isset( $keys[ $id ] ) ? 'id="{{kit:product_id:' . $keys[ $id ] . '}}"' : $a[0];
+				}, $m[3] );
+				return '[' . $m[2] . $atts . substr( $m[0], 1 + strlen( $m[2] ) + strlen( $m[3] ) );
+			}, $content );
+		}
+		foreach ( $keys as $id => $key ) {
+			$url = (string) get_permalink( (int) $id );
+			if ( '' === $url ) {
+				continue;
+			}
+			foreach ( array_unique( [ $url, esc_url( $url ) ] ) as $u ) {
+				$content = str_replace( 'href="' . $u . '"', 'href="{{kit:product_url:' . $key . '}}"', $content );
+			}
+		}
+		return $content;
 	}
 
 	/**

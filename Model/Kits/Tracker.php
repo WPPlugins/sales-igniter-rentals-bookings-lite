@@ -10,10 +10,10 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Tags on everything a kit creates, and the fingerprints that tell an item the
  * shop has edited from one it has not.
  *
- * Posts (products, pages, images) and product categories carry:
+ * Posts (products, pages, images), product categories and product tags carry:
  *   _si_kit          the kit id
  *   _si_kit_version  the kit version that last wrote the item
- *   _si_kit_key      the item's key inside the kit (product key, pattern key, image path, category slug)
+ *   _si_kit_key      the item's key inside the kit (product key, pattern key, image path, category or tag slug)
  *   _si_kit_hash     the item's fingerprint right after the importer wrote it
  *
  * "Unedited" means the fingerprint the item has now equals the stored one. The
@@ -65,7 +65,7 @@ class Tracker {
 		] ) );
 	}
 
-	/** @return \WP_Term|null the product category a kit created for a slug */
+	/** @return \WP_Term|null the product category (or, with $taxonomy, tag) a kit created for a slug */
 	public static function find_term( $kit_id, $slug, $taxonomy = 'product_cat' ) {
 		$terms = get_terms( [
 			'taxonomy'   => $taxonomy,
@@ -79,7 +79,7 @@ class Tracker {
 		return is_array( $terms ) && $terms ? $terms[0] : null;
 	}
 
-	/** @return int[] term ids a kit created */
+	/** @return int[] term ids a kit created in a taxonomy (product categories unless told otherwise) */
 	public static function terms( $kit_id, $taxonomy = 'product_cat' ) {
 		$terms = get_terms( [
 			'taxonomy'   => $taxonomy,

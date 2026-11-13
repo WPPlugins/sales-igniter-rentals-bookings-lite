@@ -46,6 +46,17 @@ class BookingsEdit {
         }
         $id   = 0;
         $item = self::blankItem();
+        if ( 'new' === $action && ! isset( $_POST['product_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- only tells a blank form from a save; the save checks its nonce below
+            // a link that opened the form with values to start from (the Rental Counter's rental picker): read-only,
+            // it fills a form nothing is saved from; prefill() checks each value
+            $query = [
+                'product_id'     => isset( $_GET['product_id'] ) ? sanitize_text_field( wp_unslash( $_GET['product_id'] ) ) : '', // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+                'quantity'       => isset( $_GET['quantity'] ) ? sanitize_text_field( wp_unslash( $_GET['quantity'] ) ) : '', // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+                'start_datetime' => isset( $_GET['start_datetime'] ) ? sanitize_text_field( wp_unslash( $_GET['start_datetime'] ) ) : '', // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+                'end_datetime'   => isset( $_GET['end_datetime'] ) ? sanitize_text_field( wp_unslash( $_GET['end_datetime'] ) ) : '', // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+            ];
+            $item  = array_merge( $item, self::prefill( $query ) );
+        }
         if ( 'edit' === $action ) {
             // which booking the form shows: the list's Edit link (?id=) or the posted form
             $id = isset( $_REQUEST['id'] ) ? absint( wp_unslash( $_REQUEST['id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- selects the booking to display; a save is verified below before anything is written
@@ -109,6 +120,61 @@ class BookingsEdit {
             return;
         }
         $this->render_form( $id, $item );
+    }
+
+    /**
+     * A new booking's form filled in from the link that opened it, so another screen can hand over what it had
+     * chosen (the Rental Counter's rental picker: the item and the dates that could not go on a sale). Reads
+     * product_id, quantity, start_datetime and end_datetime ("Y-m-d", or "Y-m-d H:i" for a rental with times);
+     * dates become the window a cart line of those dates holds (Api::rentalWindow()), and the turnover window
+     * follows the product's buffers. Only fills the form: nothing is saved until it is sent, with its own checks.
+     *
+     * @param array $query the query string (unslashed)
+     * @return array the form fields to fill
+     */
+    public static function prefill( array $query ) {
+        $out       = [];
+        $productId = isset( $query['product_id'] ) && is_scalar( $query['product_id'] ) ? absint( $query['product_id'] ) : 0;
+        if ( $productId && wc_get_product( $productId ) ) {
+            $out['product_id'] = $productId;
+        } else {
+            $productId = 0;
+        }
+        $qty = isset( $query['quantity'] ) && is_scalar( $query['quantity'] ) ? (int) $query['quantity'] : 0; // absint() would turn -3 into 3
+        if ( $qty > 0 ) {
+            $out['quantity'] = $qty;
+        }
+        $from = self::prefillMoment( $query['start_datetime'] ?? '' );
+        $to   = self::prefillMoment( $query['end_datetime'] ?? '' );
+        if ( ! $from || ! $to || $to[0] < $from[0] ) {
+            return $out;
+        }
+        list( $start, $end ) = \Sibooking\Api::rentalWindow( $from[0], $to[0], $from[1], $to[1] );
+        if ( strtotime( $end ) <= strtotime( $start ) ) {
+            return $out;
+        }
+        $out['start_datetime'] = strlen( $start ) === 10 ? $start . ' 00:00:00' : $start;
+        $out['end_datetime']   = $end;
+        $window                = $productId ? (array) \Sibooking\Api::bufferedWindow( $productId, $out['start_datetime'], $end ) : [];
+        $out['start_with_buffer_datetime'] = (string) ( $window[0] ?? $out['start_datetime'] );
+        $out['end_with_buffer_datetime']   = (string) ( $window[1] ?? $end );
+        return $out;
+    }
+
+    /** @return array|null [ Y-m-d, HH:mm or '' ] from "Y-m-d" or "Y-m-d H:i[:s]" */
+    private static function prefillMoment( $raw ) {
+        if ( ! is_scalar( $raw ) ) {
+            return null;
+        }
+        $raw = trim( sanitize_text_field( (string) $raw ) );
+        if ( ! preg_match( '/^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2})(?::\d{2})?)?$/', $raw, $m ) ) {
+            return null;
+        }
+        $d = \DateTime::createFromFormat( '!Y-m-d', $m[1] );
+        if ( ! $d || $d->format( 'Y-m-d' ) !== $m[1] ) {
+            return null;
+        }
+        return [ $m[1], isset( $m[2] ) ? $m[2] : '' ];
     }
 
     /**
@@ -227,10 +293,12 @@ class BookingsEdit {
 
     /**
      * An edited booking: updating the row is the whole edit (availability is built from the
-     * bookings table); the order's lines of the product take the new dates. Every line of the
-     * product, not only the booking's own (messy-functions.md, "Bugs found").
+     * bookings table), and the booking's own order line takes the new dates. Until 1.0.26 every
+     * line of the product took them, other variations and other rentals of it in the same order
+     * included (review item 11; messy-functions.md, "Bugs found").
      */
     private function saveEditedBooking( array $posted ) {
+        $before = $this->bookings->getBookingById( $posted['id'] );
         $this->bookings->update( $posted['id'], [
             'quantity'                   => $posted['quantity'],
             'start_datetime'             => $posted['start_datetime'],
@@ -245,11 +313,53 @@ class BookingsEdit {
             return;
         }
         $order = wc_get_order( $posted['orderid'] );
-        foreach ( $order ? $order->get_items() : [] as $orderItem ) {
-            if ( $orderItem->get_product_id() == $posted['product_id'] ) {
-                $this->order->update_order_item_dates( $orderItem, $posted['start_datetime'], $posted['end_datetime'] );
-            }
+        $line  = $order ? self::lineOfBooking( $order, $before, (int) $posted['product_id'] ) : null;
+        if ( $line ) {
+            $this->order->update_order_item_dates( $line, $posted['start_datetime'], $posted['end_datetime'] );
         }
+    }
+
+    /**
+     * The order line a booking row stands for: the line it was written for (item_id), when that
+     * line is still in the order and is the edited product; for a row written before rows
+     * carried their line (item_id 0 / NULL), the order's one line of the product, or, with several,
+     * the one whose dates are the row's dates. null when no line is clearly the booking's: then
+     * no line changes (better than changing the wrong one).
+     *
+     * @param \WC_Order    $order
+     * @param object|null  $row        the booking row as it was before the edit
+     * @param int          $productId  the product the booking is (now) for
+     * @return \WC_Order_Item_Product|null
+     */
+    public static function lineOfBooking( $order, $row, $productId ) {
+        $matches = static function ( $item ) use ( $productId ) {
+            return $item instanceof \WC_Order_Item_Product
+                && ( (int) $item->get_product_id() === $productId || (int) $item->get_variation_id() === $productId );
+        };
+        $itemId = $row ? (int) ( $row->item_id ?? 0 ) : 0;
+        if ( $itemId > 0 ) {
+            $item = $order->get_item( $itemId );
+            return $item && $matches( $item ) ? $item : null;
+        }
+        $lines = array_values( array_filter( $order->get_items(), $matches ) );
+        if ( count( $lines ) === 1 ) {
+            return $lines[0];
+        }
+        if ( ! $row ) {
+            return null;
+        }
+        // the row stores the line's start as given (to the minute) and its end day (a date-only
+        // rental runs to 23:59 of its last day), so compare those
+        $at   = static function ( $value, $format ) {
+            $t = strtotime( (string) $value );
+            return false === $t ? '' : gmdate( $format, $t );
+        };
+        $same = array_values( array_filter( $lines, static function ( $item ) use ( $row, $at ) {
+            return '' !== $at( $row->start_datetime ?? '', 'Y-m-d H:i' )
+                && $at( $item->get_meta( 'sibooking-from' ), 'Y-m-d H:i' ) === $at( $row->start_datetime ?? '', 'Y-m-d H:i' )
+                && $at( $item->get_meta( 'sibooking-to' ), 'Y-m-d' ) === $at( $row->end_datetime ?? '', 'Y-m-d' );
+        } ) );
+        return count( $same ) === 1 ? $same[0] : null;
     }
 
     /**

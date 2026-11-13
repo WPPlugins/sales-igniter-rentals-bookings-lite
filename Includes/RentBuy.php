@@ -196,9 +196,13 @@ class RentBuy {
 	 * rental price card on a rental product).
 	 *
 	 * @param \WC_Product $product
-	 * @return string '' when the product has no price above 0 to be sold at
+	 * @return string '' when the product has no price above 0 to be sold at, or a plugin
+	 *                keeps it off the storefront (Price::visible(), context purchase)
 	 */
 	public static function buyPriceHtml( $product ) {
+		if ( ! Price::visible( $product->get_id(), Price::SHOWN_PURCHASE ) ) {
+			return '';
+		}
 		if ( $product->is_type( 'variable' ) ) {
 			$shown = [];
 			foreach ( self::buyPrices( $product ) as $vid => $price ) {
@@ -226,6 +230,9 @@ class RentBuy {
 
 	/** "From $5.00 / day": the product's lowest rate, as its pricing card words it. */
 	public static function rentFromHtml( $product ) {
+		if ( ! Price::visible( $product->get_id(), Price::SHOWN_HEADLINE ) ) {
+			return '';
+		}
 		$card = ( new Price() )->pricingCardData( $product );
 		if ( ! $card || ! isset( $card['from']['amount'] ) ) {
 			return '';

@@ -23,6 +23,7 @@ enum ErrorCode: string
     case RateLimited = 'rate_limited';
     case NotReady = 'not_ready';
     case Disabled = 'disabled';
+    case NotSupported = 'not_supported';
 
     public function defaultMessage(): string
     {
@@ -40,6 +41,7 @@ enum ErrorCode: string
             self::RateLimited => 'Too many calls; wait and try again.',
             self::NotReady => 'The shop has not finished setting up rentals.',
             self::Disabled => 'This tool is switched off in the shop\'s settings.',
+            self::NotSupported => 'This shop cannot make that change here; use its admin.',
         };
     }
 }

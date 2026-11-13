@@ -100,6 +100,13 @@ class Kit {
 		return array_values( array_filter( (array) ( $this->data['categories'] ?? [] ), 'is_array' ) );
 	}
 
+	/** @return array[] the product tags the kit defines: { slug, name, description? } */
+	public function tags() {
+		return array_values( array_filter( (array) ( $this->data['tags'] ?? [] ), static function ( $t ) {
+			return is_array( $t ) && Schema::is_tag_slug( $t['slug'] ?? null ) && is_string( $t['name'] ?? null );
+		} ) );
+	}
+
 	/** @return array[] */
 	public function products() {
 		return array_values( array_filter( (array) ( $this->data['products'] ?? [] ), 'is_array' ) );

@@ -800,6 +800,8 @@
                     price.textContent = d.dayPrices[dayStr];
                     dayElem.appendChild(price);
                 }
+                // the months ahead of this one load before the visitor gets there (loadDayPrices())
+                if (d.dayPricesWindow && ui().showPrices) this.queueDayPrices(fp);
                 // units left badge
                 if (ui().showUnitsLeft && !dayElem.classList.contains('flatpickr-disabled')) {
                     var left = R.unitsLeft(d, dayStr);
@@ -814,6 +816,83 @@
                 this.paintDay(dayElem, which === 'end');
                 this.queueRove(fp);
                 $(document).trigger('sibooking:daycreate', [dayElem, dayStr, which, dayState]);
+            }
+
+            /** flatpickr drew a month: load the day prices it and the two after it need (loadDayPrices()), once per batch. */
+            queueDayPrices(fp) {
+                var self = this;
+                if (!fp || fp._sibPrices) return;
+                fp._sibPrices = setTimeout(function () { fp._sibPrices = 0; self.loadDayPrices(fp); }, 0);
+            }
+
+            /**
+             * Day prices on demand (Ajax\\Calendar::forPage()): the product page prints the prices of
+             * the months the picker opens on (sibooking.data.dayPricesWindow), and the month on show
+             * and the two after it are loaded from sibooking_day_prices before the visitor gets
+             * there, so a month change never shows a month without its prices. A failed load is
+             * asked again once after a pause (not when it was over the rate limit); if that fails
+             * too, those days show no price -- never an error -- as a
+             * day the page has no price for always did -- the picker, the total and add to cart
+             * work as before, and the next month change asks again (three failures and it stops).
+             * A payload without a window (a variation's) carries the whole year, and so do day
+             * prices swapped in under the page's window by a later build (a refresh that keeps the
+             * whole year's): neither loads anything.
+             */
+            loadDayPrices(fp) {
+                var self = this, d = data(), w = d.dayPricesWindow;
+                if (!w || !ui().showPrices || !d.ajaxurl || !d.productid || !fp) return;
+                var st = this._dayPrices;
+                if (!st || st.window !== w) {
+                    // a payload with a window of its own: nothing loaded yet
+                    if (!d.dayPrices || Array.isArray(d.dayPrices)) d.dayPrices = {};
+                    st = this._dayPrices = { prices: d.dayPrices, window: w, loaded: [], failures: 0, done: false };
+                } else if (st.prices !== d.dayPrices) {
+                    // the window stayed but the day prices were swapped for another build's: not the page's months
+                    st.done = true;
+                }
+                if (st.done || st.failures >= 3) return;
+                var month = moment([fp.currentYear, fp.currentMonth, 1]);
+                var gap = R.dayPricesToLoad(st.window, st.loaded, month.format(R.DAY), 2);
+                if (!gap) return;
+                st.loaded.push([gap.from, gap.to]); // asked for: not asked again while it is on its way
+                var send = { action: 'sibooking_day_prices', productid: d.productid, from: gap.from, to: gap.to };
+                var tries = 0;
+                var failed = function (xhr) {
+                    if (self._dayPrices !== st || st.done) return;
+                    // over the rate limit (429): asking again at once would be refused too
+                    if (tries < 2 && !(xhr && xhr.status === 429)) { setTimeout(ask, 1500); return; }
+                    st.failures++;
+                    st.loaded = st.loaded.filter(function (r) { return r[0] !== gap.from || r[1] !== gap.to; });
+                };
+                var ask = function () {
+                    tries++;
+                    $.ajax({ url: d.ajaxurl, type: 'GET', cache: false, dataType: 'json', data: send }).done(function (r) {
+                        if (self._dayPrices !== st || st.done) return; // another payload arrived meanwhile
+                        if (!r || !r.success || !r.data) { failed(); return; }
+                        $.extend(st.prices, r.data.dayPrices || {});
+                        self.paintDayPrices(gap.from, gap.to);
+                    }).fail(failed);
+                };
+                // the month on show at once, the months ahead of it once the page has settled
+                if (gap.from <= month.clone().endOf('month').format(R.DAY)) ask(); else setTimeout(ask, 300);
+            }
+
+            /** The loaded day prices onto the days already drawn (onDayCreate() draws the others). */
+            paintDayPrices(from, to) {
+                var prices = data().dayPrices || {};
+                [this.siflatpickrstart, this.siflatpickrend].forEach(function (fp) {
+                    if (!fp || !fp.daysContainer) return;
+                    $(fp.daysContainer).find('.flatpickr-day').each(function () {
+                        if (!this.dateObj || this.classList.contains('flatpickr-disabled') || this.querySelector('.sib-price')) return;
+                        var dayStr = moment(this.dateObj).format(R.DAY);
+                        if (dayStr < from || dayStr > to || !prices[dayStr]) return;
+                        var price = document.createElement('span');
+                        price.className = 'sib-price';
+                        price.textContent = prices[dayStr];
+                        var left = this.querySelector('.sib-left');
+                        if (left) this.insertBefore(price, left); else this.appendChild(price);
+                    });
+                });
             }
 
             /** Range classes for one day element: start .. selected end (or, on the end calendar, the hovered end). */
@@ -962,6 +1041,9 @@
                     fromTime: this.times ? this.times.getTime('from') : '',
                     toTime: this.times ? this.times.getTime('to') : '',
                     action: 'sibooking_calendar_global',
+                    // the shopper's own choice: kept even when the store does not remember dates
+                    // between products (Model\RememberDates)
+                    scope: 'widget',
                     nonce: data().nonce
                 };
                 // JS-01: a failure used to leave the loading overlay up for good and say nothing
@@ -1202,10 +1284,16 @@
              * Only a range whose end the customer picked: an end that is worked out
              * from the start is not a date to carry to other products. Sent once per
              * distinct range; the pre-fill marks its own range as already sent.
+             *
+             * With "Remember dates between products" off (data.rememberDates false) a
+             * product page sends nothing; the shop-wide widget's range is the shopper's
+             * own choice and is always sent (scope 'widget').
              */
             rememberDates() {
                 var d = data();
+                var widget = d.displayType === 'global';
                 if (!d.ajaxurl || d.isComposite) return;
+                if (!widget && d.rememberDates === false) return;
                 if (this.steps.indexOf('end') === -1 || !this.allDone()) return;
                 var start = this.startDate(), end = this.endDate();
                 if (!start || !end || end.isBefore(start, 'day')) return;
@@ -1216,6 +1304,7 @@
                 this._rememberedKey = key;
                 this.postDates({
                     action: 'sibooking_calendar_global',
+                    scope: widget ? 'widget' : 'product',
                     fromDate: start.format(R.DAY), toDate: end.format(R.DAY),
                     fromTime: from, toTime: to
                 });
@@ -1432,18 +1521,27 @@
                     self._lastQuote = res.data; self._lastQuoteKey = key;
                     self.showQuote(res.data);
                     self.showNotes(res.data.notes);
+                    // B07: the summary counted the days before the price was in; when the price
+                    // charged other days, the summary says those (summaryParts(), R.summaryDays())
+                    var s0 = self.startDate(), e0 = self.endDate();
+                    if (s0 && e0 && R.summaryDays(s0, e0, !!data().nightly, !!data().chargeReturnDay, res.data) !== R.dayCount(s0, e0, !!data().nightly, !!data().chargeReturnDay)) self.render();
                 };
-                var attempt = function (tries) {
+                // the first try goes to the storefront endpoint (sibAjax.url(), sibooking-fresh.js);
+                // when that fails, the quote runs on admin-ajax.php exactly as before
+                var attempt = function (tries, fallback) {
                     send.nonce = data().nonce; // renewed by sibAjax.renewNonce() or the fresh refresh
-                    var req = $.ajaxq ? $.ajaxq('sibookingPrice', { url: d.ajaxurl, type: 'POST', data: send }) : $.post(d.ajaxurl, send);
+                    var url = window.sibAjax && window.sibAjax.url ? window.sibAjax.url(send.action, fallback) || d.ajaxurl : d.ajaxurl;
+                    var fast = url !== d.ajaxurl;
+                    var req = $.ajaxq ? $.ajaxq('sibookingPrice', { url: url, type: 'POST', data: send }) : $.post(url, send);
                     req.done(received).fail(function (xhr) {
                         if (self._priceKey !== key || (xhr && xhr.statusText === 'abort')) return;
+                        if (fast) { attempt(tries, true); return; }
                         if (tries < 1) { failed(); return; }
-                        var again = function () { attempt(tries - 1); };
+                        var again = function () { attempt(tries - 1, true); };
                         if (window.sibAjax && window.sibAjax.isNonceFailure(xhr)) { window.sibAjax.renewNonce().then(again, failed); } else { setTimeout(again, 800); }
                     });
                 };
-                this._priceTimer = setTimeout(function () { attempt(1); }, 120);
+                this._priceTimer = setTimeout(function () { attempt(1, false); }, 120);
             }
 
             /**
@@ -1482,6 +1580,11 @@
                     .find('.sib-pricing-total-label').text(label).end()
                     .insertAfter($head.find('.sib-pricing-from'));
                 $card.addClass('has-total has-live-total');
+            }
+
+            /** The quote for the selection on show, or null while it is on its way (or there is none). */
+            currentQuote() {
+                return (this._lastQuote && this._priceKey && this._lastQuoteKey === this._priceKey) ? this._lastQuote : null;
             }
 
             /**
@@ -1532,7 +1635,8 @@
                 var useTime = this.times && this.times.enabled();
                 var from = start.format(fmt) + (useTime && this.times.getTime('from') ? ' ' + this.times.label(this.times.getTime('from')) : '');
                 var to = end.format(fmt) + (useTime && this.times.getTime('to') ? ' ' + this.times.label(this.times.getTime('to')) : '');
-                var days = R.dayCount(start, end, !!data().nightly, !!data().chargeReturnDay);
+                // the days the price for these dates charged, once it is in (B07): one answer
+                var days = R.summaryDays(start, end, !!data().nightly, !!data().chargeReturnDay, this.currentQuote());
                 var length;
                 var fromT = useTime ? this.times.getTime('from') : '', toT = useTime ? this.times.getTime('to') : '';
                 var wholeDays = !useTime || !fromT || !toT || ((fromT === '00:00') && (toT === '00:00' || toT === '23:59'));

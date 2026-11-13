@@ -3,11 +3,11 @@
 namespace Sibooking\Admin;
 
 /**
- * One "Upgrade" entry in the Rentals menu and one tab at the end of Rentals >
- * Settings (hidden when `sibooking_show_upgrade_page` says so). Both render the
- * same page: a table of what the Lite, Regular and Pro editions include, links to
+ * One "Upgrade" entry in the Rentals menu (hidden when `sibooking_show_upgrade_page`
+ * says so): a table of what the Lite, Regular and Pro editions include, links to
  * the pricing and demo pages, and a form to join the Sales Igniter mailing list
- * for rental-store tips, how-to guides and offers.
+ * for rental-store tips, how-to guides and offers. Rentals > Settings has no Upgrade
+ * tab since 1.0.26 (K6 of the 2026-11-12 review): the menu entry is the one place.
  *
  * This page is the one place the plugin mentions the paid editions, which are
  * separate plugins. The mailing-list form is a plain HTML form; it sends nothing
@@ -26,13 +26,12 @@ class Upgrade {
     public function init() {
         add_action( 'admin_menu', [ $this, 'menu' ], 30 );
         add_action( 'admin_enqueue_scripts', [ $this, 'assets' ] );
-        add_action( 'admin_footer', [ $this, 'settings_tab' ] );
     }
 
     /** Shown unless a plugin says the site already runs a paid edition. */
     public static function shown() {
         /**
-         * Whether the Upgrade page and settings tab are shown. The paid editions answer
+         * Whether the Upgrade page (Rentals > Upgrade) is shown. The paid editions answer
          * false, so their customers are not offered what they already have.
          *
          * @since 1.0.9
@@ -55,7 +54,7 @@ class Upgrade {
     }
 
     public function assets() {
-        if ( ! self::shown() || ! in_array( $this->page_slug(), [ self::SLUG, 'sibooking-settings' ], true ) ) {
+        if ( ! self::shown() || self::SLUG !== $this->page_slug() ) {
             return;
         }
         wp_enqueue_style( 'sibooking-upgrade', SIBOOKING_URL . 'Assets/admin/css/sibooking-upgrade.css', [ 'sibooking-css-admin' ], SIBOOKING_VERSION );
@@ -65,16 +64,6 @@ class Upgrade {
         echo '<div class="wrap sib-wrap sib-upgrade-wrap"><div class="sib-panel">';
         $this->content();
         echo '</div></div>';
-    }
-
-    /** Rentals > Settings: the same content as the last tab (sibooking-admin.js turns .sib-extra-tab into a tab; no data-after = last). */
-    public function settings_tab() {
-        if ( ! self::shown() || $this->page_slug() !== 'sibooking-settings' || ! current_user_can( \Sibooking\Model\Capabilities::cap( \Sibooking\Model\Capabilities::ADMIN ) ) ) {
-            return;
-        }
-        echo '<div id="sib-upgrade-tab" class="sib-extra-tab" data-slug="upgrade" data-label="' . esc_attr__( 'Upgrade', 'sales-igniter-rentals-bookings-lite' ) . '" data-after="">';
-        $this->content();
-        echo '</div>';
     }
 
     /* ------------------------------------------------------------ content */
@@ -109,7 +98,6 @@ class Upgrade {
             __( 'Inventory and operations', 'sales-igniter-rentals-bookings-lite' ) => [
                 [ __( 'Quantity-based inventory, worked out from the bookings on every request', 'sales-igniter-rentals-bookings-lite' ), true, true, true ],
                 [ __( 'Inventory Report for the week ahead (7 days)', 'sales-igniter-rentals-bookings-lite' ), true, true, true ],
-                [ __( 'Inventory Report over 14 or 30 days', 'sales-igniter-rentals-bookings-lite' ), false, true, true ],
                 [ __( 'Bookings list, Bookings Calendar, manual bookings and date changes on the order', 'sales-igniter-rentals-bookings-lite' ), true, true, true ],
                 [ __( 'Overdue and Returned booking states and the calendar\'s overdue marks (they need the Send and Return records)', 'sales-igniter-rentals-bookings-lite' ), false, true, true ],
                 [ __( 'Serial numbers: every unit tracked by its own number, with a history page, custom fields (odometer, hour meter, fuel, condition) and photos at send and return', 'sales-igniter-rentals-bookings-lite' ), false, true, true ],

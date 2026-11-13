@@ -36,6 +36,11 @@ class CalendarGlobal {
         if ( ! \Sibooking\Model\RateLimit::hit( 'calendar' ) ) {
             \Sibooking\Model\RateLimit::refuse();
         }
+        // scope=widget: the shop-wide date widget (or the order screen's "Dates for items you
+        // add"), the shopper's own choice for this visit; anything else is a range finished on
+        // a product page, remembered only while the store remembers dates between products
+        // (Model\RememberDates). A script from before 1.0.26 sends no scope.
+        $widget = isset( $_POST['scope'] ) && 'widget' === sanitize_key( wp_unslash( $_POST['scope'] ) );
         $from = isset( $_POST['fromDate'] ) ? sanitize_text_field( wp_unslash( $_POST['fromDate'] ) ) : '';
         $to = isset( $_POST['toDate'] ) ? sanitize_text_field( wp_unslash( $_POST['toDate'] ) ) : '';
         // The widget script has always sent fromTime / toTime while this read
@@ -70,10 +75,17 @@ class CalendarGlobal {
             wp_send_json_error( [ 'message' => 'invalid time' ], 400 );
         }
 
-        $this->datesCart->set_global_dates($fromDateTime,$toDateTime);
+        if ( $widget ) {
+            DatesCart::choose( $fromDateTime, $toDateTime );
+        } else {
+            // does nothing while "Remember dates between products" is off
+            $this->datesCart->set_global_dates( $fromDateTime, $toDateTime );
+        }
         $result = [
             'ajaxurl' => admin_url( 'admin-ajax.php' ),
             'nonce' => wp_create_nonce( 'sibooking-calendar-global' ),
+            // whether the dates were kept (false: a product page's range, the setting off)
+            'remembered' => $widget || \Sibooking\Model\RememberDates::enabled(),
         ];
         wp_send_json_success($result);
     }

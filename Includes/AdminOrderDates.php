@@ -234,7 +234,9 @@ class AdminOrderDates {
             }
             list( $from, $to ) = $kit->dates();
             $editable = current_user_can( 'edit_shop_orders' );
-            echo wp_kses( $this->editor_html( $item, $from, $to, $this->uses_time( $item->get_product_id() ), $editable, '', $kit->type ), self::editor_allowed_html() );
+            // an unsaved order: held until when, or no longer held (Includes\DraftHold); the parts count
+            $hold = DraftHold::lineNote( $order, $kit->lines(), $from );
+            echo wp_kses( $this->editor_html( $item, $from, $to, $this->uses_time( $item->get_product_id() ), $editable, '', $kit->type, '', false, $hold ), self::editor_allowed_html() );
             return;
         }
         if ( $from === '' && ! $bookable ) {
@@ -244,7 +246,10 @@ class AdminOrderDates {
         $parent   = KitTypes::isContainer( $product );
         $editable = $bookable && ! $parent && current_user_can( 'edit_shop_orders' );
         $useTime  = $this->uses_time( $item->get_product_id() );
-        echo wp_kses( $this->editor_html( $item, $from, $to, $useTime, $editable, '', '', $from === '' ? $this->proposed_why( $item, $useTime ) : '', $editable && $from !== '' && AdminOrderSwap::can() && LineStates::goesOut( $item ) ), self::editor_allowed_html() );
+        // an unsaved order: held until when, or no longer held (Includes\DraftHold), in place of the proposal's warning
+        $hold = DraftHold::lineNote( $order, [ $item ], $from );
+        $why  = $from === '' && ! $hold ? $this->proposed_why( $item, $useTime ) : '';
+        echo wp_kses( $this->editor_html( $item, $from, $to, $useTime, $editable, '', '', $why, $editable && $from !== '' && AdminOrderSwap::can() && LineStates::goesOut( $item ), $hold ), self::editor_allowed_html() );
     }
 
     /**
@@ -322,12 +327,13 @@ class AdminOrderDates {
      * @param string $follows a part of a composite or bundle: "follows the composite", shown after its dates
      * @param string $kit     the composite's or bundle's own line: its type (KitLines), for the script
      * @param string $why     a line added without dates because the stock was short (proposed_why())
+     * @param array  $hold    an unsaved order's line: Includes\DraftHold::lineNote() (state held | released, text)
      * @return string
      */
-    public function editor_html( \WC_Order_Item_Product $item, $from, $to, $useTime, $editable, $follows = '', $kit = '', $why = '', $swap = false ) {
+    public function editor_html( \WC_Order_Item_Product $item, $from, $to, $useTime, $editable, $follows = '', $kit = '', $why = '', $swap = false, array $hold = [] ) {
         $icon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>';
         $html  = '<div class="sib-od' . ( $from === '' ? ' sib-od--empty' : '' ) . ( $follows !== '' ? ' sib-od--follows' : '' ) . '" data-item="' . (int) $item->get_id() . '" data-order="' . (int) $item->get_order_id() . '" data-product="' . (int) $item->get_product_id() . '" data-editable="' . ( $editable ? '1' : '0' ) . '"' . ( $kit !== '' ? ' data-kit="' . esc_attr( $kit ) . '"' : '' ) . ( $why !== '' && $editable ? ' data-proposed="1"' : '' ) . '>';
-        $html .= '<div class="sib-od-summary">' . $icon . '<span class="sib-od-text">' . $this->summary_html( $from, $to, $useTime, $item->get_product_id() ) . '</span>';
+        $html .= '<div class="sib-od-summary">' . $icon . '<span class="sib-od-text">' . $this->summary_html( $from, $to, $useTime, $item->get_product_id(), $item ) . '</span>';
         // "· 3 guests": the party is part of what was booked (guest mode, Guests tab)
         $guests = \Sibooking\Model\Guests::fromOrderItem( $item );
         if ( $guests && ! \Sibooking\Model\Guests::isEmpty( $guests ) ) {
@@ -338,6 +344,9 @@ class AdminOrderDates {
         }
         if ( $why !== '' ) {
             $html .= ' <span class="sib-od-clash">' . esc_html( $why ) . '</span>';
+        }
+        if ( ! empty( $hold['text'] ) ) {
+            $html .= ' <span class="sib-od-hold sib-od-hold--' . esc_attr( (string) ( $hold['state'] ?? 'held' ) ) . '">' . esc_html( (string) $hold['text'] ) . '</span>';
         }
         // what has happened to the rental since (W-31): Upcoming, In progress, or another
         // plugin's Out, Overdue, Returned (Model\BookingStates, as on Rentals > Bookings)
@@ -364,9 +373,10 @@ class AdminOrderDates {
 
     /**
      * "Rental: Mon 14 Sep 10:00 → Wed 16 Sep 10:00 · 2 days" (dates as text, no tags inside);
-     * "· 3 nights" for a product priced per night, as the storefront words it.
+     * "· 3 nights" for a product priced per night, as the storefront words it. $priced: the
+     * order line, or the snapshot of the price for these dates (lengthText()).
      */
-    public function summary_html( $from, $to, $useTime, $productId = 0 ) {
+    public function summary_html( $from, $to, $useTime, $productId = 0, $priced = null ) {
         if ( $from === '' || $to === '' ) {
             return '<strong>' . esc_html__( 'Rental:', 'sales-igniter-rentals-bookings-lite' ) . '</strong> <span class="sib-od-none">' . esc_html__( 'no dates set yet', 'sales-igniter-rentals-bookings-lite' ) . '</span>';
         }
@@ -374,7 +384,7 @@ class AdminOrderDates {
             . '<span class="sib-od-from">' . esc_html( $this->short_date( $from, $useTime ) ) . '</span>'
             . ' <span class="sib-od-arrow">' . esc_html( sibooking_onward_arrow() ) . '</span> '
             . '<span class="sib-od-to">' . esc_html( $this->short_date( $to, $useTime ) ) . '</span>'
-            . ' <span class="sib-od-len">· ' . esc_html( $this->length_label( $from, $to, $useTime, $productId ) ) . '</span>';
+            . ' <span class="sib-od-len">· ' . esc_html( $this->length_label( $from, $to, $useTime, $productId, $priced ) ) . '</span>';
     }
 
     /** Mon 14 Sep [2027] [10:00 am] */
@@ -391,29 +401,49 @@ class AdminOrderDates {
     }
 
     /** "2 days", "1 day", "4 hours"; "3 nights" when the product is priced per night (Price::lengthUnit()). */
-    public function length_label( $from, $to, $useTime, $productId = 0 ) {
-        return self::lengthText( $from, $to, $useTime, $productId );
+    public function length_label( $from, $to, $useTime, $productId = 0, $priced = null ) {
+        return self::lengthText( $from, $to, $useTime, $productId, $priced );
     }
 
     /**
      * The rental's length in the storefront's words: the order screen's summary and the
      * cart's "Length" row (Includes\DatesCart).
      *
+     * A rental booked by the day says the days its price charged (B07): with $priced, an
+     * order line, a cart line or a snapshot of these very dates (Model\Pricing\Unified::chargedDays()),
+     * a line sold while "Also charge the return day" was off keeps saying 2 days after the store
+     * switched it on. Without one (a line with no snapshot, the classic price), the store's
+     * rule for the return day.
+     *
      * @param string $from     "Y-m-d H:i:s"
      * @param string $to       "Y-m-d H:i:s" (a date-only end: 00:00 of the return day, or 23:59 of a one-day rental)
      * @param bool   $useTime  a rental with times of day
      * @param int    $productId
+     * @param mixed  $priced   what priced these dates: a \WC_Order_Item, a cart line, a snapshot, or null
      * @return string
      */
-    public static function lengthText( $from, $to, $useTime, $productId = 0 ) {
+    public static function lengthText( $from, $to, $useTime, $productId = 0, $priced = null ) {
         $unit    = $productId ? Price::lengthUnit( $productId ) : 'day';
         $seconds = strtotime( $to ) - strtotime( $from );
         if ( $seconds <= 0 ) {
             return Price::lengthText( 1, $unit );
         }
         if ( $useTime && $seconds < DAY_IN_SECONDS ) {
-            $hours = max( 1, (int) round( $seconds / HOUR_IN_SECONDS ) );
-            return sprintf( /* translators: %d: hours */ _n( '%d hour', '%d hours', $hours, 'sales-igniter-rentals-bookings-lite' ), $hours );
+            // the exact length, as the booking bar says it: a 9:00-11:30 departure is 2.5 hours, not
+            // "3 hours" (it was rounded to whole hours); under an hour in minutes
+            $minutes = (int) round( $seconds / MINUTE_IN_SECONDS );
+            if ( $minutes < 60 ) {
+                return sprintf( /* translators: %d: minutes */ _n( '%d minute', '%d minutes', max( 1, $minutes ), 'sales-igniter-rentals-bookings-lite' ), max( 1, $minutes ) );
+            }
+            $hours = round( $minutes / 60, 1 );
+            if ( floor( $hours ) == $hours ) {
+                return sprintf( /* translators: %d: hours */ _n( '%d hour', '%d hours', (int) $hours, 'sales-igniter-rentals-bookings-lite' ), (int) $hours );
+            }
+            return sprintf( /* translators: %s: hours */ _n( '%s hour', '%s hours', (int) ceil( $hours ), 'sales-igniter-rentals-bookings-lite' ), number_format_i18n( $hours, 1 ) );
+        }
+        $charged = ( ! $useTime && null !== $priced ) ? \Sibooking\Model\Pricing\Unified::chargedDays( $priced, $from, $to ) : null;
+        if ( null !== $charged ) {
+            return Price::lengthText( $charged, $unit );
         }
         $days = max( 1, (int) ceil( $seconds / DAY_IN_SECONDS ) );
         // "Also charge the return day": a date-only rental from the 1st to the 3rd is 3 days
@@ -577,7 +607,7 @@ class AdminOrderDates {
             'line_total_html' => wc_price( OrderLinePrice::asEntered( $item ), [ 'currency' => $order->get_currency() ] ),
             'paid'            => $order->is_paid(),
             'reprice_default' => ! $order->is_paid(),
-            'summary'         => $this->summary_html( $from, $to, $useTime, $pid ),
+            'summary'         => $this->summary_html( $from, $to, $useTime, $pid, $item ),
             'guests'          => $this->guest_editor_data( $item ),
             // a line added with dates the stock could not cover: the editor opens on them
             'proposed_from'   => $from === '' ? (string) $item->get_meta( Overbooking::PROPOSED_FROM ) : '',
@@ -857,7 +887,8 @@ class AdminOrderDates {
             'to'        => $to,
             'available' => $available,
             'price'     => $price,
-            'summary'   => $this->summary_html( $from, $to, $this->uses_time( $pid ), $pid ),
+            // the length the new price charges (none when the price could not be worked out)
+            'summary'   => $this->summary_html( $from, $to, $this->uses_time( $pid ), $pid, $price['snapshot'] ?? null ),
             'unchanged' => $from === (string) $item->get_meta( 'sibooking-from' ) && $to === (string) $item->get_meta( 'sibooking-to' )
                 && ( ! $party || Guests::toMeta( $party ) === Guests::toMeta( Guests::fromOrderItem( $item ) ) ),
             'guests'    => $party ? Guests::normalize( $party ) : null,
@@ -993,7 +1024,7 @@ class AdminOrderDates {
                 'end_datetime'               => $to,
                 'end_with_buffer_datetime'   => $eb,
                 'is_booked'                  => in_array( $order->get_status(), $this->order->released_statuses(), true ) ? 0 : 1,
-            ] );
+            ] + ( DraftHold::revives( $order, $item ) ? [ 'delete_status' => 0 ] : [] ) );
             $bookingId = (int) $row->booking_id;
         } else {
             $this->order->saveOrUpdateBookings( $item, $sb, $eb, 'new' );
@@ -1080,7 +1111,7 @@ class AdminOrderDates {
             'repriced'    => $priceChanged,
             'line_total'  => $newTotal,
             'order_total' => (float) $order->get_total(),
-            'summary'     => $this->summary_html( $from, $to, $useTime, $item->get_product_id() ),
+            'summary'     => $this->summary_html( $from, $to, $useTime, $item->get_product_id(), $item ),
             'guests'      => $result['guests'],
         ];
     }
@@ -1178,7 +1209,7 @@ class AdminOrderDates {
         $current = $this->kit_current_total( $kit );
         $data['from']            = $from;
         $data['to']              = $to;
-        $data['summary']         = $this->summary_html( $from, $to, $data['use_time'], $parent->get_product_id() );
+        $data['summary']         = $this->summary_html( $from, $to, $data['use_time'], $parent->get_product_id(), $parent );
         $data['line_total']      = $current;
         $data['line_total_html'] = wc_price( $current, [ 'currency' => $order->get_currency() ] );
         // the party stays the line's own: the kit editor moves dates
@@ -1469,7 +1500,7 @@ class AdminOrderDates {
             'repriced'    => $priceChanged,
             'line_total'  => $priceChanged ? $newTotal : $oldTotal,
             'order_total' => $order ? (float) $order->get_total() : 0.0,
-            'summary'     => $this->summary_html( $from, $to, $useTime, $parent->get_product_id() ),
+            'summary'     => $this->summary_html( $from, $to, $useTime, $parent->get_product_id(), $parent ),
             'guests'      => null,
         ];
     }
@@ -1535,7 +1566,7 @@ class AdminOrderDates {
                 'end_datetime'               => $to,
                 'end_with_buffer_datetime'   => $eb,
                 'is_booked'                  => in_array( $order->get_status(), $this->order->released_statuses(), true ) ? 0 : 1,
-            ] );
+            ] + ( DraftHold::revives( $order, $line ) ? [ 'delete_status' => 0 ] : [] ) );
             if ( ! $ok ) {
                 throw new \RuntimeException( 'booking ' . (int) $row->booking_id . ' could not be updated' );
             }
@@ -1563,6 +1594,8 @@ class AdminOrderDates {
                 'total'    => $line->get_total( 'edit' ),
                 'taxes'    => $line->get_taxes( 'edit' ),
                 'snapshot' => $line->meta_exists( \Sibooking\Model\Pricing\Unified::SNAPSHOT_META ) ? $line->get_meta( \Sibooking\Model\Pricing\Unified::SNAPSHOT_META, true ) : null,
+                // an unsaved order's line whose hold ran out (Includes\DraftHold): the write takes the mark off
+                'released' => $line->meta_exists( DraftHold::LINE_META ) ? (string) $line->get_meta( DraftHold::LINE_META ) : null,
             ];
             $row = $this->holds_booking( $line ) ? $this->booking_row( $order, $line ) : null;
             $journal['rows'][ (int) $line->get_id() ] = $row ? (array) $row : null;
@@ -1578,7 +1611,7 @@ class AdminOrderDates {
                 continue;
             }
             try {
-                foreach ( [ 'sibooking-from' => 'from', 'sibooking-to' => 'to', \Sibooking\Model\Pricing\Unified::SNAPSHOT_META => 'snapshot' ] as $key => $field ) {
+                foreach ( [ 'sibooking-from' => 'from', 'sibooking-to' => 'to', \Sibooking\Model\Pricing\Unified::SNAPSHOT_META => 'snapshot', DraftHold::LINE_META => 'released' ] as $key => $field ) {
                     if ( null === $was[ $field ] ) {
                         $line->delete_meta_data( $key );
                     } else {
@@ -1598,7 +1631,7 @@ class AdminOrderDates {
             $row = $journal['rows'][ (int) $line->get_id() ] ?? null;
             $now = $this->booking_row( $order, $line );
             if ( $row ) {
-                $this->bookings->update( $row['booking_id'], array_intersect_key( $row, array_flip( [ 'quantity', 'start_datetime', 'start_with_buffer_datetime', 'end_datetime', 'end_with_buffer_datetime', 'is_booked', 'item_id' ] ) ) );
+                $this->bookings->update( $row['booking_id'], array_intersect_key( $row, array_flip( [ 'quantity', 'start_datetime', 'start_with_buffer_datetime', 'end_datetime', 'end_with_buffer_datetime', 'is_booked', 'delete_status', 'item_id' ] ) ) );
             } elseif ( $now ) {
                 // a row this change wrote for a part that had none
                 $this->bookings->delete( $now->booking_id );

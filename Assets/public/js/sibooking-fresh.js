@@ -24,6 +24,26 @@
 	 * in sibookingCalendarUi.js; defined before any early return below so it always exists.
 	 */
 	window.sibAjax = window.sibAjax || {
+		/**
+		 * Where to send one of the two calls a product page makes on its own
+		 * (sibooking_calendar_fresh, sibooking_rental_price): WooCommerce's storefront
+		 * endpoint (?wc-ajax=..., sibooking.data.shopperurl, Ajax\Calendar::shopperUrl()),
+		 * which skips booting wp-admin, or admin-ajax.php as before. `fallback` (a call
+		 * that failed on the storefront endpoint is sent again) and any other action
+		 * always get admin-ajax.php, as does the order screen's dates box.
+		 *
+		 * @param {string}  action
+		 * @param {boolean} [fallback]
+		 * @return {string}
+		 */
+		url: function (action, fallback) {
+			var data = (window.sibooking && window.sibooking.data) || {};
+			var fast = action === 'sibooking_calendar_fresh' || action === 'sibooking_rental_price';
+			if (!fallback && fast && !data.orderDates && typeof data.shopperurl === 'string' && data.shopperurl.indexOf('%%endpoint%%') !== -1) {
+				return data.shopperurl.replace('%%endpoint%%', action);
+			}
+			return data.ajaxurl;
+		},
 		isNonceFailure: function (xhr) {
 			return !!xhr && (xhr.status === 403 || $.trim(String(xhr.responseText || '')) === '-1');
 		},
@@ -74,16 +94,21 @@
 	// on its cached nonce and availability without a word. One retry after a pause; if that
 	// fails too the page keeps what it rendered (the server still checks every booking, and
 	// the price quote renews the nonce itself), and the failure is said out loud.
+	// The first try goes to the storefront endpoint (sibAjax.url()); when that fails, the
+	// two tries below run on admin-ajax.php exactly as before.
 	var attempts = 0;
-	function refresh() {
-		attempts++;
-		$.ajax({ url: d.ajaxurl, type: 'GET', cache: false, dataType: 'json', data: send }).done(apply).fail(function () {
-			if (attempts < 2) { setTimeout(refresh, 1500); return; }
+	function refresh(fallback) {
+		var url = window.sibAjax.url ? window.sibAjax.url(send.action, fallback) : d.ajaxurl;
+		var fast = url !== d.ajaxurl;
+		if (!fast) { attempts++; }
+		$.ajax({ url: url, type: 'GET', cache: false, dataType: 'json', data: send }).done(apply).fail(function () {
+			if (fast) { refresh(true); return; }
+			if (attempts < 2) { setTimeout(function () { refresh(true); }, 1500); return; }
 			if (window.console && window.console.warn) { window.console.warn('Sales Igniter: the calendar could not refresh its availability; showing the availability the page was built with.'); }
 			$(document.body).trigger('sibooking_data_refresh_failed');
 		});
 	}
-	refresh();
+	refresh(false);
 
 	function pick(obj, keys) {
 		var out = {};

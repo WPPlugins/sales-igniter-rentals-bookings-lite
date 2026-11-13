@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Sibooking\Vendor\SalesIgniter\RentalMcp\Spec;
 
 /**
- * One tool of the contract, as read from spec/tools/<name>.json.
+ * One tool of the contract, as read from spec/<folder>/<name>.json.
  */
 final class ToolSpec
 {
@@ -17,6 +17,7 @@ final class ToolSpec
      * @param array<string, mixed> $annotations
      * @param array<string, mixed> $inputSchema
      * @param array<string, mixed> $outputSchema
+     * @param array<string, mixed>|null $resultSchema A write tool's applied result (confirm_change's `result`).
      */
     public function __construct(
         public readonly string $name,
@@ -29,6 +30,7 @@ final class ToolSpec
         public readonly array $outputSchema,
         public readonly int $rateCost = 1,
         public readonly bool $write = false,
+        public readonly ?array $resultSchema = null,
     ) {
     }
 
@@ -69,7 +71,20 @@ final class ToolSpec
             $output,
             isset($extra['rate_cost']) && is_int($extra['rate_cost']) ? max(1, $extra['rate_cost']) : 1,
             ($extra['write'] ?? false) === true,
+            self::schemaOrNull($extra['result'] ?? null),
         );
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private static function schemaOrNull(mixed $schema): ?array
+    {
+        if (!is_array($schema) || $schema === [] || array_is_list($schema)) {
+            return null;
+        }
+        /** @var array<string, mixed> $schema */
+        return $schema;
     }
 
     /**
@@ -95,6 +110,6 @@ final class ToolSpec
     public function withDescription(string $description): self
     {
         return new self($this->name, $this->title, $description, $this->audience, $this->scopes, $this->annotations,
-            $this->inputSchema, $this->outputSchema, $this->rateCost, $this->write);
+            $this->inputSchema, $this->outputSchema, $this->rateCost, $this->write, $this->resultSchema);
     }
 }

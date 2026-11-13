@@ -8,7 +8,10 @@ use Sibooking\Vendor\SalesIgniter\RentalMcp\Spec\ToolSpec;
 
 /**
  * Who is calling, through what, for one request. Doors fill `principal` from their own auth (null for the public
- * storefront door); the model never sets any of it. `attributes` carries trusted extras from an in-process caller
+ * storefront door) and `person` with the human behind it when one person can hold several credentials (a WordPress
+ * user with several Application Passwords): per-person rate limits count all of them together. The model never sets
+ * any of it. On the staff door a `clientName` the door set (the credential's name) stays; what the AI app says it
+ * is goes into the `reported_client` attribute. `attributes` carries trusted extras from an in-process caller
  * (e.g. the chat's page product id or the visitor's time zone), never from tool arguments.
  */
 final class CallContext
@@ -26,6 +29,7 @@ final class CallContext
         public readonly ?string $protocolVersion = null,
         public readonly ?string $ip = null,
         public readonly array $attributes = [],
+        public readonly ?string $person = null,
     ) {
     }
 
@@ -37,9 +41,9 @@ final class CallContext
     /**
      * @param list<string> $scopes
      */
-    public static function staff(string $principal, array $scopes = ['rentals:read']): self
+    public static function staff(string $principal, array $scopes = ['rentals:read'], ?string $person = null): self
     {
-        return new self(ToolSpec::AUDIENCE_STAFF, $principal, $scopes);
+        return new self(ToolSpec::AUDIENCE_STAFF, $principal, $scopes, null, null, null, null, [], $person);
     }
 
     /**
@@ -48,7 +52,7 @@ final class CallContext
     public function withClient(?string $name, ?string $version, ?string $protocolVersion, array $attributes = []): self
     {
         return new self($this->audience, $this->principal, $this->scopes, $name, $version, $protocolVersion, $this->ip,
-            $attributes === [] ? $this->attributes : array_merge($this->attributes, $attributes));
+            $attributes === [] ? $this->attributes : array_merge($this->attributes, $attributes), $this->person);
     }
 
     public function hasScope(string $scope): bool

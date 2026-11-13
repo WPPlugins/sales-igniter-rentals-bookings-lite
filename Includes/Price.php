@@ -143,6 +143,38 @@ class Price {
         self::$cardPrinted = [];
     }
 
+    /* ------------------------------------------------------------ price visible */
+
+    /** Where a rental price shows, as `sibooking_price_visible` is told. */
+    const SHOWN_HEADLINE    = 'headline';    // the pricing card, the "From" line, a layout's price html
+    const SHOWN_BOOKING_BAR = 'booking_bar'; // the price for the picked dates (Ajax\Price::rental_price(), a grouped page's rows and total)
+    const SHOWN_CALENDAR    = 'calendar';    // the date picker's price under each day
+    const SHOWN_PURCHASE    = 'purchase';    // the Buy view's price of a rent-or-buy product
+
+    /**
+     * Whether a rental product's price may be shown in one place on the storefront. True
+     * unless a plugin answers false; then that output shows no amount (an empty headline,
+     * no total for the picked dates, no price under the calendar's days), and the rest of
+     * the page works as before. The admin screens are not asked.
+     *
+     * @param int    $productId a product or variation id
+     * @param string $context   headline | booking_bar | calendar | purchase (the SHOWN_* constants)
+     * @return bool
+     */
+    public static function visible( $productId, $context = self::SHOWN_HEADLINE ) {
+        /**
+         * Whether a rental product's price may be shown in one place on the storefront.
+         * Nothing in this plugin listens; with no listener every price shows.
+         *
+         * @since 1.0.26
+         *
+         * @param bool   $visible   true
+         * @param int    $productId the product or variation the price is for
+         * @param string $context   headline | booking_bar | calendar | purchase
+         */
+        return false !== apply_filters('sibooking_price_visible', true, (int) $productId, (string) $context);
+    }
+
     /* ------------------------------------------------------------ headline price */
 
     /** The periods a product's headline price can be quoted per (sibooking_price_period). */
@@ -471,11 +503,20 @@ class Price {
         return (new CalendarStyle())->hasModernPricing();
     }
 
-    /** body.sib-pricing-modern on a booking product's page, so the stylesheet can hide the theme's empty p.price. */
+    /**
+     * body.sib-pricing-modern on a booking product's page, and on a page that holds one's
+     * booking form through `[product_page]` (LoadAssets::rentalProductPageIn()), so the
+     * stylesheet can hide the theme's empty p.price.
+     */
     public function body_class($classes) {
         if (function_exists('is_product') && is_product() && $this->isModernLayout()) {
             $product = wc_get_product();
             if ($product && sibooking_is_booking($product)) {
+                $classes[] = 'sib-pricing-modern';
+            }
+        } elseif (is_singular() && $this->isModernLayout()) {
+            $post = get_post();
+            if ($post && LoadAssets::rentalProductPageIn((string) $post->post_content)) {
                 $classes[] = 'sib-pricing-modern';
             }
         }
@@ -576,6 +617,11 @@ class Price {
             // renders as an unreadable run-on ("From$46.03/ dayRatesPeriodPricePer day...").
             if ($this->isAdminScreen()) {
                 return $this->adminPriceHtml($product);
+            }
+
+            // a price a plugin keeps off the storefront: no card, no "From" line, no layout price
+            if (!self::visible($product->get_id(), self::SHOWN_HEADLINE)) {
+                return '';
             }
 
             if (!$this->isModernLayout()) {
@@ -1075,12 +1121,16 @@ class Price {
     }
 
     /**
-     * The modern pricing card for a product, or '' when it has no rental price.
+     * The modern pricing card for a product, or '' when it has no rental price (or a
+     * plugin keeps it off the storefront, see visible()).
      * Honours the product's "custom price html text" and the sibooking_rental_price
      * filter (whose default callback, replace_price_html(), returns null for a
      * product where that text field was never saved -- such a reply is ignored).
      */
     public function pricingCardHtml($product) {
+        if (!self::visible($product->get_id(), self::SHOWN_HEADLINE)) {
+            return '';
+        }
         $card = $this->pricingCardData($product);
         if ($card === null) {
             return '';

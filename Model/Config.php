@@ -41,6 +41,15 @@ final class Config {
     /** @var bool whether this request loaded the settings' options in one query (prime()) */
     private static $primed = false;
 
+    /** @var array<string, string> "<post id>:<name>" => 'store' | 'nothing': how get_field() answered last (remember()) */
+    private static $seen = [];
+
+    /** @var array<string, true> the field names in $seen, for the write hooks */
+    private static $seenNames = [];
+
+    /** @var bool whether the write hooks that forget $seen are on */
+    private static $watching = false;
+
     /**
      * A product (or post) field.
      *
@@ -50,7 +59,13 @@ final class Config {
      */
     public static function field( $name, $postId = null ) {
         if ( function_exists( 'get_field' ) ) {
-            return get_field( $name, $postId );
+            $known = self::answered( $name, $postId );
+            if ( $known ) {
+                return $known[0];
+            }
+            $value = get_field( $name, $postId );
+            self::remember( $name, $postId, $value );
+            return $value;
         }
         return self::raw( $name, $postId );
     }
@@ -64,9 +79,149 @@ final class Config {
     public static function option( $name ) {
         self::prime();
         if ( function_exists( 'get_field' ) ) {
-            return get_field( $name, 'option' );
+            $known = self::answered( $name, 'option' );
+            if ( $known ) {
+                return $known[0];
+            }
+            $value = get_field( $name, 'option' );
+            self::remember( $name, 'option', $value );
+            return $value;
         }
         return self::raw( $name, 'option' );
+    }
+
+    /**
+     * get_field()'s answer when it would only repeat itself, without the lookup it starts with
+     * on every call (speed audit 2026-11-12: a daily tour's page asked ~7,500 times for the same
+     * few dozen fields while pricing ~730 departures, and the lookups were the biggest single
+     * cost of the page). Two answers repeat until something changes:
+     *
+     * - 'store': get_field() found the field by its name and answered the formatted value it
+     *   keeps in its own per-request 'values' store ("<post id>:<name>:formatted"); while that
+     *   entry exists, acf_format_value() answers with it before formatting anything, so later
+     *   calls answer it too. Whatever empties the store (acf_update_value(), acf_delete_value(),
+     *   acf_flush_value_cache(), acf_get_store( 'values' )->reset()) sends this back to
+     *   get_field(). Only Config's own get_field() call proves the name finds the field: a read
+     *   by field key leaves a formatted entry too, while get_field() by name, without the
+     *   field's reference row, answers the raw value.
+     * - 'nothing': get_field() answered null. The store holds values with isset(), so a null
+     *   was looked up and read again on every call (the legacy-pricing switch alone 3,661
+     *   times on that page), yet only a write can change it; it is never used while the store
+     *   holds a value under that name (a read by key leaves the field's default there, which
+     *   get_field() then answers).
+     *
+     * Both are forgotten when a meta row or option named after the field or its reference is
+     * written, for any post, term, user or the settings (remember()), on Config::reset() and on
+     * switching sites. A plugin that answers 'acf/pre_format_value' keeps every call on
+     * get_field(). The post id goes through acf_get_valid_post_id(), as get_field()'s does (the
+     * options page's language suffix, a preview's revision).
+     *
+     * @param string          $name
+     * @param int|string|null $postId
+     * @return array|null [ the answer ] when get_field() would repeat it, else null
+     */
+    private static function answered( $name, $postId ) {
+        if ( ! self::$seen || ! is_string( $name ) || ! isset( self::$seenNames[ $name ] ) || has_filter( 'acf/pre_format_value' ) ) {
+            return null;
+        }
+        $key = self::storeKey( $name, $postId );
+        if ( null === $key || ! isset( self::$seen[ $key ] ) ) {
+            return null;
+        }
+        $store = acf_get_store( 'values' );
+        if ( 'store' === self::$seen[ $key ] ) {
+            return $store && $store->has( $key . ':formatted' ) ? [ $store->get( $key . ':formatted' ) ] : null;
+        }
+        return $store && ! $store->has( $key ) ? [ null ] : null;
+    }
+
+    /** "<post id>:<name>" as get_field() keys its store, or null when it cannot be worked out */
+    private static function storeKey( $name, $postId ) {
+        if ( ! function_exists( 'acf_get_valid_post_id' ) || ! function_exists( 'acf_get_store' ) ) {
+            return null;
+        }
+        $id = acf_get_valid_post_id( $postId );
+        return is_scalar( $id ) && '' !== (string) $id ? (string) $id . ':' . $name : null;
+    }
+
+    /**
+     * After Config's own get_field() call: note whether the answer can be repeated (answered()).
+     * get_field() reads the meta row (or option) named after the field and the field's reference
+     * `_<name>`; a write to either forgets every note (writes are rare on the request paths that
+     * read thousands of times). A direct database write that skips WordPress's meta and option
+     * functions is seen neither here nor by get_field(), whose reads come from WordPress's caches.
+     */
+    private static function remember( $name, $postId, $value ) {
+        if ( ! is_string( $name ) || '' === $name || has_filter( 'acf/pre_format_value' ) ) {
+            return;
+        }
+        $key = self::storeKey( $name, $postId );
+        if ( null === $key ) {
+            return;
+        }
+        $store = acf_get_store( 'values' );
+        if ( ! $store ) {
+            return;
+        }
+        if ( null === $value ) {
+            $how = 'nothing';
+        } elseif ( $store->has( $key . ':formatted' ) && $store->get( $key . ':formatted' ) === $value ) {
+            $how = 'store';
+        } else {
+            return;
+        }
+        if ( ! self::$watching ) {
+            self::$watching = true;
+            foreach ( [ 'post', 'term', 'user', 'comment' ] as $type ) {
+                foreach ( [ 'added', 'updated', 'deleted' ] as $verb ) {
+                    add_action( "{$verb}_{$type}_meta", [ self::class, 'metaWritten' ], 10, 3 );
+                }
+            }
+            foreach ( [ 'added_option', 'updated_option', 'deleted_option' ] as $hook ) {
+                add_action( $hook, [ self::class, 'optionWritten' ], 10, 1 );
+            }
+            add_action( 'switch_blog', [ self::class, 'forget' ], 10, 0 );
+        }
+        self::$seen[ $key ]       = $how;
+        self::$seenNames[ $name ] = true;
+    }
+
+    /**
+     * `{added,updated,deleted}_{type}_meta`: a row named after a remembered field, or its
+     * reference, was written.
+     *
+     * @internal hooked by remember()
+     */
+    public static function metaWritten( $metaIds, $objectId, $metaKey ) {
+        if ( self::$seen && is_string( $metaKey ) && isset( self::$seenNames[ ltrim( $metaKey, '_' ) ] ) ) {
+            self::forget();
+        }
+    }
+
+    /**
+     * `{added,updated,deleted}_option`: a setting is stored as `options_<name>` and its
+     * reference as `_options_<name>` (an options page in another language adds its own part
+     * before the name), so any option ending in `_<name>` counts.
+     *
+     * @internal hooked by remember()
+     */
+    public static function optionWritten( $option ) {
+        if ( ! self::$seen || ! is_string( $option ) ) {
+            return;
+        }
+        foreach ( self::$seenNames as $name => $_ ) {
+            $tail = '_' . $name;
+            if ( substr( $option, -strlen( $tail ) ) === $tail ) {
+                self::forget();
+                return;
+            }
+        }
+    }
+
+    /** @internal forgets every answer remember() noted */
+    public static function forget() {
+        self::$seen      = [];
+        self::$seenNames = [];
     }
 
     /**
@@ -331,5 +486,6 @@ final class Config {
         self::$defs   = null;
         self::$byKey  = [];
         self::$primed = false;
+        self::forget();
     }
 }

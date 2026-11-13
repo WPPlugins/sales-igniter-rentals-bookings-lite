@@ -44,6 +44,76 @@ final class ResponseCache {
         add_action( 'sibooking_booking_saved', static function () {
             self::bump( 'inventory' );
         } );
+        // a rental setting changed without the product editor or the Settings screen (WP-CLI, an
+        // import, the REST API, Theme Import / Export, a plugin's own update_field()): B07, a quote
+        // cached before "Also charge the return day" was switched on kept pricing 2 days for up
+        // to TTL seconds while the page counted 3
+        foreach ( [ 'added_post_meta', 'updated_post_meta', 'deleted_post_meta' ] as $hook ) {
+            add_action( $hook, [ __CLASS__, 'productMetaChanged' ], 10, 3 );
+        }
+        foreach ( [ 'added_option', 'updated_option', 'deleted_option' ] as $hook ) {
+            add_action( $hook, [ __CLASS__, 'optionChanged' ], 10, 1 );
+        }
+    }
+
+    /** bumpAll() ran in this request and nothing was cached by it since. */
+    private static $fresh = false;
+
+    /** A shutdown bumpAll() is queued (settingChanged()). */
+    private static $queued = false;
+
+    /**
+     * `added_post_meta` / `updated_post_meta` / `deleted_post_meta`: a product's or a variation's
+     * rental setting (a field named `sibooking_*`, or its closed-days switch) changed.
+     *
+     * @param mixed      $metaId
+     * @param int        $objectId
+     * @param string     $key
+     */
+    public static function productMetaChanged( $metaId, $objectId, $key ) {
+        if ( ! is_string( $key ) || ! self::rentalSetting( $key ) ) {
+            return;
+        }
+        $type = get_post_type( (int) $objectId );
+        if ( 'product' === $type || 'product_variation' === $type ) {
+            self::settingChanged();
+        }
+    }
+
+    /**
+     * `added_option` / `updated_option` / `deleted_option`: a store setting (Rentals > Settings,
+     * stored by the custom-fields plugin as `options_sibooking_*`) changed.
+     *
+     * @param string $option
+     */
+    public static function optionChanged( $option ) {
+        if ( is_string( $option ) && 0 === strpos( $option, 'options_' ) && self::rentalSetting( substr( $option, 8 ) ) ) {
+            self::settingChanged();
+        }
+    }
+
+    /** A field name this plugin and its add-ons price, show or check rentals by. */
+    private static function rentalSetting( $name ) {
+        return 0 === strpos( $name, 'sibooking_' ) || 0 === strpos( $name, 'use_default_store_closed_days' );
+    }
+
+    /**
+     * Both generations go up once per change; a save that writes many fields in one request bumps
+     * once, then once more when the request ends, so an answer another request cached between
+     * the first field and the last is not served either.
+     */
+    private static function settingChanged() {
+        if ( ! self::$fresh ) {
+            self::bumpAll();
+            return;
+        }
+        if ( ! self::$queued ) {
+            self::$queued = true;
+            add_action( 'shutdown', static function () {
+                self::$queued = false;
+                self::bumpAll();
+            } );
+        }
     }
 
     /** @return bool */
@@ -109,6 +179,7 @@ final class ResponseCache {
         $value = $build();
         if ( null !== $value ) {
             set_transient( $key, $value, max( 1, (int) $ttl ) );
+            self::$fresh = false;
         }
         return $value;
     }
@@ -125,5 +196,6 @@ final class ResponseCache {
     public static function bumpAll() {
         self::bump( 'inventory' );
         self::bump( 'pricing' );
+        self::$fresh = true;
     }
 }

@@ -21,6 +21,9 @@ use Sibooking\Includes\Order;
  *    bookings came back over the stock (Includes\Order::rebook(), MVP-04). One that went back to a
  *    paid status is put on hold there; one restored from the trash keeps the status WooCommerce
  *    restores (it checks that it did).
+ *  - HEALED ('healed'): a live order saved with a rental line that had no booking row got one
+ *    (Includes\Order::heal(), item 12 of the 2026-11-12 review), and the units were no longer free.
+ *    Recorded only: the order is not refused or put on hold by the save, but on hold when it is paid.
  *
  * Each is reported where a race is: entries in the order's Order::CLASH_META, each with its
  * `source` (WooCommerce > Status lists the order under "Orders flagged as double bookings"), a
@@ -32,6 +35,7 @@ class Overbooking {
     const OVERRIDE   = 'override';
     const ADMIN_SAVE = 'admin-save';
     const REOPENED   = 'reopened';
+    const HEALED     = 'healed';
 
     /** How many of the bookings in the way a message names. */
     const BUSY_SHOWN = 4;
@@ -284,7 +288,7 @@ class Overbooking {
      * (kept with what is there), a private order note, an admin alert and a log line.
      *
      * @param \WC_Order $order
-     * @param string    $source  OVERRIDE | ADMIN_SAVE | REOPENED
+     * @param string    $source  OVERRIDE | ADMIN_SAVE | REOPENED | HEALED
      * @param array[]   $shorts  shortfall()s, one per pool that went over
      * @param int       $userId  who (0: no one signed in, e.g. a payment)
      * @param int       $itemId  the order line, 0 to take each entry's own (overRows())
@@ -316,6 +320,12 @@ class Overbooking {
             /* translators: %s: order number */
             $alert = sprintf( __( 'Order #%s is live again but its rentals are over the stock: other orders booked the units meanwhile. See the order note.', 'sales-igniter-rentals-bookings-lite' ), $order->get_order_number() );
             $log   = 'A reopened order brought its bookings back over the stock';
+        } elseif ( self::HEALED === $source ) {
+            /* translators: %s: what is over the stock, e.g. "Kayak: 2 needed, 1 free. Booked (turnover included): Fri 20 Nov → Sun 22 Nov." */
+            $note  = sprintf( __( 'The booking added for a line that had none is over the stock: other orders booked its units meanwhile. %s Change its dates or find another unit.', 'sales-igniter-rentals-bookings-lite' ), $what );
+            /* translators: %s: order number */
+            $alert = sprintf( __( 'Order #%s had rentals without a booking; the bookings added for them are over the stock. See the order note.', 'sales-igniter-rentals-bookings-lite' ), $order->get_order_number() );
+            $log   = 'A booking added for a line without one is over the stock';
         } else {
             /* translators: 1: user, 2: what is over the stock */
             $note  = sprintf( __( 'Saved over the stock by %1$s, without confirming an overbooking. %2$s Lower the quantity, change the dates or find another unit.', 'sales-igniter-rentals-bookings-lite' ), $who, $what );

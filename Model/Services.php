@@ -73,6 +73,7 @@ final class Services {
             'Sibooking\\Includes\\CalendarShortcode'     => self::ALL,
             'Sibooking\\Includes\\CartAvailability'      => self::ALL,
             'Sibooking\\Includes\\SameDatesCart'         => self::ALL, // one set of dates per order: add to cart, checkout, Change dates for all
+            'Sibooking\\Includes\\RememberDatesCart'     => self::ALL, // "Remember dates between products" off: an emptied cart forgets the dates and party
             'Sibooking\\Includes\\Category'              => self::ALL,
             'Sibooking\\Includes\\CsvIcsExport'          => self::ALL,
             'Sibooking\\Includes\\DatesCart'             => self::ALL,
@@ -85,6 +86,7 @@ final class Services {
             'Sibooking\\Includes\\OverbookAccess'        => self::ALL, // who may overbook: the sibooking_overbook capability (MVP-13)
             'Sibooking\\Includes\\PayAvailability'       => self::ALL, // the pay link checks its rentals before any gateway (MVP-12)
             'Sibooking\\Includes\\PendingHold'           => self::ALL,
+            'Sibooking\\Includes\\DraftHold'             => self::ALL, // an unsaved admin order's hold: its job runs from cron (B10)
             'Sibooking\\Includes\\PreventStockDeduction' => self::ALL,
             'Sibooking\\Includes\\Price'                 => self::ALL,
             'Sibooking\\Includes\\Reminders'             => self::ALL,

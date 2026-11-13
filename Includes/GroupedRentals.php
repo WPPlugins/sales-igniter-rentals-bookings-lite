@@ -21,7 +21,9 @@ use Sibooking\Model\RentalTypes;
  *    is it free for them (Model\Availability::check(), the answer add to cart gives) and
  *    what it costs (Ajax\Price::quote(), the cart's arithmetic). A child that is not free
  *    is flagged in its row and its quantity box is switched off; the chosen children's
- *    total shows with the dates.
+ *    total shows with the dates. A child whose price a plugin keeps off the storefront
+ *    (Price::visible(), context booking_bar) shows no price, and while such a child is
+ *    chosen no total shows either.
  *  - WooCommerce's grouped add to cart posts the dates with the children's quantities, so
  *    each rental child goes in the cart with them (DatesCart); a date-only child leaves out
  *    the times a timed sibling asked for (dropsTimes()). A refused child's notice names it
@@ -317,11 +319,16 @@ class GroupedRentals {
      *   headline  what the row says ("Booked out on your dates"), message the reason when it
  *             is another one ("Not available on your dates" + why; both plain text);
      *   price_html the price for the dates and the quantity (ok and short), with the length;
+     *             '' when a plugin keeps the child's price off the storefront (Price::visible(),
+     *             context booking_bar), with `price_hidden` true;
      *   quantity  the units priced and checked (the row's, at least 1); available units free.
      *
      * plus `total` / `total_html` and `lines` (label, amount, amount_html, kind) for the
      * children with a quantity that are free, which the booking bar shows, and `notes`
-     * (Ajax\Price::notes(), the `sibooking_price_quote_notes` filter) about their price.
+     * (Ajax\Price::notes(), the `sibooking_price_quote_notes` filter) about their price. While a
+     * chosen free child's price is hidden there is no total: `total` null, `total_html` '', no
+     * `lines`, no `notes`, `prices_hidden` true (a total without that child would mislead, one with
+     * it would give its price away).
      *
      * @param int    $groupId
      * @param string $from     Y-m-d
@@ -345,6 +352,7 @@ class GroupedRentals {
         $total    = 0.0;
         $lines    = [];
         $priced   = []; // the chosen, free children as the notes filter sees them (Ajax\Price::notes())
+        $hidden   = false; // a chosen, free child whose price is kept off the storefront
         foreach ( self::bookableChildren( $groupId ) as $child ) {
             $id = $child->get_id();
             /**
@@ -379,8 +387,19 @@ class GroupedRentals {
                 $lines[]  = $row['line'];
                 $priced[] = $row['note'];
             }
-            unset( $row['line'], $row['note'] );
+            $hidden = $hidden || ! empty( $row['hides_total'] );
+            unset( $row['line'], $row['note'], $row['hides_total'] );
             $children[ $id ] = $row;
+        }
+        if ( $hidden ) {
+            return [
+                'children'      => $children,
+                'total'         => null,
+                'total_html'    => '',
+                'lines'         => [],
+                'notes'         => [],
+                'prices_hidden' => true,
+            ];
         }
         return [
             'children'   => $children,
@@ -440,7 +459,12 @@ class GroupedRentals {
             'available'  => max( 0, (int) $free ),
             'price_html' => '',
         ];
-        if ( 'none' !== $status ) {
+        if ( 'none' !== $status && ! Price::visible( $id, Price::SHOWN_BOOKING_BAR ) ) {
+            // a plugin keeps this child's price off the storefront: no price in its row, and while
+            // it is chosen and free, no total for the page (check())
+            $row['price_hidden'] = true;
+            $row['hides_total']  = 'ok' === $status && $chosen > 0;
+        } elseif ( 'none' !== $status ) {
             $quote = \Sibooking\Ajax\Price::quote( $id, $from, $to, $timed ? $fromtime : '', $timed ? $totime : '', 'short' === $status ? max( 1, min( $qty, (int) $free ) ) : $qty );
             if ( $quote ) {
                 $row['price_html'] = sprintf(

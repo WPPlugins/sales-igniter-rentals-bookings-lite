@@ -40,6 +40,8 @@ trait ListShell {
     protected function shell_bulk_labels() { return []; }
     /** The bulk action that is this screen's main job ("send" on the Send screen), styled primary. */
     protected function shell_bulk_primary() { return ''; }
+    /** The question the bulk Delete asks before it runs (a list whose Delete keeps some rows says so). */
+    protected function shell_bulk_confirm() { return __( 'Delete the selected items? This cannot be undone.', 'sales-igniter-rentals-bookings-lite' ); }
     protected function shell_footer() { return ''; }
     /** Optional HTML rendered inside the <h1>, after the title. Escaped by the caller. */
     protected function shell_title_help() { return ''; }
@@ -143,7 +145,7 @@ trait ListShell {
                             foreach ( $bulk as $action => $label ) :
                                 $is_delete = $action === 'delete';
                                 $btn_class = $is_delete ? 'sib-btn sib-danger' : ( '' !== $main && $main === (string) $action ? 'sib-btn sib-primary' : 'sib-btn' ); ?>
-                                <button type="button" class="<?php echo esc_attr( $btn_class ); ?>" data-sib-bulk="<?php echo esc_attr( $action ); ?>"<?php if ( $is_delete ) : ?> data-sib-confirm="<?php esc_attr_e( 'Delete the selected items? This cannot be undone.', 'sales-igniter-rentals-bookings-lite' ); ?>"<?php endif; ?>><?php echo esc_html( isset( $labels[ $action ] ) ? $labels[ $action ] : $label ); ?></button>
+                                <button type="button" class="<?php echo esc_attr( $btn_class ); ?>" data-sib-bulk="<?php echo esc_attr( $action ); ?>"<?php if ( $is_delete ) : ?> data-sib-confirm="<?php echo esc_attr( $this->shell_bulk_confirm() ); ?>"<?php endif; ?>><?php echo esc_html( isset( $labels[ $action ] ) ? $labels[ $action ] : $label ); ?></button>
                             <?php endforeach; ?>
                             <?php echo wp_kses( $this->shell_selbar_extra(), self::shell_allowed_html() ); ?>
                         </div>

@@ -11,7 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * Steps:
  *   presets      Calendar Styler presets (Presets)
- *   content      product categories, products with their rental settings, their images
+ *   content      product categories and tags, products with their rental settings, their images
  *   patterns     the kit's block patterns (inserter → "Rental kits"), any theme
  *   homepage     a page built from the homepage pattern (option front_page: make it the front page)
  *   astra        astra.json, only while Astra is the active theme
@@ -22,6 +22,14 @@ if ( ! defined( 'ABSPATH' ) ) {
  * (Tracker). An item the shop has not edited since the last import (its
  * fingerprint still matches) is updated to the kit's version; an edited one
  * is left alone and reported. **An image without a licence entry is refused.**
+ *
+ * A pattern may hold one product's booking form, `[product_page id="{{kit:product_id:<key>}}"]`
+ * in a shortcode block, and links to it (`{{kit:product_url:<key>}}`). The tokens resolve to
+ * the kit's own product, created or updated by this import or an earlier one (never the
+ * shop's own product with the same slug, and only while it is published). A product token
+ * that does not resolve takes its shortcode out of the page with what held only it
+ * (Markup::without_shortcodes_holding()), so no `[product_page id=""]` is left, a link to it
+ * goes to the shop page, and the report says so.
  *
  * Page sections and the homepage go through Markup::without_missing_shortcodes():
  * a shortcode block whose shortcode this site does not have (one another plugin
@@ -37,6 +45,9 @@ class Importer {
 	/** kit id => [ pattern key => [ title, type, description, content ] ] */
 	const PATTERNS_OPTION = 'sibooking_kit_patterns';
 
+	/** What an unresolved product token renders as until publishable() takes it out (no brackets, quotes or braces). */
+	const UNRESOLVED = 'sibooking-kit-unresolved-product';
+
 	/** @var Kit */
 	private $kit;
 
@@ -51,6 +62,15 @@ class Importer {
 
 	/** @var array<string,int> kit category slug => term id */
 	private $terms = [];
+
+	/** @var array<string,int> kit tag slug => term id */
+	private $tags = [];
+
+	/** @var array<string,int> kit product key => the post id its tokens resolve to (0: none) */
+	private $product_ids = [];
+
+	/** @var array<string,bool> "key|kind" of the unresolved product tokens already reported */
+	private $unresolved = [];
 
 	/** @var array<string,string>|null kit font path => URL */
 	private $font_urls = null;
@@ -124,6 +144,7 @@ class Importer {
 					break;
 				case 'content':
 					$this->categories();
+					$this->tags();
 					$this->products();
 					break;
 				case 'patterns':
@@ -269,6 +290,78 @@ class Importer {
 		return $this->terms[ $slug ] = $t ? (int) $t->term_id : 0;
 	}
 
+	/* ------------------------------------------------------------ tags */
+
+	/**
+	 * The kit's product tags, each created once and tracked like a category: re-imports
+	 * update the ones the shop has not edited, and the shop's own tag with a kit slug is
+	 * used, never changed or removed.
+	 */
+	private function tags() {
+		$kit = $this->kit;
+		foreach ( $kit->tags() as $t ) {
+			$slug = (string) $t['slug'];
+			$this->tag( $slug, sanitize_text_field( (string) $t['name'] ), wp_kses_post( (string) ( $t['description'] ?? '' ) ) );
+		}
+	}
+
+	/**
+	 * One tag of the kit: the kit's own (updated while unedited), the shop's own with the
+	 * slug, or a new one. Returns its term id (0 when it could not be created).
+	 */
+	private function tag( $slug, $name, $desc ) {
+		$kit = $this->kit;
+		$own = Tracker::find_term( $kit->id(), $slug, 'product_tag' );
+		if ( $own ) {
+			if ( ! Tracker::term_unedited( $own->term_id ) ) {
+				$this->report->add( Report::KEPT, 'tag', $own->name, __( 'Edited since the import', 'sales-igniter-rentals-bookings-lite' ) );
+			} elseif ( $own->name !== $name || $own->description !== $desc ) {
+				wp_update_term( $own->term_id, 'product_tag', [ 'name' => $name, 'description' => $desc ] );
+				Tracker::tag_term( $own->term_id, $kit, $slug );
+				$this->report->add( Report::UPDATED, 'tag', $name );
+			} else {
+				Tracker::tag_term( $own->term_id, $kit, $slug );
+				$this->report->add( Report::UNCHANGED, 'tag', $name );
+			}
+			return $this->tags[ $slug ] = (int) $own->term_id;
+		}
+		$existing = get_term_by( 'slug', $slug, 'product_tag' );
+		if ( $existing ) {
+			$this->report->add( Report::SKIPPED, 'tag', $existing->name, __( 'Your existing tag is used', 'sales-igniter-rentals-bookings-lite' ) );
+			return $this->tags[ $slug ] = (int) $existing->term_id;
+		}
+		$r = wp_insert_term( $name, 'product_tag', [ 'slug' => $slug, 'description' => $desc ] );
+		if ( is_wp_error( $r ) ) {
+			$this->report->add( Report::ERROR, 'tag', $name, $r->get_error_message() );
+			return $this->tags[ $slug ] = 0;
+		}
+		Tracker::tag_term( (int) $r['term_id'], $kit, $slug );
+		$this->report->add( Report::CREATED, 'tag', $name );
+		return $this->tags[ $slug ] = (int) $r['term_id'];
+	}
+
+	/**
+	 * Term id for a tag a product names: the kit's (tags()), else one made from the slug
+	 * ("family-homes" becomes "Family homes"), the way a kit exported without a tag list
+	 * carries its tags.
+	 */
+	private function tag_id( $slug ) {
+		$slug = (string) $slug;
+		if ( ! Schema::is_tag_slug( $slug ) ) {
+			return 0;
+		}
+		if ( isset( $this->tags[ $slug ] ) ) {
+			return $this->tags[ $slug ];
+		}
+		return $this->tag( $slug, self::name_from_slug( $slug ), '' );
+	}
+
+	/** "family-homes" => "Family homes" (a slug of another script is decoded first). */
+	public static function name_from_slug( $slug ) {
+		$name = trim( str_replace( [ '-', '_' ], ' ', urldecode( (string) $slug ) ) );
+		return '' === $name ? (string) $slug : ucfirst( $name );
+	}
+
 	/* ------------------------------------------------------------ products */
 
 	private function products() {
@@ -279,6 +372,7 @@ class Importer {
 		foreach ( $this->kit->products() as $p ) {
 			$this->product( $p );
 		}
+		$this->product_ids = []; // the tokens resolve to what this step left
 	}
 
 	private function product( array $p ) {
@@ -367,12 +461,15 @@ class Importer {
 			return 0;
 		}
 		if ( ! empty( $p['tags'] ) ) {
-			wp_set_object_terms( $id, array_map( 'sanitize_title', (array) $p['tags'] ), 'product_tag', false );
+			$tags = array_values( array_unique( array_filter( array_map( [ $this, 'tag_id' ], (array) $p['tags'] ) ) ) );
+			wp_set_object_terms( $id, array_map( 'intval', $tags ), 'product_tag', false );
 		}
 		if ( ! empty( $p['rental'] ) && is_array( $p['rental'] ) ) {
-			// a setting this site has no field for is left out (RentalFields::import()); price
-			// points become this site's own rates, so the product is priced as the kit meant
+			// a setting this site has no field for is left out (RentalFields::import()); a rental
+			// type this site does not offer becomes its nearest one, and price points become this
+			// site's own rates, so the product is booked and priced as the kit meant
 			RentalFields::import( $id, $p['rental'] );
+			$this->report_rental_type( $p );
 		}
 		foreach ( array_merge( [ $img ], $gallery ) as $att ) {
 			if ( $att && ! wp_get_post_parent_id( $att ) ) {
@@ -380,6 +477,24 @@ class Importer {
 			}
 		}
 		return (int) $id;
+	}
+
+	/** One report line for a product whose rental type became the nearest one this site has. */
+	private function report_rental_type( array $p ) {
+		$asked  = $p['rental'][ RentalFields::RENTAL_TYPE ] ?? '';
+		$fields = RentalFields::fields();
+		$here   = RentalFields::rental_type_here( $asked, $fields );
+		if ( $here === $asked ) {
+			return;
+		}
+		$label = (string) ( $fields[ RentalFields::RENTAL_TYPE ]['choices'][ $here ] ?? $here );
+		$this->report->add(
+			Report::SKIPPED,
+			'product',
+			sanitize_text_field( (string) $p['name'] ),
+			/* translators: %s: a rental type, such as "Date and Time" */
+			sprintf( __( 'Its rental type was set to "%s", the nearest of this site\'s rental types', 'sales-igniter-rentals-bookings-lite' ), $label )
+		);
 	}
 
 	/* ------------------------------------------------------------ images */
@@ -468,9 +583,64 @@ class Importer {
 					return esc_url( $link && ! is_wp_error( $link ) ? $link : self::shop_url() );
 				case 'shop_url':
 					return esc_url( self::shop_url() );
+				case 'product_id':
+					$pid = $this->product_id( $arg );
+					if ( ! $pid ) {
+						$this->report_unresolved( $arg, 'form' );
+						return self::UNRESOLVED;
+					}
+					return (string) $pid;
+				case 'product_url':
+					$pid = $this->product_id( $arg );
+					if ( ! $pid ) {
+						$this->report_unresolved( $arg, 'link' );
+						return esc_url( self::shop_url() );
+					}
+					return esc_url( (string) get_permalink( $pid ) );
 			}
 			return '';
 		}, (string) $markup );
+	}
+
+	/**
+	 * The post id a kit product's tokens resolve to: the kit's own product (tracked, created
+	 * or updated by this import or an earlier one), while it is published. 0 when the kit has
+	 * no product for the key, or the product was skipped (the shop has one with its slug), is
+	 * in the trash or not published.
+	 */
+	public function product_id( $key ) {
+		$key = (string) $key;
+		if ( isset( $this->product_ids[ $key ] ) ) {
+			return $this->product_ids[ $key ];
+		}
+		$known = false;
+		foreach ( $this->kit->products() as $p ) {
+			$known = $known || (string) ( $p['key'] ?? '' ) === $key;
+		}
+		$own = $known ? Tracker::find_post( $this->kit->id(), $key, 'product' ) : null;
+		return $this->product_ids[ $key ] = $own && 'publish' === $own->post_status ? (int) $own->ID : 0;
+	}
+
+	/** One report line per product and kind (its booking form, a link to it) that could not be resolved. */
+	private function report_unresolved( $key, $kind ) {
+		if ( isset( $this->unresolved[ $key . '|' . $kind ] ) ) {
+			return;
+		}
+		$this->unresolved[ $key . '|' . $kind ] = true;
+		$label = (string) $key;
+		foreach ( $this->kit->products() as $p ) {
+			if ( (string) ( $p['key'] ?? '' ) === (string) $key && ! empty( $p['name'] ) ) {
+				$label = sanitize_text_field( (string) $p['name'] );
+			}
+		}
+		$this->report->add(
+			Report::SKIPPED,
+			'page',
+			$label,
+			'form' === $kind
+				? __( 'Its booking form was left off the theme\'s pages, because the theme\'s product is not published in your shop', 'sales-igniter-rentals-bookings-lite' )
+				: __( 'Links to it on the theme\'s pages go to your shop page, because the theme\'s product is not published in your shop', 'sales-igniter-rentals-bookings-lite' )
+		);
 	}
 
 	/**
@@ -502,7 +672,8 @@ class Importer {
 	 * @param array|null $removed receives the tags of the shortcodes taken out
 	 */
 	public function publishable( $raw, &$removed = null ) {
-		$html = Markup::without_missing_shortcodes( $this->render_tokens( $raw ), $removed );
+		$html = Markup::without_shortcodes_holding( $this->render_tokens( $raw ), self::UNRESOLVED );
+		$html = Markup::without_missing_shortcodes( $html, $removed );
 		return self::markup( $html );
 	}
 

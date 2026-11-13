@@ -38,6 +38,51 @@ class Markup {
 	 * @return string
 	 */
 	public static function without_missing_shortcodes( $markup, &$removed = null ) {
+		return self::without_shortcode_blocks( $markup, static function ( $html, $tag ) {
+			return '' !== $tag && ! shortcode_exists( $tag );
+		}, $removed );
+	}
+
+	/**
+	 * The markup without the shortcodes that hold $needle: a shortcode block that holds it
+	 * goes the way a missing shortcode's does (what held only it goes too, a column's other
+	 * blocks move beside it), a shortcode elsewhere that holds it is taken out of the text,
+	 * and any other $needle left is deleted. The importer marks a product token it could not
+	 * resolve this way, so a page never keeps `[product_page id=""]`.
+	 *
+	 * @param string     $markup  block markup (tokens already resolved)
+	 * @param string     $needle  the marker to look for
+	 * @param array|null $removed receives the tags of the shortcodes taken out
+	 * @return string
+	 */
+	public static function without_shortcodes_holding( $markup, $needle, &$removed = null ) {
+		$removed = [];
+		$markup  = (string) $markup;
+		$needle  = (string) $needle;
+		if ( '' === $needle || false === strpos( $markup, $needle ) ) {
+			return $markup;
+		}
+		$markup = self::without_shortcode_blocks( $markup, static function ( $html ) use ( $needle ) {
+			return false !== strpos( (string) $html, $needle );
+		}, $removed );
+		// a shortcode outside a shortcode block (in a paragraph, say), then what is left of the marker
+		$markup = (string) preg_replace_callback( '/\[([A-Za-z0-9_-]+)[^\[\]]*' . preg_quote( $needle, '/' ) . '[^\[\]]*\]/', static function ( $m ) use ( &$removed ) {
+			$removed[] = $m[1];
+			return '';
+		}, $markup );
+		return str_replace( $needle, '', $markup );
+	}
+
+	/**
+	 * The markup without the shortcode blocks $drop picks.
+	 *
+	 * @param string     $markup
+	 * @param callable   $drop    ( string $block_html, string $shortcode_tag ): bool
+	 * @param mixed      $removed receives the tags of the shortcodes taken out
+	 * @param-out array  $removed
+	 * @return string
+	 */
+	private static function without_shortcode_blocks( $markup, callable $drop, &$removed ) {
 		$removed = [];
 		$markup  = (string) $markup;
 		if ( false === strpos( $markup, '<!-- wp:shortcode' ) || ! function_exists( 'parse_blocks' ) ) {
@@ -45,7 +90,7 @@ class Markup {
 		}
 		$out = [];
 		foreach ( parse_blocks( $markup ) as $block ) {
-			$res = self::walk( $block, $removed );
+			$res = self::walk( $block, $removed, $drop );
 			if ( null !== $res[0] ) {
 				$out[] = $res[0];
 			}
@@ -80,15 +125,17 @@ class Markup {
 	}
 
 	/**
-	 * @param array $block   a parsed block
-	 * @param array $removed tags of the shortcodes taken out
+	 * @param array    $block   a parsed block
+	 * @param array    $removed tags of the shortcodes taken out
+	 * @param callable $drop    whether a shortcode block goes ( string $html, string $tag ): bool
 	 * @return array{0:array|null,1:bool} the block (null: removed) and whether a shortcode was taken out of it
 	 */
-	private static function walk( array $block, array &$removed ) {
+	private static function walk( array $block, array &$removed, callable $drop ) {
 		$name = (string) ( $block['blockName'] ?? '' );
 		if ( 'core/shortcode' === $name ) {
-			$tag = self::shortcode_tag( $block['innerHTML'] ?? '' );
-			if ( '' !== $tag && ! shortcode_exists( $tag ) ) {
+			$html = (string) ( $block['innerHTML'] ?? '' );
+			$tag  = self::shortcode_tag( $html );
+			if ( $drop( $html, $tag ) ) {
 				$removed[] = $tag;
 				return [ null, true ];
 			}
@@ -101,7 +148,7 @@ class Markup {
 		$kids = [];
 		$lost = [];
 		foreach ( array_values( $block['innerBlocks'] ) as $i => $child ) {
-			$res        = self::walk( $child, $removed );
+			$res        = self::walk( $child, $removed, $drop );
 			$kids[ $i ] = $res[0];
 			$lost[ $i ] = $res[1];
 		}

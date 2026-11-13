@@ -29,8 +29,25 @@ class Diagnostics {
     /** How far back a rental's end may be for its missing booking row to matter. */
     const LOOKBACK_DAYS = 30;
 
+    /** admin-post action and nonce of Rentals > Bookings' "Repair missing bookings". */
+    const REPAIR_ACTION = 'sibooking_repair_bookings';
+
+    /** Orders one click of "Repair missing bookings" books (the rest wait for the next click). */
+    const REPAIR_BATCH = 25;
+
+    /** The transient (+ user id) that carries a repair's result to the next screen. */
+    const REPAIR_NOTICE = 'sibooking_repair_notice_';
+
+    /** The transient holding the missing lines the Bookings screen's notice counts (MISSING_TTL). */
+    const MISSING_CACHE = 'sibooking_missing_lines';
+
+    /** How long the Bookings screen's count is kept before it is looked up again. */
+    const MISSING_TTL = 900;
+
     public function init() {
         add_action( 'woocommerce_system_status_report', [ $this, 'wc_status' ] );
+        add_action( 'admin_notices', [ $this, 'missing_bookings_notice' ] );
+        add_action( 'admin_post_' . self::REPAIR_ACTION, [ $this, 'repair_missing_bookings' ] );
         add_filter( 'debug_information', [ $this, 'site_health_info' ] );
         add_filter( 'site_status_tests', [ $this, 'site_health_tests' ] );
     }
@@ -413,6 +430,28 @@ class Diagnostics {
      * @return string[] order numbers, one per line found (at most 200 looked at)
      */
     public static function linesWithoutBooking() {
+        return array_column( self::missingLines(), 'number' );
+    }
+
+    /**
+     * The orders linesWithoutBooking() found, newest first (their rentals are the ones still to
+     * come): what "Repair missing bookings" books.
+     *
+     * @return int[] order ids
+     */
+    public static function ordersWithoutBooking() {
+        return array_values( array_unique( array_map( 'intval', array_column( self::missingLines(), 'order' ) ) ) );
+    }
+
+    /**
+     * The lines behind linesWithoutBooking(). A line with a row in any state has one: a booking
+     * released from Rentals > Bookings is released on purpose. Each line found must need a row
+     * (Order::lineNeedsBooking(): not a kit's container, still a rental, not a purchase line, not
+     * dates its customer already holds through another order's booking).
+     *
+     * @return array[] [ 'item' => line id, 'order' => order id, 'number' => order number ]
+     */
+    private static function missingLines() {
         global $wpdb;
         $since    = gmdate( 'Y-m-d', strtotime( \Sibooking\Model\Clock::todayString() . ' -' . self::LOOKBACK_DAYS . ' days' ) );
         $items    = $wpdb->prefix . 'woocommerce_order_items';
@@ -426,8 +465,9 @@ class Diagnostics {
                    JOIN %i mt ON mt.order_item_id = oi.order_item_id AND mt.meta_key = %s AND mt.meta_value >= %s
                    JOIN %i pm ON pm.order_item_id = oi.order_item_id AND pm.meta_key = %s
                    JOIN %i o ON o.id = oi.order_id AND o.status IN ( %s, %s, %s, %s )
-                   LEFT JOIN %i b ON b.order_id = oi.order_id AND b.delete_status = 0 AND ( b.item_id = oi.order_item_id OR b.item_id = 0 OR b.item_id IS NULL )
+                   LEFT JOIN %i b ON b.order_id = oi.order_id AND ( b.item_id = oi.order_item_id OR b.item_id = 0 OR b.item_id IS NULL )
                   WHERE oi.order_item_type = %s AND b.booking_id IS NULL
+                  ORDER BY oi.order_id DESC
                   LIMIT 200',
                 $items, $meta, 'sibooking-to', $since, $meta, '_product_id', $wpdb->prefix . 'wc_orders', 'wc-pending', 'wc-on-hold', 'wc-processing', 'wc-completed', $bookings, 'line_item'
             ) ) );
@@ -437,8 +477,9 @@ class Diagnostics {
                    JOIN %i mt ON mt.order_item_id = oi.order_item_id AND mt.meta_key = %s AND mt.meta_value >= %s
                    JOIN %i pm ON pm.order_item_id = oi.order_item_id AND pm.meta_key = %s
                    JOIN %i o ON o.ID = oi.order_id AND o.post_status IN ( %s, %s, %s, %s )
-                   LEFT JOIN %i b ON b.order_id = oi.order_id AND b.delete_status = 0 AND ( b.item_id = oi.order_item_id OR b.item_id = 0 OR b.item_id IS NULL )
+                   LEFT JOIN %i b ON b.order_id = oi.order_id AND ( b.item_id = oi.order_item_id OR b.item_id = 0 OR b.item_id IS NULL )
                   WHERE oi.order_item_type = %s AND b.booking_id IS NULL
+                  ORDER BY oi.order_id DESC
                   LIMIT 200',
                 $items, $meta, 'sibooking-to', $since, $meta, '_product_id', $wpdb->posts, 'wc-pending', 'wc-on-hold', 'wc-processing', 'wc-completed', $bookings, 'line_item'
             ) ) );
@@ -456,9 +497,124 @@ class Diagnostics {
                 continue;
             }
             $order = wc_get_order( (int) $row->o );
-            $out[] = $order ? (string) $order->get_order_number() : (string) $row->o;
+            $item  = $order ? $order->get_item( (int) $row->item ) : null;
+            // the rules the heal on save follows too (dates the customer already holds, add-ons' answers)
+            if ( $order && ! Order::lineNeedsBooking( $item, $order ) ) {
+                continue;
+            }
+            $out[] = [ 'item' => (int) $row->item, 'order' => (int) $row->o, 'number' => $order ? (string) $order->get_order_number() : (string) $row->o ];
         }
         return $out;
+    }
+
+    /* ------------------------------------------------- repair missing rows */
+
+    /**
+     * Rentals > Bookings: when lines without a booking row are found (missingLines(), kept
+     * MISSING_TTL seconds), an error notice with their count and a "Repair missing bookings"
+     * button; after a repair, what it did.
+     */
+    public function missing_bookings_notice() {
+        $screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+        if ( ! $screen || ! preg_match( '/_page_sibooking-bookings$/', (string) $screen->id ) ) {
+            return;
+        }
+        if ( ! current_user_can( \Sibooking\Model\Capabilities::cap( \Sibooking\Model\Capabilities::OPERATE ) ) ) {
+            return;
+        }
+        $key  = self::REPAIR_NOTICE . get_current_user_id();
+        $done = get_transient( $key );
+        if ( is_array( $done ) ) {
+            delete_transient( $key );
+            echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( self::repairMessage( (int) ( $done['lines'] ?? 0 ), (int) ( $done['orders'] ?? 0 ) ) ) . '</p></div>';
+        }
+        $lines = self::cachedMissingLines();
+        if ( ! $lines ) {
+            return;
+        }
+        $orders  = array_values( array_unique( array_column( $lines, 'number' ) ) );
+        $more    = count( array_unique( array_column( $lines, 'order' ) ) ) > self::REPAIR_BATCH;
+        $message = sprintf(
+            /* translators: 1: number of order lines, 2: order numbers */
+            _n( '%1$d rental order line has no booking, so its units can be sold twice (orders %2$s).', '%1$d rental order lines have no booking, so their units can be sold twice (orders %2$s).', count( $lines ), 'sales-igniter-rentals-bookings-lite' ),
+            count( $lines ),
+            implode( ', ', array_slice( $orders, 0, 10 ) ) . ( count( $orders ) > 10 ? ', …' : '' )
+        );
+        $button = $more
+            /* translators: %d: how many orders one click books */
+            ? sprintf( __( 'Repair missing bookings (the next %d orders)', 'sales-igniter-rentals-bookings-lite' ), self::REPAIR_BATCH )
+            : __( 'Repair missing bookings', 'sales-igniter-rentals-bookings-lite' );
+        ?>
+        <div class="notice notice-error sib-repair-notice">
+            <p><?php echo esc_html( $message ); ?> <?php esc_html_e( 'Repairing adds a booking for each line, with its order\'s dates; a booking that lands over the stock is flagged on its order.', 'sales-igniter-rentals-bookings-lite' ); ?></p>
+            <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+                <input type="hidden" name="action" value="<?php echo esc_attr( self::REPAIR_ACTION ); ?>">
+                <?php wp_nonce_field( self::REPAIR_ACTION ); ?>
+                <p><button type="submit" class="button button-primary"><?php echo esc_html( $button ); ?></button></p>
+            </form>
+        </div>
+        <?php
+    }
+
+    /**
+     * admin-post: book the missing lines of up to REPAIR_BATCH orders (Order::heal(), the pools'
+     * locks, each line checked again), then back to Rentals > Bookings with the result. Nonce, then
+     * the operate capability.
+     */
+    public function repair_missing_bookings() {
+        check_admin_referer( self::REPAIR_ACTION );
+        if ( ! current_user_can( \Sibooking\Model\Capabilities::cap( \Sibooking\Model\Capabilities::OPERATE ) ) ) {
+            wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'sales-igniter-rentals-bookings-lite' ), 403 );
+        }
+        $result = self::repairBatch();
+        set_transient( self::REPAIR_NOTICE . get_current_user_id(), $result, 5 * MINUTE_IN_SECONDS );
+        wp_safe_redirect( admin_url( 'admin.php?page=sibooking-bookings' ) );
+        exit;
+    }
+
+    /**
+     * Book the missing lines of the newest REPAIR_BATCH orders found. Bounded, so a store with
+     * thousands of such orders repairs them click by click without a timeout.
+     *
+     * @return array{lines:int, orders:int} rows written, orders touched
+     */
+    public static function repairBatch() {
+        $lines  = 0;
+        $orders = 0;
+        $heal   = new Order();
+        foreach ( array_slice( self::ordersWithoutBooking(), 0, self::REPAIR_BATCH ) as $orderId ) {
+            $order = wc_get_order( $orderId );
+            if ( ! $order instanceof \WC_Order ) {
+                continue;
+            }
+            $written = $heal->heal( $order );
+            if ( $written > 0 ) {
+                $lines += $written;
+                $orders++;
+            }
+        }
+        delete_transient( self::MISSING_CACHE );
+        Log::info( 'Repair missing bookings', [ 'lines' => $lines, 'orders' => $orders, 'user' => get_current_user_id() ] );
+        return [ 'lines' => $lines, 'orders' => $orders ];
+    }
+
+    /** The result of a repair, for the notice. */
+    public static function repairMessage( $lines, $orders ) {
+        if ( $lines <= 0 ) {
+            return __( 'No booking was added: the lines found have a booking now, or no longer need one.', 'sales-igniter-rentals-bookings-lite' );
+        }
+        /* translators: 1: number of bookings, 2: number of orders */
+        return sprintf( _n( '%1$d booking added on %2$d order. Each order has a note naming its lines.', '%1$d bookings added on %2$d orders. Each order has a note naming its lines.', $lines, 'sales-igniter-rentals-bookings-lite' ), $lines, $orders );
+    }
+
+    /** missingLines(), kept MISSING_TTL seconds for the Bookings screen. */
+    private static function cachedMissingLines() {
+        $lines = get_transient( self::MISSING_CACHE );
+        if ( ! is_array( $lines ) ) {
+            $lines = self::missingLines();
+            set_transient( self::MISSING_CACHE, $lines, self::MISSING_TTL );
+        }
+        return $lines;
     }
 
     /** @return int live booking rows whose order no longer exists */

@@ -97,6 +97,16 @@ class AiConnectionsSettings {
 				</table>
 				<p class="submit"><button type="submit" class="button button-primary"><?php esc_html_e( 'Save AI connections', 'sales-igniter-rentals-bookings-lite' ); ?></button></p>
 			</form>
+			<?php
+			/**
+			 * After the AI connections form: add-ons print their own sections here, each with its own form
+			 * and save handler. Back on this tab, `sib_saved=ai-connections` in the address shows the
+			 * "AI connections saved." notice.
+			 *
+			 * @since 1.0.26
+			 */
+			do_action( 'sibooking_ai_connections_sections' );
+			?>
 		</div>
 		<?php
 	}

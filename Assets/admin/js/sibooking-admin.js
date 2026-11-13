@@ -522,6 +522,12 @@
 		}
 	}
 
+	/* ------------------------------------------------- links that ask first */
+	// a row action such as the Bookings list's Delete (data-sib-confirm: the question to ask)
+	$(document).on('click', 'a[data-sib-confirm]', function (e) {
+		if (!window.confirm($(this).data('sib-confirm'))) { e.preventDefault(); }
+	});
+
 	/* ------------------------------------------------------------------- boot */
 	$(function () {
 		autoShell();
