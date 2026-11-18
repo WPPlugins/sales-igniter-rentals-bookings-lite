@@ -38,6 +38,7 @@ final class Services {
             'Sibooking\\Admin\\Kits\\KitsPage'           => self::ADMIN, // Theme Import / Export, from Rentals > Settings > Advanced (rental themes, kit format)
             'Sibooking\\Admin\\Nav\\Nav'                => self::ADMIN, // the Rentals navigation: top bar, side column, tabs, shorter WordPress submenu, Ctrl+K commands
             'Sibooking\\Admin\\ProductBox'               => self::ADMIN, // the product screen's Rentals & Bookings box: summary chips, first in the column (W-35)
+            'Sibooking\\Admin\\PriceGenerator'           => self::ADMIN, // "Generate my price" on the product screen: the switch, its assets, the remembered panel settings
             'Sibooking\\Admin\\ProductList'              => self::ADMIN, // the Products list: Make rentable in bulk, the Rental column, Quick Edit
             'Sibooking\\Admin\\RemindersSummary'         => self::ADMIN,
             'Sibooking\\Admin\\SettingsGroups'           => self::ADMIN, // Rentals > Settings: the grouped column of tabs (Option B)
@@ -107,6 +108,7 @@ final class Services {
             'Sibooking\\Model\\AdminAlerts'              => self::ALL,
             'Sibooking\\Model\\CalendarStyle'            => self::ALL,
             'Sibooking\\Model\\Pricing\\DiffCommand'     => self::ALL, // wp sibooking-pricing diff
+            'Sibooking\\Admin\\Kits\\UploadGuard'        => self::ALL, // a rental theme zip uploaded at Appearance > Themes or Plugins (or `wp theme|plugin install`): refused with the way to import it
             'Sibooking\\Model\\Kits\\Cli'                => self::ALL, // wp sibooking-kit
             'Sibooking\\Model\\Kits\\Runtime'            => self::ALL, // imported kits' patterns, fonts, style variation, page template
             'Sibooking\\Model\\Migrations'               => self::ALL,

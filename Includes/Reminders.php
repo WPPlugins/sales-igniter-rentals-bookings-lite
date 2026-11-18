@@ -47,7 +47,7 @@ class Reminders {
 	}
 
 	public function init() {
-		add_action( 'sibooking_loaded', [ Store::class, 'maybe_install' ] );
+		add_action( 'sibooking_loaded', [ Store::class, 'boot' ] );
 
 		add_action( self::HOOK_SWEEP, [ $this, 'sweep' ] );
 		add_action( self::HOOK_SEND, [ $this, 'send' ] );

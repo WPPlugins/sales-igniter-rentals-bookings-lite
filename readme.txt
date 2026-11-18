@@ -4,7 +4,7 @@ Tags: woocommerce rental, rental booking, booking calendar, equipment rental, re
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.0.26
+Stable tag: 1.0.27
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -186,8 +186,8 @@ Bugs go to the WordPress.org support forum. Feature requests go to the [feature 
 
 == Changelog ==
 
-= 1.0.26 =
-* New: Remember dates between products (a setting), Released bookings with their own filter, Repair missing bookings, and a New booking screen that fills in from its link. Fix: an unsaved new order holds its rentals for 2 hours instead of for good; removed order lines free their dates at once; editing a booking moves only its own line; return-day stores count the same days everywhere; timed bookings on closed days are refused; exact part-hour lengths. Faster product pages. [Full changelog](https://rentalbookingsoftware.com/docs/lite-changelog/)
+= 1.0.27 =
+* New: Generate my price, which suggests a rental's prices from what it cost, and an optional price breakdown under each rental in the cart and checkout (both under Rentals > Settings > Pricing). A rental theme zip uploaded at Add Theme or Add Plugin says where it goes. Faster calendar refresh. Fix: the Qty number on Rentals > Bookings lines up under its heading; Theme Import / Export takes font files only from the theme and font folders. [Full changelog](https://rentalbookingsoftware.com/docs/lite-changelog/)
 
 == Upgrade Notice ==
 

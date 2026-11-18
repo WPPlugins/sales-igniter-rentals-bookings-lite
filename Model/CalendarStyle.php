@@ -256,7 +256,15 @@ class CalendarStyle {
         return $out;
     }
 
+    /**
+     * init: hands the calendar's labels to WPML's or Polylang's string translation. Only when
+     * one of them is there to take them (1.0.27): without, it read four settings on every
+     * request, the calendar refresh included, for nothing.
+     */
     public function register_label_strings() {
+        if ( ! has_action( 'wpml_register_single_string' ) && ! function_exists( 'pll_register_string' ) ) {
+            return;
+        }
         foreach ( array_keys( self::labelDefaults() ) as $k ) {
             $raw = \Sibooking\Model\Config::option( 'sibooking_calendar_label_' . $k );
             $raw = is_string( $raw ) && trim( $raw ) !== '' ? trim( $raw ) : self::labelDefaults()[ $k ];

@@ -42,6 +42,10 @@ class Library {
 
 	const STORED_SUFFIX = '.txt';
 
+	/** install_zip()'s error codes for a zip that is a WordPress theme or plugin, not a rental theme. */
+	const WP_THEME  = 'sibooking_kit_wp_theme';
+	const WP_PLUGIN = 'sibooking_kit_wp_plugin';
+
 	/** The name a kit file is stored under in the uploads folder: patterns/home.html -> patterns/home.html.txt. */
 	public static function stored_name( $rel ) {
 		$ext = strtolower( pathinfo( (string) $rel, PATHINFO_EXTENSION ) );
@@ -138,7 +142,15 @@ class Library {
 			}
 		}
 		if ( null === $root ) {
+			// a WordPress theme or plugin uploaded here by mistake: say so, and where it goes (Admin\Kits\KitsPage links it)
+			$kind = Package::zip_kind( $za );
 			$za->close();
+			if ( Package::THEME === $kind ) {
+				return new \WP_Error( self::WP_THEME, __( 'This zip is a WordPress theme, not a rental theme, so it cannot be imported here. Install it at Appearance → Themes → Add Theme → Upload Theme.', 'sales-igniter-rentals-bookings-lite' ) );
+			}
+			if ( Package::PLUGIN === $kind ) {
+				return new \WP_Error( self::WP_PLUGIN, __( 'This zip is a WordPress plugin, not a rental theme, so it cannot be imported here. Install it at Plugins → Add Plugin → Upload Plugin.', 'sales-igniter-rentals-bookings-lite' ) );
+			}
 			return new \WP_Error( 'sibooking_kit_zip', __( 'No kit.json was found in the zip.', 'sales-igniter-rentals-bookings-lite' ) );
 		}
 		$tmp = self::base_dir() . '/.tmp-' . wp_generate_password( 10, false );

@@ -41,6 +41,46 @@
             "ui_off_text": ""
         },
         {
+            "key": "field_68f6a00000034",
+            "label": "Generate my price",
+            "name": "sibooking_price_generator",
+            "aria-label": "",
+            "type": "true_false",
+            "instructions": "On: a Generate my price button on each rental's Pricing tab. Enter what the item cost you and how you want to price it, and it suggests the rental prices, with how soon the item pays for itself. It only fills in the price fields; nothing changes until you update the product. Off: no button.",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "message": "",
+            "default_value": 1,
+            "ui": 1,
+            "ui_on_text": "",
+            "ui_off_text": ""
+        },
+        {
+            "key": "field_68f6a00000035",
+            "label": "Show the price breakdown in the cart and checkout",
+            "name": "sibooking_cart_price_breakdown",
+            "aria-label": "",
+            "type": "true_false",
+            "instructions": "On: under each rental in the cart and checkout, after its dates and length, the lines its price is made of, as the product page lists them above the total (for example 5 days × $200.00 and 3 days extra × $10.00). Off: the dates and length only, which keeps each line short.",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "message": "",
+            "default_value": 0,
+            "ui": 1,
+            "ui_on_text": "",
+            "ui_off_text": ""
+        },
+        {
             "key": "field_61d2bea09d8f6",
             "label": "Calendar",
             "name": "",

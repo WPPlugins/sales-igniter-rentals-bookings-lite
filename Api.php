@@ -679,6 +679,19 @@ final class Api {
         return \Sibooking\Model\Overbooking::overRows( $order, $rows );
     }
 
+    /**
+     * What the stock would be short of if an order's released booking rows were booked again now
+     * (Model\Overbooking::restoreShortfalls(), the check the pay link makes): empty when they all fit.
+     * Rows the order still holds are its own units and are not counted.
+     *
+     * @since api 1 (Lite 1.0.27)
+     * @param \WC_Order $order
+     * @return array[] Model\Overbooking::shortfall() answers (text, name, start, end ...), each with the row's `item` and `booking`
+     */
+    public static function releasedRowShortfalls( \WC_Order $order ) {
+        return \Sibooking\Model\Overbooking::restoreShortfalls( $order );
+    }
+
     /** @since api 1 @return int the new booking id, 0 when the row could not be written (logged) */
     public static function insertBooking( array $row ) {
         return (int) ( new Bookings() )->insert( $row );

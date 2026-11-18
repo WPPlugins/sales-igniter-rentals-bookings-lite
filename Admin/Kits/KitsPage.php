@@ -180,10 +180,15 @@ class KitsPage {
 		delete_transient( $key );
 		if ( ! empty( $data['message'] ) ) {
 			printf(
-				'<div class="sib-kits-msg sib-kits-msg--%s" role="status"><p>%s</p></div>',
+				'<div class="sib-kits-msg sib-kits-msg--%s" role="status"><p>%s',
 				esc_attr( ! empty( $data['error'] ) ? 'error' : 'ok' ),
 				esc_html( (string) $data['message'] )
 			);
+			// where a WordPress theme or plugin zip goes instead (upload_error_link())
+			if ( ! empty( $data['link']['url'] ) && ! empty( $data['link']['text'] ) ) {
+				printf( ' <a href="%s">%s</a>', esc_url( (string) $data['link']['url'] ), esc_html( (string) $data['link']['text'] ) );
+			}
+			echo '</p></div>';
 		}
 		if ( ! empty( $data['report'] ) ) {
 			$this->render_report( Report::from_array( $data['report'] ), (string) ( $data['title'] ?? '' ) );
@@ -553,10 +558,33 @@ class KitsPage {
 		}
 		$kit = Library::install_zip( $tmp );
 		if ( is_wp_error( $kit ) ) {
-			$this->done( [ 'message' => $kit->get_error_message(), 'error' => true ] );
+			$this->done( [ 'message' => $kit->get_error_message(), 'error' => true, 'link' => self::upload_error_link( $kit ) ] );
 		}
 		/* translators: 1: kit name, 2: version */
 		$this->done( [ 'message' => sprintf( __( '%1$s %2$s is ready to import.', 'sales-igniter-rentals-bookings-lite' ), $kit->name(), $kit->version() ) ], [ 'kit' => $kit->id() ] );
+	}
+
+	/**
+	 * The link under an upload's error: a WordPress theme or plugin zip goes to WordPress's own upload
+	 * screen, for a user who may upload there. [] for every other error.
+	 *
+	 * @return array{url?: string, text?: string}
+	 */
+	public static function upload_error_link( \WP_Error $error ) {
+		$code = $error->get_error_code();
+		if ( Library::WP_THEME === $code && current_user_can( 'upload_themes' ) ) {
+			return [
+				'url'  => self_admin_url( 'theme-install.php' ),
+				'text' => __( 'Go to Add Theme', 'sales-igniter-rentals-bookings-lite' ),
+			];
+		}
+		if ( Library::WP_PLUGIN === $code && current_user_can( 'upload_plugins' ) ) {
+			return [
+				'url'  => self_admin_url( 'plugin-install.php?tab=upload' ),
+				'text' => __( 'Go to Upload Plugin', 'sales-igniter-rentals-bookings-lite' ),
+			];
+		}
+		return [];
 	}
 
 	public function handle_import() {

@@ -758,9 +758,137 @@ class DatesCart {
                     'display' => esc_html(\Sibooking\Model\Guests::displayValue($guests)),
                 ];
             }
+
+            // "5 days × $200.00: $200.00", "3 days extra × $10.00: $30.00" -- the lines the product
+            // page lists above the total, when the store shows them in the cart (RBS-1022)
+            foreach ($this->cartPriceRows($cart_item) as $row) {
+                $item_data[] = $row;
+            }
         }
 
         return $item_data;
+    }
+
+    /** Rentals > Settings > Pricing > "Show the price breakdown in the cart and checkout" (field_68f6a00000035). */
+    const PRICE_LINES_OPTION = 'sibooking_cart_price_breakdown';
+
+    /** Whether the store shows a rental's price lines under its cart and checkout line: off until it is switched on. */
+    public static function priceLinesShown() {
+        return (bool) \Sibooking\Model\Config::option(self::PRICE_LINES_OPTION);
+    }
+
+    /**
+     * A rental's price lines as rows under its cart and checkout line (after its dates, length and
+     * party), one per line: the line's label ("5 days × $200.00") and its amount as the cart shows
+     * prices. WooCommerce prints them as the line's details in the classic cart and checkout, and the
+     * Store API hands them to the cart and checkout blocks as the line's item_data.
+     *
+     * [] while the setting is off, in the classic mini cart (it stays short), for a part of a kit (its
+     * kit's line carries the dates) and when the lines would not say what the cart charges.
+     *
+     * @param array $cart_item
+     * @return array[] item data rows: key, value, display
+     */
+    public function cartPriceRows($cart_item) {
+        if (!self::priceLinesShown() || !is_array($cart_item) || empty($cart_item['sibooking-from']) || !empty($cart_item['_sibooking-isbookingpurchase'])) {
+            return [];
+        }
+        if (empty($cart_item['data']) || !$cart_item['data'] instanceof \WC_Product || \Sibooking\Model\KitTypes::isChildCartItem($cart_item)) {
+            return [];
+        }
+        if (did_action('woocommerce_before_mini_cart') > did_action('woocommerce_after_mini_cart')) {
+            return [];
+        }
+        /**
+         * The price lines under a rental's cart and checkout line, while Rentals > Settings > Pricing >
+         * "Show the price breakdown in the cart and checkout" is on. Each line is {label, amount}, the
+         * amount as the cart shows prices (with or without tax). A rental this plugin prices on its own
+         * comes with its quote's lines (cartRentalPriceLines(): the rate lines for one unit, as the
+         * product page lists them, then a party's fees), already checked against what the cart charges
+         * for the line. A kit's line comes with none: the plugin that prices the kit answers with lines
+         * that add up to the line's subtotal as the cart shows it. [] shows no lines.
+         *
+         * @since 1.0.27
+         *
+         * @param array[] $lines     {label: string, amount: float}
+         * @param array   $cart_item the cart line
+         */
+        $lines = apply_filters('sibooking_cart_price_lines', self::cartRentalPriceLines($cart_item), $cart_item);
+        $rows  = [];
+        foreach (is_array($lines) ? $lines : [] as $line) {
+            if (!is_array($line) || !isset($line['label'], $line['amount']) || !is_numeric($line['amount']) || '' === trim((string) $line['label'])) {
+                return [];
+            }
+            $amount = (float) $line['amount'];
+            // plain text: the cart and checkout blocks print item data as text
+            $text   = ($amount < 0 ? '−' : '') . html_entity_decode(wp_strip_all_tags(wc_price(abs($amount))), ENT_QUOTES, 'UTF-8');
+            $rows[] = [
+                'key'     => (string) $line['label'],
+                'value'   => $text,
+                'display' => esc_html($text),
+            ];
+        }
+        return $rows;
+    }
+
+    /**
+     * The price lines of a rental this plugin prices: its quote's lines for the cart line's dates and
+     * party (Ajax\Price::quote(), what the booking bar lists), each amount as the cart shows prices.
+     * The rate lines are for one unit, so they add up to the cart's price for one; a party's fees
+     * follow for the whole line. [] for a kit, for a line the quote cannot price, and when the lines
+     * do not add up to what the cart charges for the line (another plugin's price, a deposit that
+     * changed the line's price, a price that changed since the line was added).
+     *
+     * @param array $cart_item
+     * @return array[] {label: string, amount: float}
+     */
+    public static function cartRentalPriceLines($cart_item) {
+        $product = $cart_item['data'] ?? null;
+        $id      = !empty($cart_item['variation_id']) ? (int) $cart_item['variation_id'] : (int) ($cart_item['product_id'] ?? 0);
+        $from    = (string) ($cart_item['sibooking-from'] ?? '');
+        $to      = (string) ($cart_item['sibooking-to'] ?? '');
+        if (!$product instanceof \WC_Product || !$id || strlen($from) < 10 || strlen($to) < 10) {
+            return [];
+        }
+        // the line's dates as the product page posts them: a date-only rental has no time on its start
+        $fromTime = strlen($from) > 10 ? substr($from, 11) : '';
+        $toTime   = '' !== $fromTime && strlen($to) > 10 ? substr($to, 11) : '';
+        $qty      = max(1, (int) ($cart_item['quantity'] ?? 1));
+        $guests   = \Sibooking\Model\Guests::fromCartItem($cart_item);
+        try {
+            $quote = \Sibooking\Ajax\Price::quote($id, substr($from, 0, 10), substr($to, 0, 10), $fromTime, $toTime, $qty, $guests ? $guests : []);
+        } catch (\Throwable $e) {
+            return [];
+        }
+        if (!is_array($quote) || empty($quote['lines']) || !is_array($quote['lines'])) {
+            return [];
+        }
+        $incl  = function_exists('WC') && WC()->cart && WC()->cart->display_prices_including_tax();
+        $shown = static function ($amount) use ($product, $incl) {
+            $args  = ['qty' => 1, 'price' => abs((float) $amount)];
+            $value = $incl ? wc_get_price_including_tax($product, $args) : wc_get_price_excluding_tax($product, $args);
+            return ((float) $amount < 0 ? -1 : 1) * round(\Sibooking\Model\Money::settle($value), wc_get_price_decimals());
+        };
+        $units = max(1, (int) ($quote['quantity'] ?? $qty));
+        $lines = [];
+        $sum   = 0.0;
+        foreach ([[$quote['lines'], $units], [isset($quote['extra_lines']) && is_array($quote['extra_lines']) ? $quote['extra_lines'] : [], 1]] as $set) {
+            foreach ($set[0] as $l) {
+                if (!is_array($l) || !isset($l['amount']) || !is_numeric($l['amount'])) {
+                    return [];
+                }
+                $amount  = $shown($l['amount']);
+                $sum    += $amount * $set[1];
+                $lines[] = ['label' => (string) ($l['label'] ?? ''), 'amount' => $amount];
+            }
+        }
+        // what the cart charges for the line, as it shows it (its Subtotal column)
+        $charged = $incl ? wc_get_price_including_tax($product, ['qty' => $qty]) : wc_get_price_excluding_tax($product, ['qty' => $qty]);
+        // a cent a line for the tax worked out line by line rather than on the whole
+        if (abs(round((float) $charged, wc_get_price_decimals()) - $sum) > 0.005 + 0.01 * count($lines)) {
+            return [];
+        }
+        return $lines;
     }
 
     /**

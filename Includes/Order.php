@@ -234,9 +234,26 @@ class Order {
      * @param \WC_Order|null $order
      */
     public function sync_bookings_with_order_status($order_id, $from = '', $to = '', $order = null) {
-        $to   = str_replace('wc-', '', (string) $to);
-        $from = str_replace('wc-', '', (string) $from);
-        if (in_array($to, $this->released_statuses(), true)) {
+        $to      = str_replace('wc-', '', (string) $to);
+        $from    = str_replace('wc-', '', (string) $from);
+        $release = in_array($to, $this->released_statuses(), true);
+        /**
+         * Whether this save of an order releases its booking rows (true) or keeps them booked (false):
+         * by default, whether its status is one of sibooking_released_order_statuses. Every save of an
+         * order asks, so an add-on that keeps a failed order's units for a while (a payment retried
+         * before a deadline) or lets an unpaid order's units go while it stays unpaid (a pay link
+         * whose time ran out) answers here for that order. Rows that come back are checked against
+         * the stock as usual.
+         *
+         * @since 1.0.27
+         *
+         * @param bool           $release  whether the rows are released
+         * @param int            $order_id
+         * @param string         $to       the order's status, without the wc- prefix
+         * @param \WC_Order|null $order    the order, when the caller has it
+         */
+        $release = (bool) apply_filters('sibooking_order_releases_rows', $release, (int) $order_id, $to, $order instanceof \WC_Order ? $order : null);
+        if ($release) {
             $this->bookings->setBookedByOrderId($order_id, 0);
         } elseif ($this->mayHaveReleased($from)) {
             // WooCommerce restores a trashed order's status and then checks that it did: no hold

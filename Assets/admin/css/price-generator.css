@@ -1,0 +1,112 @@
+/*
+ * "Generate my price" on the product edit screen (Admin\PriceGenerator, price-generator.js):
+ * the button beside the price fields and the dialog holding the shared panel (.sips, whose own
+ * styles come with the panel). Logical properties only (RtlLayoutTest).
+ */
+
+.sibooking-pg {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+	margin-block-start: 8px;
+}
+
+.sibooking-pg .sibooking-pg-button {
+	margin: 0;
+}
+
+.sibooking-pg-status {
+	color: #00703c;
+	font-size: 13px;
+}
+
+.sibooking-pg-status:empty {
+	display: none;
+}
+
+/* a price field just filled from the panel */
+.acf-field.sibooking-pg-filled input {
+	box-shadow: 0 0 0 2px #00a32a;
+	transition: box-shadow 0.2s ease-out;
+}
+
+/* the dialog: clicks on its own box (outside .sibooking-pg-inner) are clicks on the backdrop */
+.sibooking-pg-dialog {
+	padding: 0;
+	border: 0;
+	border-radius: 8px;
+	inline-size: min(760px, calc(100vw - 32px));
+	max-block-size: calc(100vh - 48px);
+	box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+	background: #fff;
+	color: #1d2327;
+}
+
+.sibooking-pg-dialog::backdrop {
+	background: rgba(0, 0, 0, 0.45);
+}
+
+.sibooking-pg-inner {
+	position: relative;
+	padding: 20px 24px 24px;
+}
+
+.sibooking-pg-close {
+	position: absolute;
+	inset-block-start: 8px;
+	inset-inline-end: 8px;
+	inline-size: 36px;
+	block-size: 36px;
+	padding: 0;
+	border: 1px solid transparent;
+	border-radius: 4px;
+	background: transparent;
+	color: #50575e;
+	font-size: 24px;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.sibooking-pg-close:hover {
+	color: #1d2327;
+	background: #f0f0f1;
+}
+
+.sibooking-pg-close:focus-visible {
+	outline: 2px solid #2271b1;
+	outline-offset: 1px;
+}
+
+/* the panel's title clears the close button */
+.sibooking-pg-body .sips-title {
+	padding-inline-end: 40px;
+}
+
+/* the panel's tables and its working, right to left as well */
+.sibooking-pg-body .sips caption,
+.sibooking-pg-body .sips th,
+.sibooking-pg-body .sips td {
+	text-align: start;
+}
+
+.sibooking-pg-body .sips td.sips-num,
+.sibooking-pg-body .sips th.sips-num {
+	text-align: end;
+}
+
+.sibooking-pg-body .sips td.sips-use,
+.sibooking-pg-body .sips th.sips-use {
+	text-align: center;
+}
+
+.sibooking-pg-body .sips ol.sips-steps .sips-step-value {
+	float: inline-end;
+	padding-inline: 12px 0;
+}
+
+@media (max-width: 600px) {
+	.sibooking-pg-inner {
+		padding: 16px;
+	}
+}

@@ -157,6 +157,8 @@ body.sib-admin .sib-panel .sib-order:hover{text-decoration:underline}
 .sib-when small{display:block;font-size:10.5px;color:var(--sib-ink-3)}
 body.sib-admin .sib-panel .no-items td{padding:28px 16px;text-align:center;color:var(--sib-ink-3)}
 body.sib-admin .sib-panel .sib-num,body.sib-admin .sib-panel td.column-quantity,body.sib-admin .sib-panel th.column-quantity{text-align:end}
+/* a sortable header's label and arrows are spans WordPress floats left (th.sortable a span), so text-align alone left the Qty header at the left while its numbers sat at the right (RBS-1022) */
+body.sib-admin .sib-panel th.column-quantity.sortable a,body.sib-admin .sib-panel th.column-quantity.sorted a{display:flex;justify-content:flex-end}
 
 body.sib-admin .sib-panel .select2-container--default .select2-selection--multiple,body.sib-admin .sib-panel .select2-container--default .select2-selection--single{border:1px solid var(--sib-line-strong);border-radius:7px;min-height:30px;background:var(--sib-surface)}
 body.sib-admin .sib-panel .select2-container--default .select2-selection--multiple .select2-selection__choice{background:var(--sib-util-1);color:var(--sib-util-3);border:0;border-radius:5px;font-family:var(--sib-mono);font-size:11.5px;padding:2px 6px;margin-block:3px 0;margin-inline:4px 0}

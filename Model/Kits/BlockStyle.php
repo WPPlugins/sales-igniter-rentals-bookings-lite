@@ -96,6 +96,9 @@ class BlockStyle {
 		'ollie'            => [ 'primary' => 'body' ],
 	];
 
+	/** Font files the export copies: the formats WordPress's Font Library takes. */
+	const EXPORT_FONT_EXT = [ 'woff2', 'woff', 'ttf', 'otf' ];
+
 	public static function is_block_theme() {
 		return function_exists( 'wp_is_block_theme' ) && wp_is_block_theme();
 	}
@@ -564,22 +567,106 @@ class BlockStyle {
 		return $fam;
 	}
 
-	/** A font src (file:./ theme path or a URL on this site) as a readable local file, or ''. */
+	/**
+	 * A font src (file:./ theme path, or a URL on this site under the theme, Font Library,
+	 * wp-content/fonts or uploads folder) as a readable local font file, or '' (skipped quietly,
+	 * like a src that is not on this site).
+	 *
+	 * A global-styles entry is whatever was saved, so the src is never trusted: no ".." segment
+	 * and no NUL byte, a font extension (EXPORT_FONT_EXT), and the real path (symlinks resolved)
+	 * inside one of font_dirs(). file:./../../../wp-config.php, a theme file that is not a font,
+	 * an absolute path or a link that leads out of those folders copies nothing into the export.
+	 */
 	private static function local_font_path( $src ) {
+		$src = (string) $src;
 		if ( 0 === strpos( $src, 'file:./' ) ) {
-			$p = get_theme_file_path( substr( $src, 7 ) );
-			return is_file( $p ) ? $p : '';
+			$rel = substr( $src, 7 );
+			return self::is_clean_path( $rel ) ? self::confined_font_file( (string) get_theme_file_path( $rel ) ) : '';
 		}
-		$up = wp_upload_dir( null, false );
-		if ( 0 === strpos( $src, $up['baseurl'] ) ) {
-			$p = $up['basedir'] . substr( $src, strlen( $up['baseurl'] ) );
-			return is_file( $p ) && in_array( strtolower( pathinfo( $p, PATHINFO_EXTENSION ) ), Schema::FONT_EXT, true ) ? $p : '';
-		}
-		$theme_uri = get_theme_root_uri();
-		if ( 0 === strpos( $src, $theme_uri ) ) {
-			$p = get_theme_root() . substr( $src, strlen( $theme_uri ) );
-			return is_file( $p ) ? $p : '';
+		$url = (string) preg_replace( '/[?#].*$/s', '', $src ); // the query and fragment name no file
+		foreach ( self::font_url_roots() as $root ) {
+			$base = untrailingslashit( $root[0] );
+			if ( '' === $base || '' === $root[1] || 0 !== strpos( $url, $base . '/' ) ) {
+				continue;
+			}
+			$rel = rawurldecode( substr( $url, strlen( $base ) ) );
+			return self::is_clean_path( $rel ) ? self::confined_font_file( untrailingslashit( $root[1] ) . $rel ) : '';
 		}
 		return '';
+	}
+
+	/** No NUL byte and no ".." segment (either slash). */
+	private static function is_clean_path( $rel ) {
+		return false === strpos( $rel, "\0" ) && ! preg_match( '#(^|[/\\\\])\.\.([/\\\\]|$)#', $rel );
+	}
+
+	/**
+	 * [ URL, folder ] pairs a font URL on this site is read from, the most specific first (the
+	 * active theme's own folders, then the Font Library's, which is usually inside uploads).
+	 *
+	 * @return array[]
+	 */
+	private static function font_url_roots() {
+		$roots = [
+			[ (string) get_stylesheet_directory_uri(), (string) get_stylesheet_directory() ],
+			[ (string) get_template_directory_uri(), (string) get_template_directory() ],
+		];
+		if ( function_exists( 'wp_get_font_dir' ) ) {
+			$font    = wp_get_font_dir();
+			$roots[] = [ (string) ( $font['url'] ?? '' ), (string) ( $font['path'] ?? '' ) ];
+			$roots[] = [ (string) ( $font['baseurl'] ?? '' ), (string) ( $font['basedir'] ?? '' ) ];
+		}
+		$up      = wp_upload_dir( null, false );
+		$roots[] = [ content_url( 'fonts' ), WP_CONTENT_DIR . '/fonts' ];
+		$roots[] = [ (string) $up['baseurl'], (string) $up['basedir'] ];
+		$roots[] = [ (string) get_theme_root_uri(), (string) get_theme_root() ];
+		return $roots;
+	}
+
+	/** $path resolved (realpath) when it is a font file inside one of font_dirs(), else ''. */
+	private static function confined_font_file( $path ) {
+		if ( '' === $path || ! self::is_font_name( $path ) ) {
+			return '';
+		}
+		$real = realpath( $path );
+		if ( false === $real || ! is_file( $real ) || ! self::is_font_name( $real ) ) {
+			return '';
+		}
+		foreach ( self::font_dirs() as $dir ) {
+			if ( 0 === strpos( $real, $dir . DIRECTORY_SEPARATOR ) ) {
+				return $real;
+			}
+		}
+		return '';
+	}
+
+	private static function is_font_name( $path ) {
+		return in_array( strtolower( pathinfo( (string) $path, PATHINFO_EXTENSION ) ), self::EXPORT_FONT_EXT, true );
+	}
+
+	/**
+	 * The folders a font may be exported from, resolved: the active theme's own (child and
+	 * parent), the Font Library's, wp-content/fonts and uploads (older Font Library uploads).
+	 * A themes folder as a whole is not one: another theme's files stay out.
+	 *
+	 * @return string[] without a trailing separator
+	 */
+	private static function font_dirs() {
+		$up   = wp_upload_dir( null, false );
+		$dirs = [ get_stylesheet_directory(), get_template_directory(), WP_CONTENT_DIR . '/fonts', $up['basedir'] ];
+		if ( function_exists( 'wp_get_font_dir' ) ) {
+			$font   = wp_get_font_dir();
+			$dirs[] = $font['path'] ?? '';
+			$dirs[] = $font['basedir'] ?? '';
+		}
+		$out = [];
+		foreach ( $dirs as $d ) {
+			$real = '' !== (string) $d ? realpath( (string) $d ) : false;
+			$real = false !== $real && is_dir( $real ) ? rtrim( $real, '/\\' ) : '';
+			if ( '' !== $real ) { // never the filesystem root
+				$out[] = $real;
+			}
+		}
+		return array_values( array_unique( $out ) );
 	}
 }

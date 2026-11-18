@@ -22,7 +22,7 @@ if ( ! defined( 'WPINC' ) ) {
  * is the base other Sales Igniter plugins build on, and they read these.
  */
 define( 'SIBOOKING_URL', plugin_dir_url( __FILE__ ) );
-define( 'SIBOOKING_VERSION', '1.0.26' );
+define( 'SIBOOKING_VERSION', '1.0.27' );
 /**
  * The add-on contract's version (Sibooking\Api, review ARCH-01). Raised only when a method
  * of Sibooking\Api changes incompatibly or goes away, never for an addition; add-ons refuse
@@ -147,6 +147,10 @@ add_action( 'plugins_loaded', static function () use ( $sibookinglite_libraries 
 		add_action( 'admin_notices', 'sibooking_missing_custom_fields_notice' );
 		return;
 	}
+	// 1.0.27: the settings (Model\Config::prime()) and the flags every request reads while the
+	// services start, each a query of its own before (none of them is autoloaded): two queries
+	wp_prime_option_caches( [ 'sibooking_db_version', \Sibooking\Model\Reminders\Store::OPTION_DB_VERSION, \Sibooking\Includes\FieldGroups::APPLY_DEFAULTS_FLAG, \Sibooking\Includes\FieldGroups::JSON_SYNC_FLAG ] );
+	\Sibooking\Model\Config::prime();
 	new \Sibooking\Model\InitLoader( $sibookinglite_libraries );
 	// once per site (1.0.15): the old yes/no "Allow rentals to start on the same day as they are
 	// returned" becomes the "Booked by" choice "Days: can go out again on the return day"

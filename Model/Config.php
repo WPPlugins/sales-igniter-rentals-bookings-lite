@@ -252,8 +252,18 @@ final class Config {
      * object cache each first read was a query of its own -- dozens on a product page.
      * The values stay in WordPress's own option cache (update_option() keeps it current),
      * and get_field() still answers, filters included: only the queries change.
+     *
+     * Since 1.0.27 that one query loads every stored setting row, `options_sibooking_*` and
+     * `_options_sibooking_*` (storedSettings()), not only the ones this plugin's JSON names:
+     * the settings an add-on registers in code, the Calendar Styler's and the repeater rows
+     * were still a query or two each (some forty on the calendar refresh of a store with the
+     * add-on). The bootstrap calls it before the services start, so the reads made while they
+     * boot are answered too. With a persistent object cache WordPress already keeps every
+     * option it has read, so only the named ones are primed, as before.
+     *
+     * @internal the bootstrap calls it at plugins_loaded; everything else reads through option()
      */
-    private static function prime() {
+    public static function prime() {
         if ( self::$primed ) {
             return;
         }
@@ -282,9 +292,66 @@ final class Config {
         foreach ( $fields as $name => $def ) {
             self::optionNames( (array) $def, (string) $name, $names );
         }
-        if ( $names ) {
-            wp_prime_option_caches( array_keys( $names ) );
+        $names = array_keys( $names );
+        if ( ! wp_using_ext_object_cache() ) {
+            $names = self::storedSettings( $names );
         }
+        if ( $names ) {
+            wp_prime_option_caches( $names );
+        }
+    }
+
+    /** The start of every setting's option row; its ACF field reference adds a leading `_`. */
+    const OPTION_PREFIX = 'options_sibooking_';
+
+    /**
+     * prime(): every stored setting row, `options_sibooking_*` and `_options_sibooking_*`, in
+     * one indexed query (a range on the option name), into WordPress's option cache, raw as
+     * wp_prime_option_caches() keeps them (get_option() unserialises). A row already in the
+     * cache or autoloaded is left as it is. A name asked for under that prefix that has no
+     * row is noted as missing (`notoptions`), as wp_prime_option_caches() would after a
+     * query of its own: the query just read every row the prefix has.
+     *
+     * @param string[] $names option names prime() wants loaded
+     * @return string[] the ones this could not answer (outside the prefix, or the query failed)
+     */
+    private static function storedSettings( array $names ) {
+        global $wpdb;
+        $rows = $wpdb->get_results( $wpdb->prepare( 'SELECT option_name, option_value FROM %i WHERE option_name LIKE %s OR option_name LIKE %s', $wpdb->options, $wpdb->esc_like( self::OPTION_PREFIX ) . '%', $wpdb->esc_like( '_' . self::OPTION_PREFIX ) . '%' ) );
+        if ( ! is_array( $rows ) || '' !== (string) $wpdb->last_error ) {
+            return $names;
+        }
+        $autoloaded = wp_load_alloptions();
+        $stored     = [];
+        $values     = [];
+        foreach ( $rows as $row ) {
+            $stored[ $row->option_name ] = true;
+            if ( ! isset( $autoloaded[ $row->option_name ] ) ) {
+                $values[ $row->option_name ] = $row->option_value;
+            }
+        }
+        if ( $values ) {
+            wp_cache_add_multiple( $values, 'options' );
+        }
+        $missing = wp_cache_get( 'notoptions', 'options' );
+        $missing = is_array( $missing ) ? $missing : [];
+        $left    = [];
+        $noted   = false;
+        foreach ( $names as $name ) {
+            if ( isset( $stored[ $name ] ) ) {
+                continue;
+            }
+            if ( 0 !== strpos( $name, self::OPTION_PREFIX ) && 0 !== strpos( $name, '_' . self::OPTION_PREFIX ) ) {
+                $left[] = $name;
+            } elseif ( ! isset( $missing[ $name ] ) ) {
+                $missing[ $name ] = true;
+                $noted            = true;
+            }
+        }
+        if ( $noted ) {
+            wp_cache_set( 'notoptions', $missing, 'options' );
+        }
+        return $left;
     }
 
     /** @param array<string, true> $names option name => true, filled in */

@@ -58,6 +58,24 @@ class Store {
 		return true;
 	}
 
+	/**
+	 * At sibooking_loaded, on every request: maybe_install(), but a visitor's request (the
+	 * storefront, its ajax calls, the REST API) trusts the version stamp and skips the
+	 * `SHOW TABLES` that confirms the table is still there (1.0.27: one query on every page
+	 * and every calendar refresh). A missing or older stamp installs on any request, as
+	 * before; a table dropped behind a current stamp is put back on the next admin page,
+	 * cron run or WP-CLI command, and before every sweep (Reminders::sweep() checks it).
+	 *
+	 * @return bool whether the table was installed
+	 */
+	public static function boot() {
+		$confirm = ( is_admin() && ! wp_doing_ajax() ) || wp_doing_cron() || ( defined( 'WP_CLI' ) && WP_CLI );
+		if ( ! $confirm && get_option( self::OPTION_DB_VERSION ) === self::DB_VERSION ) {
+			return false;
+		}
+		return self::maybe_install();
+	}
+
 	public static function install() {
 		if ( ! function_exists( 'dbDelta' ) ) {
 			require_once ABSPATH . 'wp-admin/includes/upgrade.php';

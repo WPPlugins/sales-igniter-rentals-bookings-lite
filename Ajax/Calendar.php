@@ -427,11 +427,17 @@ class Calendar {
         if ( 'global' !== $display && ! self::isPublicProduct( $productid ) ) {
             wp_send_json_error( [ 'message' => 'unknown product' ], 404 );
         }
-        if ( ! \Sibooking\Model\RateLimit::hit( 'calendar' ) ) {
-            \Sibooking\Model\RateLimit::refuse();
-        }
         nocache_headers();
         $fresh = \Sibooking\Model\ResponseCache::remember( 'calendar', [ 'fresh' => $productid, 'display' => $display, 'day' => \Sibooking\Model\Clock::todayString() ], function () use ( $productid, $display ) {
+            // Counted only when the answer is worked out (1.0.27): an answer the response
+            // cache already holds costs no more than refusing it would, and counting it was
+            // a database write on every product view (a transient, without an object cache),
+            // the largest single cost of this request. With the cache off (the
+            // sibooking_cache_public_responses filter) every request is worked out, so every
+            // request is counted, as before.
+            if ( ! \Sibooking\Model\RateLimit::hit( 'calendar' ) ) {
+                \Sibooking\Model\RateLimit::refuse();
+            }
             return $this->getFreshData( $productid, $display );
         }, [ 'inventory', 'pricing' ] );
         if ( null === $display && self::selectionParent( $productid ) ) {
