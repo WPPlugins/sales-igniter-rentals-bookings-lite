@@ -4,7 +4,7 @@ Tags: woocommerce rental, rental booking, booking calendar, equipment rental, re
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.0.27
+Stable tag: 1.0.28
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -186,8 +186,8 @@ Bugs go to the WordPress.org support forum. Feature requests go to the [feature 
 
 == Changelog ==
 
-= 1.0.27 =
-* New: Generate my price, which suggests a rental's prices from what it cost, and an optional price breakdown under each rental in the cart and checkout (both under Rentals > Settings > Pricing). A rental theme zip uploaded at Add Theme or Add Plugin says where it goes. Faster calendar refresh. Fix: the Qty number on Rentals > Bookings lines up under its heading; Theme Import / Export takes font files only from the theme and font folders. [Full changelog](https://rentalbookingsoftware.com/docs/lite-changelog/)
+= 1.0.28 =
+* Improved: a booking shorter than its price's length shows "Up to 5 days" in its price lines instead of "5 days × $250.00"; a whole price block shows its length only ("5 days"). [Full changelog](https://rentalbookingsoftware.com/docs/lite-changelog/)
 
 == Upgrade Notice ==
 

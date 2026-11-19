@@ -759,7 +759,7 @@ class DatesCart {
                 ];
             }
 
-            // "5 days × $200.00: $200.00", "3 days extra × $10.00: $30.00" -- the lines the product
+            // "5 days: $200.00", "3 days extra × $10.00: $30.00" -- the lines the product
             // page lists above the total, when the store shows them in the cart (RBS-1022)
             foreach ($this->cartPriceRows($cart_item) as $row) {
                 $item_data[] = $row;
@@ -779,7 +779,7 @@ class DatesCart {
 
     /**
      * A rental's price lines as rows under its cart and checkout line (after its dates, length and
-     * party), one per line: the line's label ("5 days × $200.00") and its amount as the cart shows
+     * party), one per line: the line's label ("5 days", "Up to 5 days") and its amount as the cart shows
      * prices. WooCommerce prints them as the line's details in the classic cart and checkout, and the
      * Store API hands them to the cart and checkout blocks as the line's item_data.
      *

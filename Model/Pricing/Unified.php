@@ -7,6 +7,7 @@ use Sibooking\Model\PricingSubject;
 use Sibooking\Model\RentalTypes;
 use Sibooking\Model\Stay;
 use Sibooking\Vendor\SalesIgniter\RentalPricing\Context;
+use Sibooking\Vendor\SalesIgniter\RentalPricing\Core\Time\Period;
 use Sibooking\Vendor\SalesIgniter\RentalPricing\Engine;
 use Sibooking\Vendor\SalesIgniter\RentalPricing\Line;
 use Sibooking\Vendor\SalesIgniter\RentalPricing\Party;
@@ -293,8 +294,10 @@ final class Unified {
      */
     public static function breakdownLines( PriceResult $r, $productId, callable $line ) {
         [ $unitLines ] = self::split( $r );
-        $out = [];
-        foreach ( $unitLines as $l ) {
+        // the price block the hire does not fill ("Up to 5 days" for 1 day on a 5-day price)
+        $upTo = self::upToLine( $r, $unitLines );
+        $out  = [];
+        foreach ( $unitLines as $i => $l ) {
             $amount = self::major( (int) $l->unitAmount, $r->decimals );
             // a group price (engine R56: one price for the whole party) is the rate itself
             $kind   = in_array( $l->code, [ 'rate', 'increment', 'addon', 'prorata', 'departure', 'group' ], true ) ? 'rate' : ( $amount < 0 ? 'discount' : 'adjustment' );
@@ -308,7 +311,7 @@ final class Unified {
              * @param array  $line    the engine line (Line::toArray(): code, kind, labelKey, params, amount, unitAmount, basis)
              * @param int    $productId
              */
-            $label = (string) apply_filters( 'sibooking_price_line_label', self::unitLabel( $l, $productId ), $l->toArray(), (int) $productId );
+            $label = (string) apply_filters( 'sibooking_price_line_label', self::unitLabel( $l, $productId, $i === $upTo ), $l->toArray(), (int) $productId );
             $row   = $line( $label, $amount, $kind );
             $row['code'] = $l->code;
             $out[] = $row;
@@ -316,8 +319,23 @@ final class Unified {
         return $out;
     }
 
-    /** The base plugin's text of a per-unit engine line ("3 days × $50.00", "Seasonal price (+20%)"). */
-    public static function unitLabel( Line $l, $productId = 0 ) {
+    /**
+     * The base plugin's text of a per-unit engine line ("5 days", "Up to 5 days", "10 days (2 × $250.00)",
+     * "3 days × $50.00", "2 days extra × $10.00", "Seasonal price (+20%)").
+     *
+     * A rate, billing increment or pro-rata line (RBS-1022, 2026-11-19):
+     *  - one block: its length only ("5 days", "1 day", "4 hours"); the amount column shows its price;
+     *  - several blocks of a longer period: the length they cover and the blocks ("10 days (2 × $250.00)");
+     *  - a unit rate: the length and the rate ("3 days × $50.00");
+     *  - $upTo (the block the hire does not fill, upToLine()): "Up to 5 days", "Up to 10 days (2 × $250.00)",
+     *    "Up to 2 weeks × $300.00".
+     * An add-on period line stays "2 days extra × $10.00".
+     *
+     * @param Line       $l
+     * @param int|string $productId
+     * @param bool       $upTo      the line covers more than the hire
+     */
+    public static function unitLabel( Line $l, $productId = 0, $upTo = false ) {
         $p     = $l->params;
         $basis = $l->basis;
         switch ( $l->code ) {
@@ -326,12 +344,14 @@ final class Unified {
             case 'addon':
             case 'prorata':
                 if ( $basis ) {
-                    $text = self::periodText( $basis['count'], (string) $basis['unit'], $productId );
                     $rate = \Sibooking\Includes\Price::priceText( (float) $basis['rate'] );
-                    return 'addon' === $l->code
+                    if ( 'addon' === $l->code ) {
                         /* translators: 1: "2 days", 2: a price */
-                        ? sprintf( __( '%1$s extra × %2$s', 'sales-igniter-rentals-bookings-lite' ), $text, $rate )
-                        : sprintf( '%1$s × %2$s', $text, $rate );
+                        return sprintf( __( '%1$s extra × %2$s', 'sales-igniter-rentals-bookings-lite' ), self::periodText( $basis['count'], (string) $basis['unit'], $productId ), $rate );
+                    }
+                    $text = self::blockText( $l, $productId, $rate );
+                    /* translators: %s: how long the price lasts, such as "5 days" or "10 days (2 × $250.00)"; the rental is shorter than that */
+                    return $upTo ? sprintf( __( 'Up to %s', 'sales-igniter-rentals-bookings-lite' ), $text ) : $text;
                 }
                 return __( 'Rental', 'sales-igniter-rentals-bookings-lite' );
             case 'departure':
@@ -368,29 +388,152 @@ final class Unified {
         }
         $size = (int) $m[1];
         $unit = $m[2];
-        $text = static function ( $n ) use ( $unit, $productId ) {
-            switch ( $unit ) {
-                case 'min':
-                    /* translators: %d: number of minutes */
-                    return sprintf( _n( '%d minute', '%d minutes', $n, 'sales-igniter-rentals-bookings-lite' ), $n );
-                case 'h':
-                    /* translators: %d: number of hours */
-                    return sprintf( _n( '%d hour', '%d hours', $n, 'sales-igniter-rentals-bookings-lite' ), $n );
-                case 'd':
-                    return \Sibooking\Includes\Price::lengthText( $n, $productId ? \Sibooking\Includes\Price::lengthUnit( $productId ) : 'day' );
-                case 'w':
-                    /* translators: %d: number of weeks */
-                    return sprintf( _n( '%d week', '%d weeks', $n, 'sales-igniter-rentals-bookings-lite' ), $n );
-                case 'mo':
-                    /* translators: %d: number of months */
-                    return sprintf( _n( '%d month', '%d months', $n, 'sales-igniter-rentals-bookings-lite' ), $n );
-                default:
-                    /* translators: %d: number of years */
-                    return sprintf( _n( '%d year', '%d years', $n, 'sales-igniter-rentals-bookings-lite' ), $n );
-            }
-        };
         // one block of a longer period is that period: "4 hours × $29.00", not "1 × 4 hours" (W09)
-        return 1 === $size || 1 === $count ? $text( 1 === $size ? $count : $size ) : $count . ' × ' . $text( $size );
+        return 1 === $size || 1 === $count ? self::lengthText( 1 === $size ? $count : $size, $unit, $productId ) : $count . ' × ' . self::lengthText( $size, $unit, $productId );
+    }
+
+    /** "3 days" (or "3 nights" for a product rented by the night), "4 hours", "1 week" for $n of an engine unit (min, h, d, w, mo, y). */
+    private static function lengthText( $n, $unit, $productId = 0 ) {
+        $n = (int) $n;
+        switch ( $unit ) {
+            case 'min':
+                /* translators: %d: number of minutes */
+                return sprintf( _n( '%d minute', '%d minutes', $n, 'sales-igniter-rentals-bookings-lite' ), $n );
+            case 'h':
+                /* translators: %d: number of hours */
+                return sprintf( _n( '%d hour', '%d hours', $n, 'sales-igniter-rentals-bookings-lite' ), $n );
+            case 'd':
+                return \Sibooking\Includes\Price::lengthText( $n, $productId ? \Sibooking\Includes\Price::lengthUnit( $productId ) : 'day' );
+            case 'w':
+                /* translators: %d: number of weeks */
+                return sprintf( _n( '%d week', '%d weeks', $n, 'sales-igniter-rentals-bookings-lite' ), $n );
+            case 'mo':
+                /* translators: %d: number of months */
+                return sprintf( _n( '%d month', '%d months', $n, 'sales-igniter-rentals-bookings-lite' ), $n );
+            default:
+                /* translators: %d: number of years */
+                return sprintf( _n( '%d year', '%d years', $n, 'sales-igniter-rentals-bookings-lite' ), $n );
+        }
+    }
+
+    /**
+     * The length text of a rate, increment or pro-rata line, without "Up to" (unitLabel()):
+     * one block "5 days"; several blocks of a longer period "10 days (2 × $250.00)"; a unit
+     * rate "3 days × $50.00". A pro-rata part of a block covers the hire exactly: "6 days (1.2 ×
+     * $250.00)"; one capped at a single price point is that point ("5 days").
+     *
+     * @param Line       $l
+     * @param int|string $productId
+     * @param string     $rate      the price of one block, as text
+     */
+    private static function blockText( Line $l, $productId, $rate ) {
+        $unit  = (string) $l->basis['unit'];
+        $count = (float) $l->basis['count'];
+        if ( 'prorata' === $l->code && ! empty( $l->params['cappedAt'] ) && preg_match( '/^(\d+)(min|h|d|w|mo|y)$/', (string) $l->params['cappedAt'], $c ) ) {
+            // capped: the price is that one point's
+            return self::lengthText( (int) $c[1], $c[2], $productId );
+        }
+        if ( ! preg_match( '/^(\d+)(min|h|d|w|mo|y)$/', $unit, $m ) ) {
+            /* translators: 1: a length such as "3 days", 2: the price of one day, hour or week */
+            return sprintf( __( '%1$s × %2$s', 'sales-igniter-rentals-bookings-lite' ), self::periodText( $count, $unit, $productId ), $rate );
+        }
+        $size  = (int) $m[1];
+        $whole = abs( $count - round( $count ) ) < 0.00005;
+        if ( $whole && 1 === (int) round( $count ) ) {
+            return self::lengthText( $size, $m[2], $productId );
+        }
+        if ( $whole && 1 === $size ) {
+            /* translators: 1: a length such as "3 days", 2: the price of one day, hour or week */
+            return sprintf( __( '%1$s × %2$s', 'sales-igniter-rentals-bookings-lite' ), self::lengthText( (int) round( $count ), $m[2], $productId ), $rate );
+        }
+        $covers = $whole ? self::lengthText( (int) round( $count ) * $size, $m[2], $productId ) : self::minutesText( (int) ( $l->params['length'] ?? round( $count * self::minutes( $unit ) ) ), $m[2], $productId );
+        $times  = $whole ? (string) (int) round( $count ) : rtrim( rtrim( number_format( $count, 4, '.', '' ), '0' ), '.' );
+        /* translators: 1: the length the blocks cover, such as "10 days", 2: how many blocks (2, or 1.2 for part of one), 3: the price of one block */
+        return sprintf( __( '%1$s (%2$s × %3$s)', 'sales-igniter-rentals-bookings-lite' ), $covers, $times, $rate );
+    }
+
+    /** $minutes in $unit when it divides evenly ("6 days"), else in hours, else in minutes. */
+    private static function minutesText( $minutes, $unit, $productId = 0 ) {
+        $minutes = (int) $minutes;
+        foreach ( [ $unit, 'h', 'min' ] as $u ) {
+            $size = self::minutes( '1' . $u );
+            if ( $size > 0 && 0 === $minutes % $size ) {
+                return self::lengthText( intdiv( $minutes, $size ), $u, $productId );
+            }
+        }
+        return self::lengthText( $minutes, 'min', $productId );
+    }
+
+    /** Minutes of an engine period ("5d" = 7,200; a month is 30 days), 0 when it is not one. */
+    private static function minutes( $period ) {
+        $p = Period::parse( (string) $period );
+        return $p ? $p->minutes() : 0;
+    }
+
+    /**
+     * Which per-unit line covers more than the hire (unitLabel()'s "Up to"), as an index into
+     * $lines, or null. The engine prices the cheapest cover of the rental, so a price block can
+     * be longer than what is left of it: 1 day booked on a 5-day price is one 5-day block, 9 days
+     * two. The rate, increment and add-on lines together cover more minutes than the billable
+     * length (PriceResult::billable, after unbilled days); the line whose last block is the part
+     * used is the one with the shortest block longer than that overshoot (12 days on a weekly
+     * rate the engine charges as two weeks: "Up to 2 weeks × $300.00"). A group of lines with an
+     * add-on period keeps its words (the add-on runs after a full block). Pro-rata covers the
+     * hire exactly unless it is capped at a longer point.
+     *
+     * @param PriceResult $r
+     * @param Line[]      $lines the per-unit lines (split())
+     * @return int|null
+     */
+    private static function upToLine( PriceResult $r, array $lines ) {
+        $hire = (int) $r->billable->minutes;
+        if ( $hire <= 0 ) {
+            return null;
+        }
+        $covered = 0;
+        $blocks  = [];
+        $addons  = [];
+        foreach ( $lines as $i => $l ) {
+            if ( ! $l->basis || ! in_array( $l->code, [ 'rate', 'increment', 'addon', 'prorata' ], true ) ) {
+                continue;
+            }
+            // the lines one rate table priced share their params but for their own period, count and amount
+            $group = $l->kind . '|' . wp_json_encode( array_diff_key( $l->params, array_flip( [ 'period', 'count', 'amount', 'after', 'length', 'cappedAt' ] ) ) );
+            if ( 'prorata' === $l->code ) {
+                $cap   = empty( $l->params['cappedAt'] ) ? 0 : self::minutes( $l->params['cappedAt'] );
+                $mins  = $cap ? $cap : (int) ( $l->params['length'] ?? 0 );
+                if ( $mins <= 0 ) {
+                    return null;
+                }
+                $covered += $mins;
+                if ( $cap ) {
+                    $blocks[] = [ $i, $cap, 1, $group ];
+                }
+                continue;
+            }
+            $size  = self::minutes( $l->basis['unit'] );
+            $count = (int) $l->basis['count'];
+            if ( $size <= 0 || $count < 1 ) {
+                return null;
+            }
+            $covered += $size * $count;
+            if ( 'addon' === $l->code ) {
+                $addons[ $group ] = true;
+                continue;
+            }
+            $blocks[] = [ $i, $size, $count, $group ];
+        }
+        $over = $covered - $hire;
+        if ( $over <= 0 ) {
+            return null;
+        }
+        $pick = null;
+        foreach ( $blocks as $b ) {
+            if ( empty( $addons[ $b[3] ] ) && $b[1] > $over && ( null === $pick || $b[1] <= $pick[1] ) ) {
+                $pick = $b;
+            }
+        }
+        return null === $pick ? null : $pick[0];
     }
 
     private static function signed( $v ) {
