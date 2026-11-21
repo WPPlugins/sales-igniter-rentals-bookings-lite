@@ -136,4 +136,108 @@ final class Services {
         }
         return $out;
     }
+
+    /**
+     * Whether this request is a REST read that never needs the plugin, so it does not boot at all
+     * (speed batch 2026-11-21): a GET or HEAD to a namespace on the list, `elementor/v1` by default.
+     *
+     * The Elementor editor reads about twenty of those while it loads (globals, classes, styles,
+     * variables, components, recent pages): Elementor's own settings and lists, never a shortcode,
+     * a product or a price. Widgets are rendered through admin-ajax (`elementor_ajax`), which still
+     * boots. Writes always boot: a POST, PUT or DELETE in that namespace can save or copy a post of
+     * any type (Elementor's site navigation copies a page, its AI tools publish one), and the hooks
+     * that follow product and coupon changes must see it. `elementor-pro/v1` is not on the list:
+     * Pro's posts widget renders its next page of products over REST, prices included.
+     *
+     * sibooking_loaded does not fire, so the plugins built on the base stay silent; one that runs
+     * differently without it is told by sibooking_boot_skipped, and can empty the list (the filter
+     * below) while it cannot stand down on such a request.
+     *
+     * Decided at plugins_loaded, before WordPress has parsed the request, so this reads the URL the
+     * way WordPress will: the `rest_route` query value, or the path under the REST prefix with pretty
+     * permalinks. A request it cannot place boots as before.
+     *
+     * @param string|null $sapi the server API (PHP_SAPI when null): the command line always boots
+     * @return bool
+     */
+    public static function skipRequest( $sapi = null ) {
+        $sapi = null === $sapi ? PHP_SAPI : (string) $sapi;
+        // only the front controller serves REST (WordPress parses rest_route in wp()): never wp-admin,
+        // admin-ajax, wp-login.php, wp-cron.php or xmlrpc.php, even with a rest_route in the address
+        if ( 'cli' === $sapi || is_admin() || ! isset( $GLOBALS['pagenow'] ) || 'index.php' !== $GLOBALS['pagenow'] || ! self::isRead() ) {
+            return false;
+        }
+        $route = self::restRoute();
+        if ( '' === $route ) {
+            return false;
+        }
+        /**
+         * The REST namespaces whose reads (GET and HEAD) never need the rental plugin: on those
+         * requests it does not boot, and neither do the plugins built on it. Only add a namespace
+         * none of whose routes can show a rental product, a price, a booking or one of the plugin's
+         * shortcodes. Hook it from a plugin or a must-use plugin: the choice is made at
+         * plugins_loaded, before the theme loads.
+         *
+         * @since 1.0.29
+         *
+         * @param string[] $namespaces REST namespaces, such as `elementor/v1`.
+         */
+        $namespaces = (array) apply_filters( 'sibooking_skip_rest_namespaces', [ 'elementor/v1' ] );
+        foreach ( $namespaces as $namespace ) {
+            $namespace = strtolower( trim( (string) $namespace, '/' ) );
+            if ( '' !== $namespace && ( $route === $namespace || 0 === strpos( $route, $namespace . '/' ) ) ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether the request reads (GET or HEAD), counting the method overrides the REST server honours. */
+    private static function isRead() {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- reads the method only, as WP_REST_Server::serve_request() does
+        if ( isset( $_GET['_method'] ) ) {
+            $method = sanitize_key( wp_unslash( $_GET['_method'] ) );
+        } elseif ( isset( $_SERVER['HTTP_X_HTTP_METHOD_OVERRIDE'] ) ) {
+            $method = sanitize_key( wp_unslash( $_SERVER['HTTP_X_HTTP_METHOD_OVERRIDE'] ) );
+        } else {
+            $method = isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : '';
+        }
+        return in_array( $method, [ 'get', 'head' ], true );
+    }
+
+    /**
+     * The REST route this request asks for, lowercased and without its outer slashes, or '' when
+     * it is not a REST request. WordPress takes the `rest_route` query value over the pretty path.
+     */
+    private static function restRoute() {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- routing only, as WP::parse_request() does
+        if ( isset( $_GET['rest_route'] ) ) {
+            // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- validated by cleanRoute()
+            return self::cleanRoute( wp_unslash( $_GET['rest_route'] ) );
+        }
+        if ( '' === (string) get_option( 'permalink_structure' ) || empty( $_SERVER['REQUEST_URI'] ) ) {
+            return '';
+        }
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- only compared; the route part is validated by cleanRoute()
+        $path = strtok( (string) wp_unslash( $_SERVER['REQUEST_URI'] ), '?#' );
+        $home = trim( (string) wp_parse_url( home_url(), PHP_URL_PATH ), '/' );
+        $base = '/' . ( '' === $home ? '' : $home . '/' );
+        if ( ! is_string( $path ) || 0 !== strpos( $path, $base ) ) {
+            return '';
+        }
+        $path = substr( $path, strlen( $base ) );
+        if ( 0 === strpos( $path, 'index.php/' ) ) {
+            $path = substr( $path, strlen( 'index.php/' ) );
+        }
+        $prefix = trim( rest_get_url_prefix(), '/' ) . '/';
+        if ( 0 !== strpos( $path, $prefix ) ) {
+            return '';
+        }
+        return self::cleanRoute( substr( $path, strlen( $prefix ) ) );
+    }
+
+    /** A route made only of the characters a REST route is written with, lowercased and trimmed; '' otherwise (the request boots). */
+    private static function cleanRoute( $route ) {
+        return is_string( $route ) && preg_match( '#^[A-Za-z0-9/_.\-]*$#', $route ) ? strtolower( trim( $route, '/' ) ) : '';
+    }
 }

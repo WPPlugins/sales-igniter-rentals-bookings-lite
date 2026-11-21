@@ -41,6 +41,9 @@ final class Config {
     /** @var bool whether this request loaded the settings' options in one query (prime()) */
     private static $primed = false;
 
+    /** @var array<string, true>|null the setting rows prime() found stored (storedSettings()); null when it could not tell */
+    private static $stored = null;
+
     /** @var array<string, string> "<post id>:<name>" => 'store' | 'nothing': how get_field() answered last (remember()) */
     private static $seen = [];
 
@@ -299,6 +302,103 @@ final class Config {
         if ( $names ) {
             wp_prime_option_caches( $names );
         }
+        // the settings registered in code (the add-ons' settings tabs, the Calendar Styler) exist
+        // once the custom-fields plugin has run acf/init
+        if ( ! did_action( 'acf/init' ) || doing_action( 'acf/init' ) ) {
+            add_action( 'acf/init', [ self::class, 'primeRegistered' ], PHP_INT_MAX, 0 );
+        } else {
+            self::primeRegistered();
+        }
+    }
+
+    /**
+     * The settings of every field group registered in code for an options page (an add-on's
+     * settings tab, the Calendar Styler's), after acf/init: most of them were never saved on a
+     * shop that has not opened that tab, and get_field() read each of them and its reference
+     * row with a query of its own (some twenty on a product page with the add-ons). prime()'s
+     * one query already read every stored `options_sibooking_*` row, so the names it did not
+     * find are noted as missing and cost nothing. A name written since then (default values
+     * saved on acf/init) is in the option cache and is left as it is. With a persistent object
+     * cache, wp_prime_option_caches() loads them, once, as prime() does.
+     *
+     * @internal hooked by prime() on acf/init, last
+     */
+    public static function primeRegistered() {
+        if ( ! function_exists( 'acf_get_local_field_groups' ) || ! function_exists( 'acf_get_local_fields' ) || ! function_exists( 'wp_prime_option_caches' ) ) {
+            return;
+        }
+        $names = self::registeredSettingNames();
+        if ( ! $names ) {
+            return;
+        }
+        if ( null === self::$stored || wp_using_ext_object_cache() ) {
+            wp_prime_option_caches( $names );
+            return;
+        }
+        $autoloaded = wp_load_alloptions();
+        $cached     = wp_cache_get_multiple( $names, 'options' );
+        $missing    = wp_cache_get( 'notoptions', 'options' );
+        $missing    = is_array( $missing ) ? $missing : [];
+        $noted      = false;
+        foreach ( $names as $name ) {
+            if ( isset( self::$stored[ $name ] ) || isset( $missing[ $name ] ) || isset( $autoloaded[ $name ] ) || false !== ( $cached[ $name ] ?? false ) ) {
+                continue;
+            }
+            $missing[ $name ] = true;
+            $noted            = true;
+        }
+        if ( $noted ) {
+            wp_cache_set( 'notoptions', $missing, 'options' );
+        }
+    }
+
+    /**
+     * The option rows (`options_<name>`, `_options_<name>`, a group's sub fields) of every field in
+     * a field group registered in code for an options page, under this plugin's prefix. A
+     * repeater's rows are left out: its row count (`options_<name>`) says whether there are any.
+     *
+     * @return string[]
+     */
+    private static function registeredSettingNames() {
+        $groups = [];
+        foreach ( (array) acf_get_local_field_groups() as $group ) {
+            foreach ( (array) ( $group['location'] ?? [] ) as $all ) {
+                foreach ( (array) $all as $rule ) {
+                    if ( is_array( $rule ) && 'options_page' === ( $rule['param'] ?? '' ) && ! empty( $group['key'] ) ) {
+                        $groups[ $group['key'] ] = true;
+                        continue 3;
+                    }
+                }
+            }
+        }
+        if ( ! $groups ) {
+            return [];
+        }
+        // the local store keeps each field once, its sub fields as fields of their own under it
+        $children = [];
+        foreach ( (array) acf_get_local_fields() as $field ) {
+            if ( is_array( $field ) && ! empty( $field['parent'] ) && ! empty( $field['name'] ) ) {
+                $children[ $field['parent'] ][] = $field;
+            }
+        }
+        $names = [];
+        $walk  = static function ( $parent, $prefix ) use ( &$walk, &$names, $children ) {
+            foreach ( $children[ $parent ] ?? [] as $field ) {
+                $key = $prefix . $field['name'];
+                if ( 0 !== strpos( 'options_' . $key, self::OPTION_PREFIX ) ) {
+                    continue;
+                }
+                $names[ 'options_' . $key ]  = true;
+                $names[ '_options_' . $key ] = true;
+                if ( 'group' === ( $field['type'] ?? '' ) && ! empty( $field['key'] ) ) {
+                    $walk( $field['key'], $key . '_' );
+                }
+            }
+        };
+        foreach ( $groups as $key => $_ ) {
+            $walk( $key, '' );
+        }
+        return array_keys( $names );
     }
 
     /** The start of every setting's option row; its ACF field reference adds a leading `_`. */
@@ -333,6 +433,7 @@ final class Config {
         if ( $values ) {
             wp_cache_add_multiple( $values, 'options' );
         }
+        self::$stored = $stored;
         $missing = wp_cache_get( 'notoptions', 'options' );
         $missing = is_array( $missing ) ? $missing : [];
         $left    = [];
@@ -553,6 +654,7 @@ final class Config {
         self::$defs   = null;
         self::$byKey  = [];
         self::$primed = false;
+        self::$stored = null;
         self::forget();
     }
 }

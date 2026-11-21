@@ -2,14 +2,14 @@
 # This file is distributed under the GPL-2.0+.
 msgid ""
 msgstr ""
-"Project-Id-Version: Sales Igniter Rentals & Bookings Lite 1.0.28\n"
+"Project-Id-Version: Sales Igniter Rentals & Bookings Lite 1.0.29\n"
 "Report-Msgid-Bugs-To: https://rentalbookingsoftware.com/support/\n"
 "Last-Translator: Sales Igniter <support@rentalbookingsoftware.com>\n"
 "Language-Team: Sales Igniter <support@rentalbookingsoftware.com>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-19T14:04:26+00:00\n"
+"POT-Creation-Date: 2026-11-21T15:00:56+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: sales-igniter-rentals-bookings-lite\n"
@@ -2554,31 +2554,31 @@ msgstr ""
 msgid "That line is not part of this order."
 msgstr ""
 
-#: bootstrap.php:99
+#: bootstrap.php:103
 msgid "Activate Secure Custom Fields"
 msgstr ""
 
-#: bootstrap.php:107
+#: bootstrap.php:111
 msgid "Install Secure Custom Fields"
 msgstr ""
 
-#: bootstrap.php:117
+#: bootstrap.php:121
 msgid "Sales Igniter Rentals & Bookings is not running yet."
 msgstr ""
 
-#: bootstrap.php:118
+#: bootstrap.php:122
 msgid "It needs the free Secure Custom Fields plugin for its product fields and settings. Install and activate it first; the rentals plugin starts by itself once it is there."
 msgstr ""
 
-#: bootstrap.php:121
+#: bootstrap.php:125
 msgid "About Secure Custom Fields"
 msgstr ""
 
-#: bootstrap.php:131
+#: bootstrap.php:135
 msgid "Sales Igniter Rentals & Bookings needs WooCommerce."
 msgstr ""
 
-#: bootstrap.php:132
+#: bootstrap.php:136
 msgid "Install and activate WooCommerce, then the rentals plugin starts by itself."
 msgstr ""
 

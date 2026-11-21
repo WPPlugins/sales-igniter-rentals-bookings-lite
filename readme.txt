@@ -4,7 +4,7 @@ Tags: woocommerce rental, rental booking, booking calendar, equipment rental, re
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.0.28
+Stable tag: 1.0.29
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -186,8 +186,8 @@ Bugs go to the WordPress.org support forum. Feature requests go to the [feature 
 
 == Changelog ==
 
-= 1.0.28 =
-* Improved: a booking shorter than its price's length shows "Up to 5 days" in its price lines instead of "5 days × $250.00"; a whole price block shows its length only ("5 days"). [Full changelog](https://rentalbookingsoftware.com/docs/lite-changelog/)
+= 1.0.29 =
+* Improved: faster pages: fewer database lookups, the rental emails' settings in one lookup, and the Elementor editor's background reads no longer start the plugin. [Full changelog](https://rentalbookingsoftware.com/docs/lite-changelog/)
 
 == Upgrade Notice ==
 

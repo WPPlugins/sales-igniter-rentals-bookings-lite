@@ -27,6 +27,56 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class Settings {
 
+	/** This plugin's own emails (Includes\Emails\Pickup, Reminder), whose settings prime() always reads. */
+	const OWN_IDS = [ 'sibooking_pickup', 'sibooking_reminder' ];
+
+	/** The ids of the emails registered on `sibooking_email_classes` so far (remember()), autoloaded: a short list. */
+	const IDS_OPTION = 'sibooking_email_ids';
+
+	/**
+	 * WooCommerce reads each email's settings when it builds the email (WC_Email's constructor),
+	 * a query of its own for every email that was never saved: some fifty for this plugin and the
+	 * plugins built on it, on every REST request and admin page that builds the mailer (speed batch
+	 * 2026-11-21). Before ours are built (EmailEvents::sibooking_register_email(), which also builds
+	 * the ones registered on `sibooking_email_classes`), wp_prime_option_caches() reads their
+	 * settings options by name in one query and notes the ones never saved as missing, so building
+	 * them asks nothing more. The names: this plugin's own emails and every email registered on
+	 * `sibooking_email_classes` before (remember()); an email that is new since reads its own
+	 * option once, as before, and is in the list from then on.
+	 *
+	 * @internal EmailEvents::sibooking_register_email()
+	 */
+	public static function prime() {
+		if ( ! function_exists( 'wp_prime_option_caches' ) ) {
+			return;
+		}
+		$known = get_option( self::IDS_OPTION, [] );
+		$names = [];
+		foreach ( array_merge( self::OWN_IDS, is_array( $known ) ? $known : [] ) as $id ) {
+			if ( is_string( $id ) && '' !== $id ) {
+				$names[ self::optionName( $id ) ] = true;
+			}
+		}
+		wp_prime_option_caches( array_keys( $names ) );
+	}
+
+	/**
+	 * Adds the ids of the emails just built to the list prime() reads. Written only when one is new:
+	 * an id stays in the list after its plugin is switched off (reading one name more costs nothing),
+	 * so a site whose emails differ from one request to the next does not write on every request.
+	 *
+	 * @internal EmailEvents::sibooking_register_email()
+	 * @param string[] $ids
+	 */
+	public static function remember( array $ids ) {
+		$known = get_option( self::IDS_OPTION, [] );
+		$known = is_array( $known ) ? array_values( array_filter( $known, 'is_string' ) ) : [];
+		$new   = array_diff( array_filter( array_map( 'strval', $ids ), 'strlen' ), $known, self::OWN_IDS );
+		if ( $new ) {
+			update_option( self::IDS_OPTION, array_values( array_unique( array_merge( $known, $new ) ) ), true );
+		}
+	}
+
 	/** WooCommerce keeps each email's settings here. */
 	public static function optionName( $emailId ) {
 		return 'woocommerce_' . $emailId . '_settings';

@@ -5,6 +5,7 @@ namespace Sibooking\Includes;
 use Sibooking\Model\Bookings;
 use Sibooking\Includes\Emails\Reminder;
 use Sibooking\Includes\Emails\Pickup;
+use Sibooking\Model\Emails\Settings as EmailSettings;
 use Sibooking\Model\Reminders\Rule;
 use Sibooking\Model\Reminders\Rules;
 
@@ -82,6 +83,8 @@ class EmailEvents
 
     function sibooking_register_email($emails)
     {
+        // every email's settings in one query, not one each (Model\Emails\Settings::prime())
+        EmailSettings::prime();
         $ours = [
             'Sibooking_Pickup'   => new Pickup(),
             'Sibooking_Reminder' => new Reminder(),
@@ -96,11 +99,14 @@ class EmailEvents
          * @param \WC_Email[] $emails
          */
         $ours = (array) apply_filters( 'sibooking_email_classes', $ours );
+        $ids  = [];
         foreach ( $ours as $email ) {
             if ( is_object( $email ) && ! empty( $email->id ) ) {
                 self::$emailIds[ (string) $email->id ] = true;
+                $ids[] = (string) $email->id;
             }
         }
+        EmailSettings::remember( $ids );
         return array_merge( (array) $emails, $ours );
     }
 
