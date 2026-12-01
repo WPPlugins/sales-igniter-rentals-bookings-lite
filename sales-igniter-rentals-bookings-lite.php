@@ -9,7 +9,7 @@
  * Plugin Name:       Sales Igniter Rentals & Bookings Lite
  * Plugin URI:        https://rentalbookingsoftware.com/free-woocommerce-rental-booking-plugin/
  * Description:       Rent out products by date or by date and time from your WooCommerce store: availability calendar, quantity-based inventory, daily and hourly pricing, store rules and a bookings admin.
- * Version:           1.0.29
+ * Version:           1.0.30
  * Author:            Sales Igniter
  * Author URI:        https://rentalbookingsoftware.com
  * License:           GPL-2.0+

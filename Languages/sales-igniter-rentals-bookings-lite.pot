@@ -2,14 +2,14 @@
 # This file is distributed under the GPL-2.0+.
 msgid ""
 msgstr ""
-"Project-Id-Version: Sales Igniter Rentals & Bookings Lite 1.0.29\n"
+"Project-Id-Version: Sales Igniter Rentals & Bookings Lite 1.0.30\n"
 "Report-Msgid-Bugs-To: https://rentalbookingsoftware.com/support/\n"
 "Last-Translator: Sales Igniter <support@rentalbookingsoftware.com>\n"
 "Language-Team: Sales Igniter <support@rentalbookingsoftware.com>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-21T15:00:56+00:00\n"
+"POT-Creation-Date: 2026-12-01T00:14:09+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: sales-igniter-rentals-bookings-lite\n"
@@ -543,12 +543,12 @@ msgid "The ICS feed has a new link. The old one no longer works: give the new li
 msgstr ""
 
 #: Admin/CalendarReport/CalendarReport.php:79
-#: Assets/public/js/sibookingCalendarUi.js:456
+#: Assets/public/js/sibookingCalendarUi.js:457
 msgid "Previous month"
 msgstr ""
 
 #: Admin/CalendarReport/CalendarReport.php:81
-#: Assets/public/js/sibookingCalendarUi.js:456
+#: Assets/public/js/sibookingCalendarUi.js:457
 msgid "Next month"
 msgstr ""
 
@@ -1077,7 +1077,7 @@ msgstr ""
 #: Includes/AdminOrderDates.php:147
 #: Includes/BookingEditAssets.php:142
 #: Model/ItemSwap.php:217
-#: Assets/public/js/sibookingCalendarUi.js:784
+#: Assets/public/js/sibookingCalendarUi.js:830
 msgid "Fully booked"
 msgstr ""
 
@@ -1349,7 +1349,7 @@ msgstr ""
 #: Includes/AdminOrderDates.php:139
 #: Includes/AdminOrderSwap.php:84
 #: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:156
-#: Assets/public/js/sibookingCalendarUi.js:1721
+#: Assets/public/js/sibookingCalendarUi.js:1767
 msgid "Cancel"
 msgstr ""
 
@@ -2514,9 +2514,9 @@ msgstr ""
 #: Ajax/InventoryReport.php:265
 #: Includes/Price.php:302
 #: Model/Reminders/Rule.php:140
-#: Assets/public/js/sibookingCalendarUi.js:1570
-#: Assets/public/js/sibookingCalendarUi.js:1607
-#: Assets/public/js/sibookingCalendarUi.js:1611
+#: Assets/public/js/sibookingCalendarUi.js:1616
+#: Assets/public/js/sibookingCalendarUi.js:1653
+#: Assets/public/js/sibookingCalendarUi.js:1657
 #, php-format,js-format
 msgid "%d day"
 msgid_plural "%d days"
@@ -2861,9 +2861,9 @@ msgstr ""
 #: Includes/GroupedRentals.php:494
 #: Model/Pricing/Unified.php:404
 #: Model/Reminders/Rule.php:134
-#: Assets/public/js/sibookingCalendarUi.js:1571
-#: Assets/public/js/sibookingCalendarUi.js:1603
-#: Assets/public/js/sibookingCalendarUi.js:1608
+#: Assets/public/js/sibookingCalendarUi.js:1617
+#: Assets/public/js/sibookingCalendarUi.js:1649
+#: Assets/public/js/sibookingCalendarUi.js:1654
 #, php-format,js-format
 msgid "%d hour"
 msgid_plural "%d hours"
@@ -3126,7 +3126,7 @@ msgstr ""
 #. translators: 1: the pick-up date, 2: the return date, e.g. "May 1", "May 3"
 #. translators: 1: the first day of a rental, 2: the last day
 #: Includes/BookedBy.php:147
-#: Model/SameDates.php:153
+#: Model/SameDates.php:218
 #, php-format
 msgid "%1$s to %2$s"
 msgstr ""
@@ -3992,8 +3992,8 @@ msgstr ""
 
 #. translators: %d: number of nights
 #: Includes/Price.php:300
-#: Assets/public/js/sibookingCalendarUi.js:1610
-#: Assets/public/js/sibookingCalendarUi.js:1617
+#: Assets/public/js/sibookingCalendarUi.js:1656
+#: Assets/public/js/sibookingCalendarUi.js:1663
 #, php-format,js-format
 msgid "%d night"
 msgid_plural "%d nights"
@@ -6574,6 +6574,16 @@ msgstr ""
 msgid "Reminder"
 msgstr ""
 
+#: Model/SameDates.php:77
+msgid "Rentals > Settings > Calendar"
+msgstr ""
+
+#. translators: %s: where the setting is, "Rentals > Settings > Calendar" (a link on a page)
+#: Model/SameDates.php:81
+#, php-format
+msgid "Store admin: this comes from \"Every rental in an order uses the same dates\" in %s."
+msgstr ""
+
 #. translators: %s: the missing database columns or indexes
 #: Model/Schema.php:81
 #, php-format
@@ -6590,7 +6600,7 @@ msgstr ""
 
 #: templates/single-product/add-to-cart/calendar.php:68
 #: templates/single-product/add-to-cart/calendar.php:72
-#: Assets/public/js/sibookingCalendarUi.js:1813
+#: Assets/public/js/sibookingCalendarUi.js:1859
 msgid "Select your dates"
 msgstr ""
 
@@ -7004,12 +7014,12 @@ msgid "Also in:"
 msgstr ""
 
 #: Assets/public/js/sibooking-grouped.js:227
-#: Assets/public/js/sibookingCalendarUi.js:1511
+#: Assets/public/js/sibookingCalendarUi.js:1557
 msgid "The price for these dates could not be loaded."
 msgstr ""
 
 #: Assets/public/js/sibooking-grouped.js:228
-#: Assets/public/js/sibookingCalendarUi.js:1512
+#: Assets/public/js/sibookingCalendarUi.js:1558
 msgid "Try again"
 msgstr ""
 
@@ -7151,95 +7161,99 @@ msgstr ""
 msgid "Greyed times are booked or inside the turnover buffer."
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:594
+#: Assets/public/js/sibookingCalendarUi.js:600
 msgid "Use these dates for all first, or choose Cancel."
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:597
-#: Assets/public/js/sibookingCalendarUi.js:1034
+#: Assets/public/js/sibookingCalendarUi.js:603
+#: Assets/public/js/sibookingCalendarUi.js:1080
 msgid "Please first select your booking dates"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:600
+#: Assets/public/js/sibookingCalendarUi.js:606
 msgid "Please select your pick-up and return times"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:604
+#: Assets/public/js/sibookingCalendarUi.js:610
 msgid "Please select your pick-up time"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:628
+#: Assets/public/js/sibookingCalendarUi.js:634
 #, js-format
 msgid "There is not %d free on those dates. Please pick your dates again."
 msgid_plural "There are not %d free on those dates. Please pick your dates again."
 msgstr[0] ""
 msgstr[1] ""
 
-#: Assets/public/js/sibookingCalendarUi.js:770
+#: Assets/public/js/sibookingCalendarUi.js:688
+msgid "This could not be added to the cart: a field on this page that is not shown is not filled in correctly. Please reload the page and try again, or contact us if it keeps happening."
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:816
 msgid "Disabled"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:782
+#: Assets/public/js/sibookingCalendarUi.js:828
 msgid "Preparation day"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:793
+#: Assets/public/js/sibookingCalendarUi.js:839
 msgid "Too close to the next booking to start"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:811
+#: Assets/public/js/sibookingCalendarUi.js:857
 #, js-format
 msgid "%d left"
 msgstr ""
 
 #. translators: 1: the first day searched, 2: the last day searched
-#: Assets/public/js/sibookingCalendarUi.js:1010
+#: Assets/public/js/sibookingCalendarUi.js:1056
 #, js-format
 msgid "Not available on your dates, %1$s to %2$s. Please choose other dates."
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1050
+#: Assets/public/js/sibookingCalendarUi.js:1096
 msgid "Booking dates updated"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1054
+#: Assets/public/js/sibookingCalendarUi.js:1100
 msgid "Your dates could not be saved. Check your connection and try again."
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1197
+#: Assets/public/js/sibookingCalendarUi.js:1243
 msgid "Your booking"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1202
+#: Assets/public/js/sibookingCalendarUi.js:1248
 #, js-format
 msgid "Pick-up %s"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1246
+#: Assets/public/js/sibookingCalendarUi.js:1292
 msgid "Tap a day to continue. Greyed days are booked, closed, or too close to the next booking."
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1247
+#: Assets/public/js/sibookingCalendarUi.js:1293
 msgid "Days before pick-up and past the next booking cannot be picked."
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1248
+#: Assets/public/js/sibookingCalendarUi.js:1294
 msgid "Choosing a time moves straight to the return date."
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1328
+#: Assets/public/js/sibookingCalendarUi.js:1374
 msgid "Choose"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1332
+#: Assets/public/js/sibookingCalendarUi.js:1378
 msgid "Change"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1407
+#: Assets/public/js/sibookingCalendarUi.js:1453
 msgid "Total for your dates"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1564
+#: Assets/public/js/sibookingCalendarUi.js:1610
 #, js-format
 msgid "for %d hour"
 msgid_plural "for %d hours"
@@ -7247,75 +7261,75 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: 1: "1 day", 2: "3 hours"
-#: Assets/public/js/sibookingCalendarUi.js:1569
+#: Assets/public/js/sibookingCalendarUi.js:1615
 #, js-format
 msgid "for %1$s %2$s"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1574
+#: Assets/public/js/sibookingCalendarUi.js:1620
 #, js-format
 msgid "for %d night"
 msgid_plural "for %d nights"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1576
+#: Assets/public/js/sibookingCalendarUi.js:1622
 #, js-format
 msgid "for %d day"
 msgid_plural "for %d days"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1619
+#: Assets/public/js/sibookingCalendarUi.js:1665
 msgid "1 day"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1619
+#: Assets/public/js/sibookingCalendarUi.js:1665
 #, js-format
 msgid "%d days"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1651
+#: Assets/public/js/sibookingCalendarUi.js:1697
 msgid "1 hour"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1651
+#: Assets/public/js/sibookingCalendarUi.js:1697
 #, js-format
 msgid "%s hours"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1668
+#: Assets/public/js/sibookingCalendarUi.js:1714
 msgid "Start over"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1681
+#: Assets/public/js/sibookingCalendarUi.js:1727
 msgid "Select your dates to see the booking summary"
 msgstr ""
 
 #. translators: %s: the dates of the order, e.g. "November 10, 2026 to November 12, 2026"
-#: Assets/public/js/sibookingCalendarUi.js:1697
+#: Assets/public/js/sibookingCalendarUi.js:1743
 #, js-format
 msgid "This rental is not available on your order's dates, %s. Use Change dates for all to choose other dates."
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1719
+#: Assets/public/js/sibookingCalendarUi.js:1765
 msgid "Choose the new dates for every rental in this order."
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1720
+#: Assets/public/js/sibookingCalendarUi.js:1766
 msgid "Use these dates for all"
 msgstr ""
 
 #. translators: %s: the dates of the order, e.g. "November 10, 2026 to November 12, 2026"
-#: Assets/public/js/sibookingCalendarUi.js:1724
+#: Assets/public/js/sibookingCalendarUi.js:1770
 #, js-format
 msgid "Every rental in this order uses the same dates: %s."
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1725
+#: Assets/public/js/sibookingCalendarUi.js:1771
 msgid "Change dates for all"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1757
+#: Assets/public/js/sibookingCalendarUi.js:1803
 msgid "Those dates could not be saved. Please try again."
 msgstr ""

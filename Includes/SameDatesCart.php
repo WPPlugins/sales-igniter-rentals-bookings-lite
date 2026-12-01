@@ -57,7 +57,7 @@ class SameDatesCart {
 				/* translators: %s: the dates of the order, e.g. "November 10, 2026 to November 12, 2026" */
 				__( 'Every rental in an order uses the same dates, and this order is set for %s. Choose those dates, or use Change dates for all to move the whole order.', 'sales-igniter-rentals-bookings-lite' ),
 				SameDates::label( $cart )
-			),
+			) . SameDates::adminHint(),
 			'error'
 		);
 		return false;
@@ -87,7 +87,7 @@ class SameDatesCart {
 				/* translators: %s: each rental with its dates, separated by semicolons */
 				__( 'Every rental in an order uses the same dates, and yours differ. %s. Open one of these rentals and use Change dates for all, or remove one.', 'sales-igniter-rentals-bookings-lite' ),
 				implode( '; ', $each )
-			),
+			) . SameDates::adminHint(),
 			'error'
 		);
 	}

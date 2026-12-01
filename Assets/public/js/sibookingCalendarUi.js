@@ -419,6 +419,7 @@
                 this.siflatpickrend.calendarContainer.classList.add('sib-fp', 'sib-fp--end');
                 this.keyboardDays(this.siflatpickrstart);
                 this.keyboardDays(this.siflatpickrend);
+                this.leaveForm();
                 // for add-ons that dress the calendars (data-sib-day-state, see onDayCreate)
                 $(document).trigger('sibooking:calendars', [this.siflatpickrstart, this.siflatpickrend]);
                 // A hovered day previews the range on the end calendar. This must
@@ -534,6 +535,9 @@
 
                 // validation on reserve
                 $('.single_add_to_cart_button').not('#sibookingpurchase').on('click', function (event) {
+                    // the browser checks the form after this click: a calendar drawn again since
+                    // the page loaded must not take part in that check either
+                    self.leaveForm();
                     var missing = self.missingSelection();
                     if (missing) {
                         event.preventDefault();
@@ -547,6 +551,8 @@
                 });
 
                 $('#sibookingpurchase').on('click', function () { $('input[name="isbookingpurchase"]').val(true); });
+
+                this.watchHiddenInvalid();
 
                 $('#siwidget-update').on('click', function (e) { e.preventDefault(); self.widgetUpdate(); });
 
@@ -641,6 +647,46 @@
                     cur.add(1, 'd');
                 }
                 return true;
+            }
+
+            /**
+             * flatpickr draws inputs of its own into each calendar: the year box (and a time
+             * picker's hour and minute boxes). They have no name and are no fields of the cart
+             * form, but the calendars sit inside it, so the browser checked them before sending
+             * it. The year box carries the calendar's min and max years: an end set past the end
+             * calendar's max (the end of a long fixed term, in a later year) left it showing a year above
+             * its max, and with the box hidden the browser refused to send the form and could not
+             * say why. A form attribute naming no form takes them out of the form and out of its
+             * check; flatpickr still reads them as before.
+             */
+            leaveForm() {
+                var $boxes = $([this.siflatpickrstart, this.siflatpickrend].filter(function (fp) { return fp && fp.calendarContainer; })
+                    .map(function (fp) { return fp.calendarContainer; }));
+                $boxes.add(this.$root.closest('form').find('.flatpickr-calendar'))
+                    .find('input:not([name]), select:not([name])').attr('form', 'sib-calendar-controls');
+            }
+
+            /**
+             * Another field of the form that the shopper cannot see is invalid (a hidden field an
+             * add-on or the theme put there): the browser refuses to send the form and, with
+             * nothing on screen to point at, says nothing. The shopper is told instead. The
+             * browser checks the fields in order and shows its own message on the first one only,
+             * so this speaks only when that first one is hidden.
+             */
+            watchHiddenInvalid() {
+                var self = this;
+                var form = this.$root.closest('form').get(0);
+                if (!form || form._sibInvalidWatched) return;
+                form._sibInvalidWatched = true;
+                var checking = false;
+                form.addEventListener('invalid', function (e) {
+                    if (checking) return;
+                    checking = true;
+                    setTimeout(function () { checking = false; }, 0);
+                    var el = e.target;
+                    if (el.offsetWidth || el.offsetHeight || el.getClientRects().length) return;
+                    self.tell(__('This could not be added to the cart: a field on this page that is not shown is not filled in correctly. Please reload the page and try again, or contact us if it keeps happening.', 'sales-igniter-rentals-bookings-lite'));
+                }, true);
             }
 
             /** A short, polite line above the bar ("There are not 3 free on those dates..."). */

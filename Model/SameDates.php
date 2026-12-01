@@ -3,7 +3,8 @@
 namespace Sibooking\Model;
 
 /**
- * "Every rental in an order uses the same dates" (Rentals > Settings > Bookings, off by default).
+ * "Every rental in an order uses the same dates" (Rentals > Settings > Calendar). On for a new store, off
+ * for a store that ran an earlier version (seed()).
  *
  * Party and event shops rent everything for one event. With the setting on, the first rental's
  * dates are the cart's: the date picker of the next rental opens locked on them, add to cart and
@@ -22,6 +23,70 @@ namespace Sibooking\Model;
 final class SameDates {
 
 	const OPTION = 'sibooking_same_dates_per_order';
+
+	/** OPTION's field key (Model/ACF/group_61d2ba5188b94.json): ACF keeps it beside a saved value. */
+	const FIELD_KEY = 'field_68f6a00000042';
+
+	/**
+	 * The setting's first value, written once: on for a new store, off for a store
+	 * that ran an earlier version, so it keeps working as it did. A saved value is never touched, so
+	 * this cannot flip a store later. Runs at activation and on the first load of a new version
+	 * (ActivateDeactivate), before either writes the stamps freshInstall() reads.
+	 *
+	 * @return bool true when it wrote the value
+	 */
+	public static function seed() {
+		if ( false !== get_option( 'options_' . self::OPTION, false ) ) {
+			return false;
+		}
+		add_option( '_options_' . self::OPTION, self::FIELD_KEY );
+		return add_option( 'options_' . self::OPTION, self::freshInstall() ? '1' : '0' );
+	}
+
+	/**
+	 * Whether no version of the plugin has run on this site: no tables stamp, no reminder queue
+	 * stamp, no upgrade step recorded.
+	 *
+	 * @return bool
+	 */
+	public static function freshInstall() {
+		foreach ( [ 'sibooking_db_version', \Sibooking\Model\Reminders\Store::OPTION_DB_VERSION, Migrations::STATE_PREFIX . 'lite' ] as $name ) {
+			if ( false !== get_option( $name, false ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * One more sentence after a refusal of this rule on the storefront, for a logged-in user who
+	 * can change the store's settings: where the setting is. Shoppers get ''.
+	 * A link in a page's notice; plain words in a REST request (the Store API strips tags, and the
+	 * block cart and checkout print its messages as text).
+	 *
+	 * @param bool|null $html null: a link unless this is a REST request
+	 * @return string '' or a sentence that starts with a space
+	 */
+	public static function adminHint( $html = null ) {
+		if ( ! function_exists( 'is_user_logged_in' ) || ! is_user_logged_in() || ! Capabilities::can( Capabilities::CONFIGURE ) ) {
+			return '';
+		}
+		if ( null === $html ) {
+			$html = ! ( defined( 'REST_REQUEST' ) && REST_REQUEST );
+		}
+		$where = __( 'Rentals > Settings > Calendar', 'sales-igniter-rentals-bookings-lite' );
+		$place = $html ? '<a href="' . esc_url( self::settingsUrl() ) . '">' . esc_html( $where ) . '</a>' : $where;
+		return ' ' . sprintf(
+			/* translators: %s: where the setting is, "Rentals > Settings > Calendar" (a link on a page) */
+			__( 'Store admin: this comes from "Every rental in an order uses the same dates" in %s.', 'sales-igniter-rentals-bookings-lite' ),
+			$place
+		);
+	}
+
+	/** The settings page on the Calendar tab, with the setting marked. */
+	public static function settingsUrl() {
+		return admin_url( 'admin.php?page=sibooking-settings&sib_tab=calendar&sib_field=' . self::FIELD_KEY );
+	}
 
 	/** Whether the store asked for one set of dates per order. */
 	public static function enabled() {

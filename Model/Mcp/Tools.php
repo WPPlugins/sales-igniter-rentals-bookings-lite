@@ -29,9 +29,9 @@ final class Tools implements RateLimiter, Reporter {
 	/** The shop owner's switch for the public door (Rentals > Settings > AI connections). Off until set. */
 	const OPTION = 'sibooking_ai_public_tools';
 
-	/** The ability category and the abilities' namespace. */
-	const CATEGORY  = 'rentals';
-	const NAMESPACE = 'sibooking';
+	/** The ability category and the abilities' namespace (not NAMESPACE: PHP 8.6 deprecates a constant of that name). */
+	const CATEGORY          = 'rentals';
+	const ABILITY_NAMESPACE = 'sibooking';
 
 	/** @var Server|null */
 	private static $server;
@@ -80,7 +80,7 @@ final class Tools implements RateLimiter, Reporter {
 
 	/** The ability name of a tool: sibooking/check-availability for check_availability. */
 	public static function abilityName( $tool ) {
-		return self::NAMESPACE . '/' . str_replace( '_', '-', (string) $tool );
+		return self::ABILITY_NAMESPACE . '/' . str_replace( '_', '-', (string) $tool );
 	}
 
 	private static function build() {

@@ -18,6 +18,8 @@ class ActivateDeactivate {
      *
      */
     public static function activate() {
+        // before anything writes the stamps it reads: on for a new store only
+        \Sibooking\Model\SameDates::seed();
         self::create_tables();
         (new Cron())->register_cron_tasks();
 
@@ -198,6 +200,8 @@ class ActivateDeactivate {
             'sibooking_db_version',
             self::schema_stamp(),
             static function () {
+                // before the stamp is written (a store without one is new: same dates on)
+                \Sibooking\Model\SameDates::seed();
                 self::create_tables();
                 \Sibooking\Model\Bookings::resetColumns();
                 // one-time repairs that ride on the first load of a new version
