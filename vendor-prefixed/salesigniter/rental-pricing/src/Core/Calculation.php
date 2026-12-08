@@ -14,6 +14,7 @@ use Sibooking\Vendor\SalesIgniter\RentalPricing\PriceResult;
 use Sibooking\Vendor\SalesIgniter\RentalPricing\Pro\GuestFees;
 use Sibooking\Vendor\SalesIgniter\RentalPricing\Pro\LengthRules;
 use Sibooking\Vendor\SalesIgniter\RentalPricing\Pro\Location;
+use Sibooking\Vendor\SalesIgniter\RentalPricing\Pro\Seasons;
 use Sibooking\Vendor\SalesIgniter\RentalPricing\Spec;
 
 /**
@@ -21,7 +22,7 @@ use Sibooking\Vendor\SalesIgniter\RentalPricing\Spec;
  * line:
  *
  *   1 base cover (rate seasons and length-rule rates included)   4 location % / amount
- *   2 season adjustments                                         5 minimum charge
+ *   2 season, then weekday adjustments (R13, R29)                5 minimum charge
  *   3 length rule % / amount                                     6 per-rental fee
  *   7 guests   8 route fee   9 rounding line
  *
@@ -171,11 +172,16 @@ final class Calculation
                 return [$priced, $info];
             };
 
-            if ($c->seasons !== null) {
-                $res = $c->seasons->apply(
+            // R13 dated seasons, then R29 weekday prices
+            $seasons = $c->weekdayPrices !== null ? Seasons::withWeekdays($c->seasons, $c->weekdayPrices) : $c->seasons;
+            if ($seasons !== null) {
+                $res = $seasons->apply(
                     $tl,
                     $basePricer,
-                    static fn (RateTable $t, int $m, array $p) => $pricer->price($t, $m, 'season', 'season', ['table' => 'season'] + $p),
+                    static function (RateTable $t, int $m, array $p) use ($pricer): Priced|string {
+                        $k = isset($p['weekday']) ? 'weekday' : 'season';
+                        return $pricer->price($t, $m, $k, $k, ['table' => $k] + $p);
+                    },
                     static fn (RateTable $t): bool => $pricer->usable($t),
                     $dec,
                 );

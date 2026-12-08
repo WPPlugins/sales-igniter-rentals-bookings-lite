@@ -15,13 +15,14 @@ use Sibooking\Vendor\SalesIgniter\RentalPricing\Pro\LengthRules;
 use Sibooking\Vendor\SalesIgniter\RentalPricing\Pro\ProRata;
 use Sibooking\Vendor\SalesIgniter\RentalPricing\Pro\Seasons;
 use Sibooking\Vendor\SalesIgniter\RentalPricing\Pro\UnbilledDays;
+use Sibooking\Vendor\SalesIgniter\RentalPricing\Pro\WeekdayPrices;
 
 /**
  * A product's pricing inputs in the neutral vocabulary (SPEC §"Inputs"). Built by a
  * platform adapter with fromArray(), which never throws: invalid rows are dropped and
  * listed by issues() (R26). Unknown keys are ignored and reported.
  *
- * Pro inputs (seasons, lengthRules, departures, unbilledDays, guest fees and child prices,
+ * Pro inputs (seasons, weekdayPrices, lengthRules, departures, unbilledDays, guest fees and child prices,
  * quantity bands, pro-rata) are parsed by the Pro modules. When the Pro modules are not
  * installed (WooCommerce Lite, K15) such an input makes every price answer
  * `feature_unavailable`; it is never silently skipped.
@@ -33,7 +34,7 @@ final class PricingConfig
     public const STACK_MOST_SPECIFIC = 'most_specific';
     public const STACK_ALL = 'all';
 
-    private const KEYS = ['rates', 'mode', 'billingIncrement', 'perRentalFee', 'minimumCharge', 'chargeReturnDay', 'seasons', 'lengthRules', 'lengthStacking', 'departures', 'unbilledDays', 'guests'];
+    private const KEYS = ['rates', 'mode', 'billingIncrement', 'perRentalFee', 'minimumCharge', 'chargeReturnDay', 'seasons', 'weekdayPrices', 'lengthRules', 'lengthStacking', 'departures', 'unbilledDays', 'guests'];
 
     /**
      * @param list<string> $unavailable Pro features present in the input whose module is missing
@@ -54,6 +55,7 @@ final class PricingConfig
         public readonly ?UnbilledDays $unbilledDays,
         public readonly GuestsConfig $guests,
         public readonly array $unavailable,
+        public readonly ?WeekdayPrices $weekdayPrices,
         private readonly array $rawPro,
         private readonly array $issues,
     ) {
@@ -117,6 +119,7 @@ final class PricingConfig
         $stacking = ($a['lengthStacking'] ?? self::STACK_MOST_SPECIFIC) === self::STACK_ALL ? self::STACK_ALL : self::STACK_MOST_SPECIFIC;
 
         $seasons = $pro('seasons', Seasons::class, $a['seasons'] ?? null) ? Seasons::parse($a['seasons'], $issues) : null;
+        $weekdays = $pro('weekday_prices', WeekdayPrices::class, $a['weekdayPrices'] ?? null) ? WeekdayPrices::parse($a['weekdayPrices'], $issues) : null;
         $length = $pro('length_rules', LengthRules::class, $a['lengthRules'] ?? null) ? LengthRules::parse($a['lengthRules'], $issues) : null;
         $departures = $pro('departures', Departures::class, $a['departures'] ?? null) ? Departures::parse($a['departures'], $issues) : null;
         $unbilled = $pro('unbilled_days', UnbilledDays::class, $a['unbilledDays'] ?? null) ? UnbilledDays::parse($a['unbilledDays'], $issues) : null;
@@ -140,6 +143,7 @@ final class PricingConfig
             $unbilled,
             $guests,
             array_values(array_unique($unavailable)),
+            $weekdays,
             $rawPro,
             $issues->all(),
         );
@@ -151,10 +155,10 @@ final class PricingConfig
         return $this->issues;
     }
 
-    /** Every rate table in the config (product, seasons, length rules). @return list<RateTable> */
+    /** Every rate table in the config (product, seasons, weekday prices, length rules). @return list<RateTable> */
     public function tables(): array
     {
-        return array_merge([$this->rates], $this->seasons?->tables() ?? [], $this->lengthRules?->tables() ?? []);
+        return array_merge([$this->rates], $this->seasons?->tables() ?? [], $this->weekdayPrices?->tables() ?? [], $this->lengthRules?->tables() ?? []);
     }
 
     /**
@@ -184,6 +188,11 @@ final class PricingConfig
             $a['seasons'] = $this->seasons->toArray();
         } elseif (isset($this->rawPro['seasons'])) {
             $a['seasons'] = $this->rawPro['seasons'];
+        }
+        if ($this->weekdayPrices !== null) {
+            $a['weekdayPrices'] = $this->weekdayPrices->toArray();
+        } elseif (isset($this->rawPro['weekday_prices'])) {
+            $a['weekdayPrices'] = $this->rawPro['weekday_prices'];
         }
         if ($this->lengthRules !== null) {
             $a['lengthRules'] = $this->lengthRules->toArray();

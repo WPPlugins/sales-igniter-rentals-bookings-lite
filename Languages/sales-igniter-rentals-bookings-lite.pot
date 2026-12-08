@@ -2,14 +2,14 @@
 # This file is distributed under the GPL-2.0+.
 msgid ""
 msgstr ""
-"Project-Id-Version: Sales Igniter Rentals & Bookings Lite 1.0.30\n"
+"Project-Id-Version: Sales Igniter Rentals & Bookings Lite 1.0.31\n"
 "Report-Msgid-Bugs-To: https://rentalbookingsoftware.com/support/\n"
 "Last-Translator: Sales Igniter <support@rentalbookingsoftware.com>\n"
 "Language-Team: Sales Igniter <support@rentalbookingsoftware.com>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-01T00:14:09+00:00\n"
+"POT-Creation-Date: 2026-12-08T14:38:52+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: sales-igniter-rentals-bookings-lite\n"
@@ -767,7 +767,7 @@ msgstr ""
 #. translators: %d: number of minutes
 #: Admin/CalendarStyler.php:530
 #: Includes/AdminOrderDates.php:436
-#: Model/Pricing/Unified.php:401
+#: Model/Pricing/Unified.php:407
 #, php-format
 msgid "%d minute"
 msgid_plural "%d minutes"
@@ -2859,7 +2859,7 @@ msgstr ""
 #. translators: %d: a number of hours
 #: Includes/AdminOrderDates.php:440
 #: Includes/GroupedRentals.php:494
-#: Model/Pricing/Unified.php:404
+#: Model/Pricing/Unified.php:410
 #: Model/Reminders/Rule.php:134
 #: Assets/public/js/sibookingCalendarUi.js:1617
 #: Assets/public/js/sibookingCalendarUi.js:1649
@@ -4502,7 +4502,7 @@ msgstr ""
 
 #: Languages/acf-strings.php:67
 #: Model/Guests.php:209
-#: Model/Pricing/Unified.php:559
+#: Model/Pricing/Unified.php:565
 msgid "Children"
 msgstr ""
 
@@ -4518,13 +4518,13 @@ msgstr ""
 
 #: Languages/acf-strings.php:70
 #: Model/Guests.php:210
-#: Model/Pricing/Unified.php:561
+#: Model/Pricing/Unified.php:567
 msgid "Seniors"
 msgstr ""
 
 #: Languages/acf-strings.php:71
 #: Model/Guests.php:211
-#: Model/Pricing/Unified.php:563
+#: Model/Pricing/Unified.php:569
 msgid "Students"
 msgstr ""
 
@@ -5501,7 +5501,7 @@ msgstr ""
 
 #. translators: %d: number of infants
 #: Model/Guests.php:371
-#: Model/Pricing/Unified.php:551
+#: Model/Pricing/Unified.php:557
 #, php-format
 msgid "%d infant, free"
 msgid_plural "%d infants, free"
@@ -6466,41 +6466,51 @@ msgstr ""
 msgid "Seasonal price"
 msgstr ""
 
+#. translators: %s: a signed percentage such as +20
+#: Model/Pricing/Unified.php:367
+#, php-format
+msgid "Weekday price (%s%%)"
+msgstr ""
+
+#: Model/Pricing/Unified.php:369
+msgid "Weekday price"
+msgstr ""
+
 #. translators: %s: a signed percentage such as -10
-#: Model/Pricing/Unified.php:366
+#: Model/Pricing/Unified.php:372
 #, php-format
 msgid "Rental length (%s%%)"
 msgstr ""
 
-#: Model/Pricing/Unified.php:368
+#: Model/Pricing/Unified.php:374
 msgid "Rental length"
 msgstr ""
 
 #. translators: %s: a signed percentage such as +15
-#: Model/Pricing/Unified.php:371
+#: Model/Pricing/Unified.php:377
 #, php-format
 msgid "Location price (%s%%)"
 msgstr ""
 
-#: Model/Pricing/Unified.php:373
+#: Model/Pricing/Unified.php:379
 msgid "Location charge"
 msgstr ""
 
-#: Model/Pricing/Unified.php:375
+#: Model/Pricing/Unified.php:381
 msgid "Minimum charge"
 msgstr ""
 
-#: Model/Pricing/Unified.php:377
+#: Model/Pricing/Unified.php:383
 msgid "Booking fee"
 msgstr ""
 
-#: Model/Pricing/Unified.php:379
-#: Model/Pricing/Unified.php:572
+#: Model/Pricing/Unified.php:385
+#: Model/Pricing/Unified.php:578
 msgid "Adjustment"
 msgstr ""
 
 #. translators: %d: number of weeks
-#: Model/Pricing/Unified.php:409
+#: Model/Pricing/Unified.php:415
 #, php-format
 msgid "%d week"
 msgid_plural "%d weeks"
@@ -6508,7 +6518,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of months
-#: Model/Pricing/Unified.php:412
+#: Model/Pricing/Unified.php:418
 #, php-format
 msgid "%d month"
 msgid_plural "%d months"
@@ -6516,7 +6526,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of years
-#: Model/Pricing/Unified.php:415
+#: Model/Pricing/Unified.php:421
 #, php-format
 msgid "%d year"
 msgid_plural "%d years"
@@ -6524,39 +6534,39 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: 1: a length such as "3 days", 2: the price of one day, hour or week
-#: Model/Pricing/Unified.php:438
-#: Model/Pricing/Unified.php:447
+#: Model/Pricing/Unified.php:444
+#: Model/Pricing/Unified.php:453
 #, php-format
 msgid "%1$s × %2$s"
 msgstr ""
 
 #. translators: 1: the length the blocks cover, such as "10 days", 2: how many blocks (2, or 1.2 for part of one), 3: the price of one block
-#: Model/Pricing/Unified.php:452
+#: Model/Pricing/Unified.php:458
 #, php-format
 msgid "%1$s (%2$s × %3$s)"
 msgstr ""
 
 #. translators: %d: number of extra guests
-#: Model/Pricing/Unified.php:555
+#: Model/Pricing/Unified.php:561
 #, php-format
 msgid "%d extra guest"
 msgid_plural "%d extra guests"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Model/Pricing/Unified.php:557
+#: Model/Pricing/Unified.php:563
 msgid "Pet fee"
 msgstr ""
 
-#: Model/Pricing/Unified.php:566
+#: Model/Pricing/Unified.php:572
 msgid "Other guests"
 msgstr ""
 
-#: Model/Pricing/Unified.php:568
+#: Model/Pricing/Unified.php:574
 msgid "One-way fee"
 msgstr ""
 
-#: Model/Pricing/Unified.php:570
+#: Model/Pricing/Unified.php:576
 msgid "Rounding"
 msgstr ""
 

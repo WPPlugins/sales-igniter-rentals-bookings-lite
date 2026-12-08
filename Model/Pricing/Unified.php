@@ -361,6 +361,12 @@ final class Unified {
                 return sprintf( __( 'Seasonal price (%s%%)', 'sales-igniter-rentals-bookings-lite' ), self::signed( $p['percent'] ?? 0 ) );
             case 'season_amount':
                 return __( 'Seasonal price', 'sales-igniter-rentals-bookings-lite' );
+            case 'weekday_percent':
+                // engine 1.18.0 (R29): a price for chosen days of the week, priced by the add-on's rules
+                /* translators: %s: a signed percentage such as +20 */
+                return sprintf( __( 'Weekday price (%s%%)', 'sales-igniter-rentals-bookings-lite' ), self::signed( $p['percent'] ?? 0 ) );
+            case 'weekday_amount':
+                return __( 'Weekday price', 'sales-igniter-rentals-bookings-lite' );
             case 'length_percent':
                 /* translators: %s: a signed percentage such as -10 */
                 return sprintf( __( 'Rental length (%s%%)', 'sales-igniter-rentals-bookings-lite' ), self::signed( $p['percent'] ?? 0 ) );

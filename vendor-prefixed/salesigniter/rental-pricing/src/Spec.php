@@ -19,21 +19,25 @@ final class Spec
      * distance (LD1–LD25, Pro\Logistics), a separate fee that prices no rental; 2.6 added the delivery and pickup
      * planner (L1–L18, Pro\Logistics), which prices no rental; 2.7 added posted transit by shipping service (L19),
      * which prices no rental either; 2.8 added routing a day of stops (RT1–RT17, Pro\Logistics\Routing), which
-     * prices nothing; 2.9 added sub-rentals (SR1–SR12, Pro\SubRental), which price no rental.
+     * prices nothing; 2.9 added sub-rentals (SR1–SR12, Pro\SubRental), which price no rental; 2.10 added the lowest
+     * delivery fee per shipping class (LD26) to delivery by distance, a separate fee that moves only tables that set
+     * the new key; 2.11 added price suggestions (PS1–PS16, Core\PriceSuggest), which suggest rates and price no rental;
+     * 2.12 added serial number suggestions (SS1–SS9, Pro\Serials\SerialSuggest), which price nothing; 2.13 added
+     * weekday prices (R29, Pro\WeekdayPrices), which change a price only when the new key weekdayPrices is set.
      */
-    public const VERSION = '2.9';
+    public const VERSION = '2.13';
     /** The package release (semver, tagged without a "v"). */
-    public const PACKAGE = '1.14.0';
+    public const PACKAGE = '1.18.0';
     /** The snapshot format. */
     public const SNAPSHOT = 1;
     /**
      * The spec versions that price every rental exactly like this one. A minor version that only
      * adds rules (2.1: late fees; 2.2: maintenance; 2.3: staffing; 2.4: guest types and group prices, which price
-     * only inputs that set their new keys; 2.5: delivery by distance, a separate fee; 2.6: delivery and pickup planning; 2.7: transit by shipping service; 2.8: routing; 2.9: sub-rentals) keeps the prices, so a snapshot priced under 2.0 is still the
+     * only inputs that set their new keys; 2.5: delivery by distance, a separate fee; 2.6: delivery and pickup planning; 2.7: transit by shipping service; 2.8: routing; 2.9: sub-rentals; 2.10: a delivery fee's lowest fee per shipping class; 2.11: price suggestions; 2.12: serial number suggestions; 2.13: weekday prices, only for configs that set weekdayPrices) keeps the prices, so a snapshot priced under 2.0 is still the
      * booked rules for an extension or a late fee (R24, SPEC §5.4). A version that changes a
      * price starts a new list.
      */
-    public const SAME_PRICES = ['2.0', '2.1', '2.2', '2.3', '2.4', '2.5', '2.6', '2.7', '2.8', '2.9'];
+    public const SAME_PRICES = ['2.0', '2.1', '2.2', '2.3', '2.4', '2.5', '2.6', '2.7', '2.8', '2.9', '2.10', '2.11', '2.12', '2.13'];
 
     /** True when the two spec versions price every rental the same (the same version, or both in SAME_PRICES). */
     public static function samePrices(string $a, string $b): bool

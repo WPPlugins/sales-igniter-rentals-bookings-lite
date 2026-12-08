@@ -4,7 +4,7 @@ Tags: woocommerce rental, rental booking, booking calendar, equipment rental, re
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 1.0.30
+Stable tag: 1.0.31
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -186,8 +186,8 @@ Bugs go to the WordPress.org support forum. Feature requests go to the [feature 
 
 == Changelog ==
 
-= 1.0.30 =
-* New: new stores start with "Every rental in an order uses the same dates" switched on, and a logged-in store admin sees where a same-dates message comes from. Fixed: Reserve did nothing when a rental's end lay past the calendar's last day in a later year. Tested with WordPress 7.2 and PHP 8.6. [Full changelog](https://rentalbookingsoftware.com/docs/lite-changelog/)
+= 1.0.31 =
+* Improved: pricing engine 1.18.0, with price lines for weekday prices. [Full changelog](https://rentalbookingsoftware.com/docs/lite-changelog/)
 
 == Upgrade Notice ==
 

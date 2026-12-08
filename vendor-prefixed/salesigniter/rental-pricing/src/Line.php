@@ -9,11 +9,12 @@ use Sibooking\Vendor\SalesIgniter\RentalPricing\Core\Json;
  * One explained amount (SPEC R27). Displays print lines and never recompute.
  *
  *  - code:       what produced it (rate, addon, increment, prorata, departure, group,
- *                season_percent, season_amount, length_percent, length_amount,
+ *                season_percent, season_amount, weekday_percent, weekday_amount,
+ *                length_percent, length_amount,
  *                location_percent, location_amount, minimum, fee, extra_guests, pets,
  *                children, seniors, students, guest_type, infants, route_fee, already_paid,
  *                previous_price, rounding)
- *  - kind:       rate | season | length | location | minimum | fee | guest | route |
+ *  - kind:       rate | season | weekday | length | location | minimum | fee | guest | route |
  *                adjustment | rounding
  *  - labelKey:   a translation key, never English; params fill it
  *  - amount:     minor units for the whole line (all units)
@@ -23,7 +24,7 @@ use Sibooking\Vendor\SalesIgniter\RentalPricing\Core\Json;
  */
 final class Line
 {
-    public const KINDS = ['rate', 'season', 'length', 'location', 'minimum', 'fee', 'guest', 'route', 'adjustment', 'rounding'];
+    public const KINDS = ['rate', 'season', 'weekday', 'length', 'location', 'minimum', 'fee', 'guest', 'route', 'adjustment', 'rounding'];
 
     /**
      * @param array<string,mixed> $params
