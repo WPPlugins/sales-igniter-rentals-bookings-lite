@@ -11,6 +11,7 @@ use Sibooking\Vendor\SalesIgniter\RentalPricing\Core\Rates\RateTable;
 use Sibooking\Vendor\SalesIgniter\RentalPricing\Core\Time\Period;
 use Sibooking\Vendor\SalesIgniter\RentalPricing\Pro\Bands;
 use Sibooking\Vendor\SalesIgniter\RentalPricing\Pro\Departures;
+use Sibooking\Vendor\SalesIgniter\RentalPricing\Pro\FreeClosedDays;
 use Sibooking\Vendor\SalesIgniter\RentalPricing\Pro\LengthRules;
 use Sibooking\Vendor\SalesIgniter\RentalPricing\Pro\ProRata;
 use Sibooking\Vendor\SalesIgniter\RentalPricing\Pro\Seasons;
@@ -22,7 +23,7 @@ use Sibooking\Vendor\SalesIgniter\RentalPricing\Pro\WeekdayPrices;
  * platform adapter with fromArray(), which never throws: invalid rows are dropped and
  * listed by issues() (R26). Unknown keys are ignored and reported.
  *
- * Pro inputs (seasons, weekdayPrices, lengthRules, departures, unbilledDays, guest fees and child prices,
+ * Pro inputs (seasons, weekdayPrices, lengthRules, departures, unbilledDays, freeClosedDays, guest fees and child prices,
  * quantity bands, pro-rata) are parsed by the Pro modules. When the Pro modules are not
  * installed (WooCommerce Lite, K15) such an input makes every price answer
  * `feature_unavailable`; it is never silently skipped.
@@ -34,7 +35,7 @@ final class PricingConfig
     public const STACK_MOST_SPECIFIC = 'most_specific';
     public const STACK_ALL = 'all';
 
-    private const KEYS = ['rates', 'mode', 'billingIncrement', 'perRentalFee', 'minimumCharge', 'chargeReturnDay', 'seasons', 'weekdayPrices', 'lengthRules', 'lengthStacking', 'departures', 'unbilledDays', 'guests'];
+    private const KEYS = ['rates', 'mode', 'billingIncrement', 'perRentalFee', 'minimumCharge', 'chargeReturnDay', 'seasons', 'weekdayPrices', 'lengthRules', 'lengthStacking', 'departures', 'unbilledDays', 'freeClosedDays', 'guests'];
 
     /**
      * @param list<string> $unavailable Pro features present in the input whose module is missing
@@ -58,6 +59,7 @@ final class PricingConfig
         public readonly ?WeekdayPrices $weekdayPrices,
         private readonly array $rawPro,
         private readonly array $issues,
+        public readonly ?FreeClosedDays $freeClosedDays,
     ) {
     }
 
@@ -123,6 +125,7 @@ final class PricingConfig
         $length = $pro('length_rules', LengthRules::class, $a['lengthRules'] ?? null) ? LengthRules::parse($a['lengthRules'], $issues) : null;
         $departures = $pro('departures', Departures::class, $a['departures'] ?? null) ? Departures::parse($a['departures'], $issues) : null;
         $unbilled = $pro('unbilled_days', UnbilledDays::class, $a['unbilledDays'] ?? null) ? UnbilledDays::parse($a['unbilledDays'], $issues) : null;
+        $freeClosed = $pro('free_closed_days', FreeClosedDays::class, $a['freeClosedDays'] ?? null) ? FreeClosedDays::parse($a['freeClosedDays'], $issues) : null;
 
         $guests = GuestsConfig::parse($a['guests'] ?? null, $issues);
         if ($guests->needsPro() && !class_exists(\Sibooking\Vendor\SalesIgniter\RentalPricing\Pro\GuestFees::class)) {
@@ -146,6 +149,7 @@ final class PricingConfig
             $weekdays,
             $rawPro,
             $issues->all(),
+            $freeClosed,
         );
     }
 
@@ -211,6 +215,11 @@ final class PricingConfig
             $a['unbilledDays'] = $this->unbilledDays->toArray();
         } elseif (isset($this->rawPro['unbilled_days'])) {
             $a['unbilledDays'] = $this->rawPro['unbilled_days'];
+        }
+        if ($this->freeClosedDays !== null) {
+            $a['freeClosedDays'] = $this->freeClosedDays->toArray();
+        } elseif (isset($this->rawPro['free_closed_days'])) {
+            $a['freeClosedDays'] = $this->rawPro['free_closed_days'];
         }
         $g = $this->guests->toArray();
         if ($g !== []) {

@@ -352,7 +352,10 @@ class CalendarReport {
             }
             $out[] = [
                 'dir'      => $dir,
+                'is_out'   => (bool) $b->is_out,
+                'is_in'    => (bool) $b->is_in,
                 'time'     => date_i18n( $fmt, strtotime( $b->is_out ? $b->start_datetime : $b->end_datetime ) ),
+                'in_time'  => date_i18n( $fmt, strtotime( $b->end_datetime ) ),
                 'order_id' => $b->order_id ? (int) $b->order_id : null,
                 'order_url'=> $url,
                 'customer' => $customer,

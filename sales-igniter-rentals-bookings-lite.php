@@ -9,7 +9,7 @@
  * Plugin Name:       Sales Igniter Rentals & Bookings Lite
  * Plugin URI:        https://rentalbookingsoftware.com/free-woocommerce-rental-booking-plugin/
  * Description:       Rent out products by date or by date and time from your WooCommerce store: availability calendar, quantity-based inventory, daily and hourly pricing, store rules and a bookings admin.
- * Version:           1.0.31
+ * Version:           1.0.33
  * Author:            Sales Igniter
  * Author URI:        https://rentalbookingsoftware.com
  * License:           GPL-2.0+
@@ -40,6 +40,25 @@ if ( ! defined( 'WPINC' ) ) {
 if ( defined( 'SIBOOKING_LITE' ) ) {
 	return;
 }
+
+/*
+ * A copy installed as a plugin of its own loads nothing while an active plugin bundles its own copy of this
+ * plugin with another pricing engine (Functions/standalone-steps-aside.php says why): that plugin then loads its
+ * own copy on this request, instead of starting on this one and failing on every page.
+ */
+$sibooking_lite_steps_aside = require __DIR__ . '/Functions/standalone-steps-aside.php';
+if ( $sibooking_lite_steps_aside(
+	__DIR__ . '/vendor-prefixed/salesigniter/rental-pricing/REF',
+	array_merge(
+		(array) get_option( 'active_plugins', [] ),
+		is_multisite() ? array_keys( (array) get_site_option( 'active_sitewide_plugins', [] ) ) : []
+	),
+	WP_PLUGIN_DIR
+) ) {
+	unset( $sibooking_lite_steps_aside );
+	return;
+}
+unset( $sibooking_lite_steps_aside );
 
 define( 'SIBOOKING_PLUGIN_FILE', __FILE__ );
 /* Updates come from WordPress.org. */

@@ -874,6 +874,9 @@ class DatesCart {
         $sum   = 0.0;
         foreach ([[$quote['lines'], $units], [isset($quote['extra_lines']) && is_array($quote['extra_lines']) ? $quote['extra_lines'] : [], 1]] as $set) {
             foreach ($set[0] as $l) {
+                if (is_array($l) && 'info' === ($l['kind'] ?? '')) {
+                    continue; // a line without an amount (an add-on shows it in its own row)
+                }
                 if (!is_array($l) || !isset($l['amount']) || !is_numeric($l['amount'])) {
                     return [];
                 }

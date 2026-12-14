@@ -74,6 +74,21 @@ class Remover {
 				$this->report->add( Report::KEPT, 'theme', __( 'Block theme style', 'sales-igniter-rentals-bookings-lite' ), sprintf( __( '%s: changed since the import, so left as it is', 'sales-igniter-rentals-bookings-lite' ), $theme ) );
 			}
 		}
+		foreach ( (array) ( $state['backup']['theme_style'] ?? [] ) as $theme => $backup ) {
+			$adapter = (string) ( $backup['adapter'] ?? 'generic' );
+			$r       = ThemeStyle::restore( [
+				'adapter' => $adapter,
+				'theme'   => (string) ( $backup['theme'] ?? $theme ),
+				'before'  => (array) ( $backup['before'] ?? [] ),
+				'applied' => (string) ( $state['applied']['theme_style'][ $theme ] ?? '' ),
+			] );
+			$label = ThemeStyle::adapter_label( $adapter );
+			if ( true === $r ) {
+				$this->report->add( Report::RESTORED, 'theme', $label, __( 'Colors and fonts put back', 'sales-igniter-rentals-bookings-lite' ) );
+			} elseif ( false === $r ) {
+				$this->report->add( Report::KEPT, 'theme', $label, __( 'Changed since the import, so left as it is', 'sales-igniter-rentals-bookings-lite' ) );
+			}
+		}
 
 		/**
 		 * A kit's content is being removed: a plugin that applied a part of the kit
@@ -90,6 +105,7 @@ class Remover {
 
 		// what the kit registered
 		BlockStyle::unregister( $id );
+		ThemeStyle::unregister( $id );
 		Fonts::uninstall( $id );
 		$patterns = get_option( Importer::PATTERNS_OPTION, [] );
 		if ( is_array( $patterns ) && isset( $patterns[ $id ] ) ) {

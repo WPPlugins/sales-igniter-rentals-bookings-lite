@@ -11,6 +11,7 @@ use Sibooking\Vendor\SalesIgniter\RentalPricing\Line;
 use Sibooking\Vendor\SalesIgniter\RentalPricing\PriceError;
 use Sibooking\Vendor\SalesIgniter\RentalPricing\PriceRequest;
 use Sibooking\Vendor\SalesIgniter\RentalPricing\PriceResult;
+use Sibooking\Vendor\SalesIgniter\RentalPricing\Pro\FreeClosedDays;
 use Sibooking\Vendor\SalesIgniter\RentalPricing\Pro\GuestFees;
 use Sibooking\Vendor\SalesIgniter\RentalPricing\Pro\LengthRules;
 use Sibooking\Vendor\SalesIgniter\RentalPricing\Pro\Location;
@@ -25,6 +26,9 @@ use Sibooking\Vendor\SalesIgniter\RentalPricing\Spec;
  *   2 season, then weekday adjustments (R13, R29)                5 minimum charge
  *   3 length rule % / amount                                     6 per-rental fee
  *   7 guests   8 route fee   9 rounding line
+ *
+ * R58: free closed days come off the billable length before stage 1 (after R16's unbilled days) and are
+ * listed by one `closed_days` line of kind `info` (amount 0) right after the base lines.
  *
  * R56: a group price replaces stage 1-3 for the whole party (quantity 1); stages 4-6, 8 and 9
  * apply as usual and the per-guest lines of stage 7 are skipped.
@@ -69,6 +73,14 @@ final class Calculation
         }
         if ($c->unbilledDays !== null) {
             $tl = $c->unbilledDays->apply($tl);
+        }
+        // R58: closed days (pick-ups and returns) are not charged, after R16's own unbilled days
+        $closedLine = null;
+        if ($c->freeClosedDays !== null) {
+            [$tl, $closedOff, $closedMinutes] = $c->freeClosedDays->apply($tl);
+            if ($closedOff !== []) {
+                $closedLine = new Line('closed_days', 'info', 'closed.not_charged', FreeClosedDays::params($tl->type, $closedOff, $closedMinutes), 0, 0);
+            }
         }
         $billable = $tl->billable();
         if ($tl->minutes() === 0) {
@@ -265,6 +277,17 @@ final class Calculation
         }
         foreach ($wl as $w) {
             $warn->push($w);
+        }
+
+        // R58.6: the closed-day line (amount 0) right after the base lines; a group price or a departure has none
+        if ($closedLine !== null && $group === null && $dep === null) {
+            $at = 0;
+            foreach ($lines as $i => $l) {
+                if (in_array($l->code, ['rate', 'increment', 'addon', 'prorata'], true)) {
+                    $at = $i + 1;
+                }
+            }
+            array_splice($lines, $at, 0, [$closedLine]);
         }
 
         $seat = $running;

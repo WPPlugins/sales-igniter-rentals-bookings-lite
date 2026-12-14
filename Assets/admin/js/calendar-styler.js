@@ -11,6 +11,7 @@
         var $frame = $('#sib-preview');
         var base = $root.data('preview');
         var reloadTimer = null;
+        var loaded = ''; // the settings the frame shows (its address without the cache buster)
         var defaults = (window.sibookingCalendarStyler && window.sibookingCalendarStyler.defaults) || { picker: 'popup', layout: 'pricing' };
 
         /** A choice's value: the ticked card, or the hidden field when there is nothing to choose. */
@@ -59,10 +60,22 @@
             return base + sep + $.param($.extend(extra, { picker: v.picker, layout: v.layout, style: v.style, color: v.color, radius: v.radius, interval: v.interval, units: v.units, ok: v.ok, okbg: v.okbg, low: v.low, lowbg: v.lowbg, lowqty: v.lowqty, steps: v.steps, prices: v.prices, l_start: v.l_start, l_starttime: v.l_starttime, l_end: v.l_end, l_endtime: v.l_endtime, _: Date.now() }));
         }
 
-        function reload() {
+        /**
+         * Load the frame with the settings on the screen, once they settle: a click waits 150 ms,
+         * typing (delay) a little longer. Settings the frame already shows do not load it again
+         * (a text field sends input while typing and change when it loses focus).
+         */
+        function reload(delay) {
             clearTimeout(reloadTimer);
-            reloadTimer = setTimeout(function () { $frame.attr('src', previewUrl()); }, 150);
+            reloadTimer = setTimeout(function () {
+                var url = previewUrl();
+                var key = url.replace(/&_=\d+$/, '');
+                if (key === loaded) return;
+                loaded = key;
+                $frame.attr('src', url);
+            }, typeof delay === 'number' ? delay : 150);
         }
+        function reloadSoon() { reload(400); }
 
         function pushVars() {
             var v = val();
@@ -106,7 +119,7 @@
             $('#' + target).val(String(this.value).toLowerCase());
             pushVars();
         });
-        $('#sib-low').on('change', reload);
+        $('#sib-low').on('input change', reloadSoon);
 
         $('#sib-color-picker').on('input change', function () { setColor(this.value, true); });
         $('#sib-color').on('input change', function () { setColor(this.value); });
@@ -114,15 +127,21 @@
 
         // radius / interval / units
         $('#sib-radius').on('input change', function () { $('#sib-radius-out').text(this.value + 'px'); pushVars(); });
-        $('#sib-interval, #sib-units, #sib-steps, #sib-prices').on('change', reload);
-        $root.on('change', '.sib-styler-extra', reload);
-        $('#sib-label-start, #sib-label-starttime, #sib-label-end, #sib-label-endtime').on('change', reload);
+        $('#sib-interval, #sib-units, #sib-steps, #sib-prices').on('change', function () { reload(); });
+        $root.on('change', '.sib-styler-extra', function () { reload(); });
+        // text an add-on put here and the four labels follow the typing
+        $root.on('input', '.sib-styler-extra:not([type="checkbox"])', reloadSoon);
+        $('#sib-label-start, #sib-label-starttime, #sib-label-end, #sib-label-endtime').on('input change', reloadSoon);
 
         // preview width
         $root.on('click', '.sib-device-toggle button', function () {
             $(this).addClass('is-on').siblings().removeClass('is-on');
             $frame.css('width', $(this).data('width') + 'px');
         });
+
+        // a colour, radius or style changed while the frame was loading went to the page it
+        // replaced: give the loaded page the values on the screen now
+        $frame.on('load', pushVars);
 
         // frame height follows the content
         window.addEventListener('message', function (e) {
@@ -148,13 +167,19 @@
             $('#sib-steps').prop('checked', true);
             $('#sib-prices').prop('checked', false);
             $('#sib-label-start, #sib-label-starttime, #sib-label-end, #sib-label-endtime').val('');
+            // the options an add-on put here go back to their own defaults
+            $root.find('.sib-styler-extra').each(function () {
+                var def = $(this).attr('data-default');
+                if (def === undefined) return;
+                if (this.type === 'checkbox') { this.checked = def !== '' && def !== '0'; } else { $(this).val(def).trigger('input'); }
+            });
             syncCards();
             reload();
         });
 
         syncCards();
         setColor(val().color);
-        $frame.attr('src', previewUrl());
+        reload(0);
     });
 
 })(jQuery);

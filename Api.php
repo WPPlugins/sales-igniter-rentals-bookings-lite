@@ -227,6 +227,39 @@ final class Api {
     }
 
     /**
+     * The closed-day rows a product follows, as the store saved them, before their repeats
+     * are expanded: the product's own table when it has one (it replaces the store's), else
+     * the store's, after `sibooking_closed_day_rows`. Each row: from, to ("Y-m-d H:i:s"),
+     * repeats (none | weekly | monthly | yearly), applies_to (both | start | end | stays; a row
+     * without one is both), optional reason, and any column an add-on adds to the tables.
+     *
+     * @since api 1 (Lite 1.0.33)
+     * @param int $productId a product (a variation answers for its parent)
+     * @return array<int, array>
+     */
+    public static function closedDayRules( $productId ) {
+        $rows = ( new Model\DisabledDates() )->closedDayRules( PricingSubject::of( (int) $productId ) );
+        return is_array( $rows ) ? array_values( array_filter( $rows, 'is_array' ) ) : [];
+    }
+
+    /**
+     * The dated occurrences of one closed-day row (closedDayRules()) as the calendar has them,
+     * from a year back to two years ahead: [ {from, to} ], "Y-m-d" for a whole day, else
+     * "Y-m-d H:i:s" bounds, each with the row's reason when it has one.
+     *
+     * @since api 1 (Lite 1.0.33)
+     * @param array $row a closed-day row: from, to, repeats, optional week_month and reason
+     * @return array<int, array{from: string, to: string, reason?: string}>
+     */
+    public static function closedDayOccurrences( array $row ) {
+        if ( empty( $row['from'] ) ) {
+            return [];
+        }
+        $row += [ 'to' => $row['from'], 'repeats' => 'none' ];
+        return array_values( ( new Model\DisabledDates() )->calculateRepeatDates( $row, true ) );
+    }
+
+    /**
      * One page of the rentable products a report lists (a variable product's stock-managed
      * variations right after it), see Model\DailyAvailability::products().
      *

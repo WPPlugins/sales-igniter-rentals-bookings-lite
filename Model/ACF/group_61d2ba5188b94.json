@@ -21,6 +21,56 @@
             "endpoint": 0
         },
         {
+            "key": "field_6939f0ad40101",
+            "label": "Fold long price tables",
+            "name": "sibooking_price_table_fold",
+            "aria-label": "",
+            "type": "true_false",
+            "instructions": "On: a product page price table longer than the number below shows its first rows, then a \"Show all N prices\" button that opens the rest. The best-value price always stays in view. Off: every row shows.",
+            "required": 0,
+            "conditional_logic": 0,
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "message": "",
+            "default_value": 1,
+            "ui": 1,
+            "ui_on_text": "",
+            "ui_off_text": ""
+        },
+        {
+            "key": "field_6939f0ad40102",
+            "label": "Rows shown first",
+            "name": "sibooking_price_table_fold_after",
+            "aria-label": "",
+            "type": "number",
+            "instructions": "From 1 to 20. The rest open with the \"Show all N prices\" button. A table with this many rows or fewer always shows whole.",
+            "required": 0,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_6939f0ad40101",
+                        "operator": "==",
+                        "value": "1"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "default_value": 4,
+            "min": 1,
+            "max": 20,
+            "placeholder": "",
+            "step": 1,
+            "prepend": "",
+            "append": ""
+        },
+        {
             "key": "field_68f6a00000032",
             "label": "Also charge the return day",
             "name": "sibooking_charge_return_day_default",
@@ -2275,5 +2325,5 @@
     "description": "",
     "show_in_rest": 0,
     "private": true,
-    "modified": 1791525067
+    "modified": 1796915066
 }

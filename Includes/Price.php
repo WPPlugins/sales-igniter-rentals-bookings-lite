@@ -151,6 +151,28 @@ class Price {
     const SHOWN_CALENDAR    = 'calendar';    // the date picker's price under each day
     const SHOWN_PURCHASE    = 'purchase';    // the Buy view's price of a rent-or-buy product
 
+    /** The pricing card's rates table shows this many rows, then "Show all N prices": the default of the store's setting. */
+    const FOLD_AFTER = 4;
+
+    /** Store settings (Rentals > Settings > Pricing): fold long price tables, and after how many rows. */
+    const FOLD_OPTION       = 'sibooking_price_table_fold';
+    const FOLD_AFTER_OPTION = 'sibooking_price_table_fold_after';
+
+    /**
+     * How many rows a long rates table shows before "Show all N prices": the store's number
+     * (1 to 20; FOLD_AFTER when never saved), or 0 when the store turned the fold off.
+     *
+     * @return int
+     */
+    public static function foldAfter() {
+        $on = \Sibooking\Model\Config::option(self::FOLD_OPTION);
+        if (null !== $on && '' !== $on && !$on) {
+            return 0;
+        }
+        $n = (int) \Sibooking\Model\Config::option(self::FOLD_AFTER_OPTION);
+        return $n >= 1 ? min(20, $n) : self::FOLD_AFTER;
+    }
+
     /**
      * Whether a rental product's price may be shown in one place on the storefront. True
      * unless a plugin answers false; then that output shows no amount (an empty headline,
@@ -1177,14 +1199,16 @@ class Price {
     /**
      * The tags the pricing card may contain when it is printed: WordPress's post tags
      * (the shop's own custom price HTML is already limited to those), plus the Rates
-     * toggle with its chevron icon and <bdi>, which wc_price() wraps every amount in.
+     * toggle with its chevron icon, the "Show all N prices" button under a long table
+     * and <bdi>, which wc_price() wraps every amount in.
      *
      * @return array<string, array<string, bool>>
      */
     public static function cardAllowedHtml() {
         $tags = wp_kses_allowed_html('post');
         $tags['bdi'] = [];
-        $tags['button'] = array_merge(isset($tags['button']) ? $tags['button'] : [], ['type' => true, 'class' => true, 'aria-expanded' => true, 'aria-controls' => true]);
+        $tags['button'] = array_merge(isset($tags['button']) ? $tags['button'] : [], ['type' => true, 'class' => true, 'aria-expanded' => true, 'aria-controls' => true, 'data-more' => true, 'data-less' => true]);
+        $tags['table'] = array_merge(isset($tags['table']) ? $tags['table'] : [], ['id' => true, 'class' => true]);
         $tags['svg'] = ['viewbox' => true, 'width' => true, 'height' => true, 'class' => true, 'aria-hidden' => true, 'focusable' => true, 'fill' => true, 'stroke' => true];
         $tags['path'] = ['d' => true, 'fill' => true, 'stroke' => true, 'stroke-width' => true, 'stroke-linecap' => true, 'stroke-linejoin' => true];
         return $tags;
@@ -1194,12 +1218,18 @@ class Price {
      * Markup of the pricing card:
      *
      *   <div class="sib-pricing sib-style-airy" data-open="auto">
-     *     <div class="sib-pricing-head">From <b>$50</b> / day · [n available] · [sub-line] · Rates ▾</div>
+     *     <div class="sib-pricing-head">From <b>$50</b> / day · [n available] · [sub-line] · [Rates ▾]</div>
      *     <table class="sib-rates">period | price | per-day equivalent or "then $20 / extra day"</table>
+     *     [<button class="sib-rates-more">Show all 7 prices</button>]
      *   </div>
      *
-     * data-open: "true" / "false", or "auto" = open on wide screens, folded under 640px
-     * (sibookingCalendarUi.js turns auto into an explicit value on load).
+     * data-open: "auto" = the product page's card: the table shows on every width, with no
+     * Rates toggle; "false" / "true" = a card that starts folded / open behind the Rates
+     * toggle (the loop cards of the shop grids start folded).
+     * A table of more than foldAfter() rows (the store's setting, 4 by default; $card['fold_after']
+     * overrides it, 0 = never fold) shows its first rows, then a "Show all N prices" button
+     * (aria-expanded, aria-controls) that shows the rest and folds them back (2026-12-10;
+     * sibooking-pricing-card.js). It replaces the old fold of the whole table on phones.
      */
     public static function renderCard(array $card) {
         $cls = 'sib-pricing sib-style-' . sanitize_html_class($card['style'] ?? 'airy') . (!empty($card['loop']) ? ' sib-pricing--loop' : '');
@@ -1236,7 +1266,11 @@ class Price {
                 $h .= '<span class="sib-pricing-sub sib-pricing-note">' . wp_kses_post($note) . '</span>';
             }
         }
-        $h .= '<button type="button" class="sib-pricing-toggle" aria-expanded="true">' . esc_html__('Rates', 'sales-igniter-rentals-bookings-lite') . '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>';
+        // the Rates toggle only on a card that can start folded: the product page's card always
+        // shows its table (its long tables fold after the store's foldAfter() rows instead)
+        if (($card['open'] ?? 'auto') !== 'auto') {
+            $h .= '<button type="button" class="sib-pricing-toggle" aria-expanded="' . (($card['open'] ?? '') === 'false' ? 'false' : 'true') . '">' . esc_html__('Rates', 'sales-igniter-rentals-bookings-lite') . '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>';
+        }
         $h .= '</div>';
         $hasAddon = false;
         foreach ($card['rows'] as $r) {
@@ -1279,20 +1313,44 @@ class Price {
             $perHead = __('Per hour', 'sales-igniter-rentals-bookings-lite');
         }
         $priceHead = $person ? __('Per person', 'sales-igniter-rentals-bookings-lite') : __('Price', 'sales-igniter-rentals-bookings-lite');
-        $h .= '<table class="sib-rates' . ($showPer ? '' : ' sib-rates--two') . '"><thead><tr><th>' . esc_html__('Period', 'sales-igniter-rentals-bookings-lite') . '</th><th>' . esc_html($priceHead) . '</th>' . ($showPer ? '<th>' . esc_html($perHead) . '</th>' : '') . '</tr></thead><tbody>';
+        // the fold: rows after the first foldAt (rates, then the fees) wait behind "Show all N prices";
+        // the best-value rate always stays in view (as Shopify keeps the length the dates fall in)
+        $extraRows = (!empty($card['extra_rows']) && is_array($card['extra_rows'])) ? $card['extra_rows'] : [];
+        $rowCount  = count($card['rows']) + count($extraRows);
+        $foldAt    = isset($card['fold_after']) ? max(0, (int) $card['fold_after']) : self::foldAfter();
+        $bestLate  = 0;
+        foreach (array_values($card['rows']) as $pos => $r) {
+            if ($pos >= $foldAt && !empty($r['best'])) {
+                $bestLate++;
+            }
+        }
+        $folded    = $foldAt > 0 && $rowCount - $foldAt - $bestLate > 0;
+        $tableId   = $folded ? wp_unique_id('sib-rates-') : '';
+        $rowIndex  = 0;
+        $h .= '<table class="sib-rates' . ($showPer ? '' : ' sib-rates--two') . ($folded ? ' sib-rates--folded' : '') . '"' . ($folded ? ' id="' . esc_attr($tableId) . '"' : '') . '><thead><tr><th>' . esc_html__('Period', 'sales-igniter-rentals-bookings-lite') . '</th><th>' . esc_html($priceHead) . '</th>' . ($showPer ? '<th>' . esc_html($perHead) . '</th>' : '') . '</tr></thead><tbody>';
         foreach ($card['rows'] as $i => $r) {
-            $h .= '<tr' . (!empty($r['best']) ? ' class="best"' : '') . '><td>' . esc_html($r['label']) . '</td><td>' . wc_price($r['price']) . '</td>' . ($showPer ? '<td class="per">' . wp_kses_post($pers[$i]) . '</td>' : '') . '</tr>';
+            $pos    = $rowIndex++;
+            $rowCls = trim((!empty($r['best']) ? 'best' : '') . ($folded && $pos >= $foldAt && empty($r['best']) ? ' sib-more' : ''));
+            $h .= '<tr' . ('' !== $rowCls ? ' class="' . esc_attr($rowCls) . '"' : '') . '><td>' . esc_html($r['label']) . '</td><td>' . wc_price($r['price']) . '</td>' . ($showPer ? '<td class="per">' . wp_kses_post($pers[$i]) . '</td>' : '') . '</tr>';
         }
         // fees on top of the rates (the add-on's extra guest, pet, child price): label | price | how it is charged
-        if (!empty($card['extra_rows']) && is_array($card['extra_rows'])) {
-            foreach ($card['extra_rows'] as $r) {
+        if ($extraRows) {
+            foreach ($extraRows as $r) {
                 $price = (isset($r['price']) && null !== $r['price'] && '' !== $r['price']) ? wc_price($r['price']) : '';
                 // "per night" / "per stay" with the price: the third column is the rates' per-day figure
                 $per   = (string) ($r['per'] ?? '');
-                $h .= '<tr class="sib-rates-extra"><td>' . esc_html((string) ($r['label'] ?? '')) . '</td><td>' . $price . ('' !== $per ? ' <span class="sib-rates-per">' . esc_html($per) . '</span>' : '') . '</td>' . ($showPer ? '<td class="per"></td>' : '') . '</tr>';
+                $pos = $rowIndex++;
+                $h .= '<tr class="sib-rates-extra' . ($folded && $pos >= $foldAt ? ' sib-more' : '') . '"><td>' . esc_html((string) ($r['label'] ?? '')) . '</td><td>' . $price . ('' !== $per ? ' <span class="sib-rates-per">' . esc_html($per) . '</span>' : '') . '</td>' . ($showPer ? '<td class="per"></td>' : '') . '</tr>';
             }
         }
-        $h .= '</tbody></table></div>';
+        $h .= '</tbody></table>';
+        if ($folded) {
+            /* translators: %d: how many prices the rates table lists (more than the store shows before the button) */
+            $more = sprintf(_n('Show all %d price', 'Show all %d prices', $rowCount, 'sales-igniter-rentals-bookings-lite'), $rowCount);
+            $less = __('Show fewer prices', 'sales-igniter-rentals-bookings-lite');
+            $h .= '<button type="button" class="sib-rates-more" aria-expanded="false" aria-controls="' . esc_attr($tableId) . '" data-more="' . esc_attr($more) . '" data-less="' . esc_attr($less) . '">' . esc_html($more) . '</button>';
+        }
+        $h .= '</div>';
         return $h;
     }
 

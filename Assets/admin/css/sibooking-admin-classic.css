@@ -55,8 +55,14 @@ table.sib-grid .sib-rowmenu button{border:0;background:transparent;cursor:pointe
 .sib-sub{display:block;font-size:12px;color:#646970}
 .sib-popover{position:absolute;z-index:100000;background:#fff;border:1px solid #c3c4c7;box-shadow:0 2px 6px rgba(0,0,0,.15);max-width:90vw}
 .sib-popover header{display:flex;gap:8px;padding:8px 12px;border-bottom:1px solid #dcdcde;font-weight:600}
-.sib-popover header span{margin-inline-start:auto;font-weight:400;color:#646970}
+.sib-popover header>span{margin-inline-start:auto;font-weight:400;color:#646970}
 .sib-popover header .sib-x{border:0;background:transparent;cursor:pointer;font-size:16px}
+.sib-popover header.sib-cal-pop-head{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px 10px}
+.sib-popover header.sib-cal-pop-head .sib-pop-title b{display:block}
+.sib-popover header.sib-cal-pop-head .sib-pop-sub{display:block;font-weight:400;font-size:11px;color:#646970}
+.sib-popover header.sib-cal-pop-head .sib-pop-tabs[hidden]{display:none}
+.sib-popover .sib-pop-seg button{min-height:24px;padding:0 8px;font-size:12px;line-height:1.8}
+.sib-popover .sib-pop-table{overflow-x:auto}
 .sib-popover table{border-collapse:collapse;width:100%}
 .sib-popover th,.sib-popover td{padding:6px 12px;border-bottom:1px solid #dcdcde;text-align:start;font-size:12px}
 .sib-popover>div{max-height:60vh;overflow:auto}
@@ -85,16 +91,20 @@ table.sib-grid .sib-rowmenu button{border:0;background:transparent;cursor:pointe
 .sib-ics-status:empty{display:none}
 .sib-ics-steps{margin:0 0 8px;padding:0;list-style:none}
 .sib-dialog-foot{display:flex;justify-content:flex-end;padding:10px 12px;border-block-start:1px solid #dcdcde;background:#f6f7f7}
+.sib-view-counts .fc-daygrid-day.sib-cal-clickable{cursor:pointer}
+.sib-view-counts .fc-daygrid-day.sib-cal-clickable:hover{background:#f6f7f7}
 .sib-cal-counts{display:flex;flex-direction:column;gap:2px;padding:0 4px 4px}
-.sib-cal-counts .sib-m{display:inline-flex;gap:3px;align-items:center;border:0;background:#f0f0f1;padding:1px 6px;font-size:11px;cursor:pointer;width:fit-content}
-.sib-cal-counts .sib-m.sib-out{background:#e7f2fb}
+.sib-cal-counts .sib-m{display:inline-flex;gap:3px;align-items:center;border:1px solid #dcdcde;border-radius:3px;background:#f0f0f1;padding:1px 6px;font-size:11px;cursor:pointer;width:fit-content}
+.sib-cal-counts .sib-m:hover{border-color:#2271b1}
+.sib-cal-counts .sib-m:focus-visible{outline:2px solid #2271b1;outline-offset:1px}
+.sib-cal-counts .sib-m.sib-out{background:#e7f2fb;border-color:#9ec5e6}
 .sib-cal-key{display:inline-block;padding:1px 5px;background:#f0f0f1;font-size:11px;margin-inline-end:4px}
 #filterhideshow{display:none}
 
 /* Phones (W-19): the primary column's line (product, state, dates), count-only calendar chips */
 .sib-phone-line{display:none}
 @media screen and (max-width:782px){.sib-phone-line{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-block:4px 2px;font-size:12px}}
-@media screen and (max-width:600px){.sib-cal-counts .sib-m .sib-w{display:none}}
+@media screen and (max-width:600px){.sib-cal-counts .sib-m .sib-w{display:none}.sib-popover header.sib-cal-pop-head{grid-template-columns:minmax(0,1fr) auto}.sib-popover header.sib-cal-pop-head .sib-pop-tabs{grid-column:1/-1;grid-row:2}.sib-popover header.sib-cal-pop-head .sib-x{grid-column:2;grid-row:1}}
 
 /* Phones: the modern look's panel holds these. Here a long option, a row of buttons or a wide table
    scrolled the whole page sideways, so each stays inside the screen or scrolls on its own. */

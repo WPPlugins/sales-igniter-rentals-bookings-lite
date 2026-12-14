@@ -160,6 +160,7 @@ class ComposerStaticInitbf19b7fa29a9ed7d851d60c7667acd6a
         'Sibooking\\Model\\Kits\\Report' => __DIR__ . '/../..' . '/Model/Kits/Report.php',
         'Sibooking\\Model\\Kits\\Runtime' => __DIR__ . '/../..' . '/Model/Kits/Runtime.php',
         'Sibooking\\Model\\Kits\\Schema' => __DIR__ . '/../..' . '/Model/Kits/Schema.php',
+        'Sibooking\\Model\\Kits\\ThemeStyle' => __DIR__ . '/../..' . '/Model/Kits/ThemeStyle.php',
         'Sibooking\\Model\\Kits\\Tracker' => __DIR__ . '/../..' . '/Model/Kits/Tracker.php',
         'Sibooking\\Model\\Log' => __DIR__ . '/../..' . '/Model/Log.php',
         'Sibooking\\Model\\Mcp\\LocationsAdapter' => __DIR__ . '/../..' . '/Model/Mcp/LocationsAdapter.php',

@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *   wp sibooking-kit list
  *   wp sibooking-kit validate <zip|folder>
  *   wp sibooking-kit install <zip|folder>
- *   wp sibooking-kit import <id|zip|folder> [--steps=presets,content,patterns,homepage,astra,styles,styles_apply] [--front-page] [--shop-name=<name>]
+ *   wp sibooking-kit import <id|zip|folder> [--steps=presets,content,patterns,homepage,astra,styles,styles_apply,theme_style] [--front-page] [--shop-name=<name>]
  *   wp sibooking-kit remove <id>
  *   wp sibooking-kit export --id=<id> [--name=<name>] [--version=<x.y.z>] [--categories=<slugs>] [--products=<ids>]
  *                          [--presets] [--theme] [--images --licence=<note>] [--homepage-page=<id>] [--out=<folder>] [--zip]

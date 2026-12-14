@@ -35,8 +35,16 @@ class Runtime {
 		add_filter( 'rest_request_after_callbacks', [ BlockStyle::class, 'rest_variations' ], 11, 3 );
 		add_action( 'init', [ $this, 'register_template' ], 21 );
 		add_action( 'wp_enqueue_scripts', [ $this, 'font_faces' ], 6 );
+		add_action( 'wp_enqueue_scripts', [ $this, 'theme_style' ], 20 );
+		add_action( 'wp_enqueue_scripts', [ $this, 'dequeue_kit_google_fonts' ], 999 );
 		add_action( 'enqueue_block_assets', [ $this, 'editor_font_faces' ], 11 );
+		add_filter( 'body_class', [ $this, 'body_class' ] );
+		add_filter( 'ocean_display_page_header', [ $this, 'hide_kit_page_title' ] );
+		add_filter( 'generate_show_title', [ $this, 'hide_kit_page_title' ] );
 		add_filter( 'astra_google_fonts_selected', [ $this, 'astra_google_fonts' ], 99 );
+		add_filter( 'kadence_google_fonts_array', [ $this, 'astra_google_fonts' ], 99 );
+		add_filter( 'ocean_google_fonts_array', [ $this, 'astra_google_fonts' ], 99 );
+		add_filter( 'neve_google_fonts_array', [ $this, 'astra_google_fonts' ], 99 );
 	}
 
 	/** The template slug a kit homepage uses on a block theme: the theme's own no-title one when it has it. */
@@ -137,6 +145,45 @@ class Runtime {
 		$this->font_faces();
 	}
 
+	/** Scoped universal kit stylesheet on classic/hybrid themes (not Astra, not block themes). */
+	public function theme_style() {
+		if ( wp_style_is( 'sibooking-kit-theme', 'registered' ) ) {
+			return;
+		}
+		$css = ThemeStyle::css();
+		if ( '' === $css ) {
+			return;
+		}
+		wp_register_style( 'sibooking-kit-theme', false, [], SIBOOKING_VERSION );
+		wp_enqueue_style( 'sibooking-kit-theme' );
+		wp_add_inline_style( 'sibooking-kit-theme', $css );
+	}
+
+	/** Mark singular kit-imported pages so full-width/no-title CSS stays strictly scoped. */
+	public function body_class( $classes ) {
+		if ( ! is_array( $classes ) ) {
+			$classes = [];
+		}
+		if ( self::is_kit_page() && ! in_array( 'sib-kit-page', $classes, true ) ) {
+			$classes[] = 'sib-kit-page';
+		}
+		return $classes;
+	}
+
+	/** Hide theme-rendered page title banners on kit homepages (OceanWP, GeneratePress). */
+	public function hide_kit_page_title( $show ) {
+		return self::is_kit_page() ? false : $show;
+	}
+
+	/** Whether the current singular page was imported from a rental theme kit. */
+	public static function is_kit_page() {
+		if ( ! is_singular( 'page' ) ) {
+			return false;
+		}
+		$pid = (int) get_queried_object_id();
+		return $pid > 0 && '' !== (string) get_post_meta( $pid, Tracker::KIT, true );
+	}
+
 	/** A family a kit serves from this site is never requested from Google as well. */
 	public function astra_google_fonts( $fonts ) {
 		if ( ! is_array( $fonts ) || ! $fonts ) {
@@ -155,5 +202,41 @@ class Runtime {
 			}
 		}
 		return $fonts;
+	}
+
+	/**
+	 * Dequeue any theme Google Fonts stylesheet (e.g. Neve's per-family handles or
+	 * Storefront's unused default Google font) when a kit serves its own fonts locally.
+	 */
+	public function dequeue_kit_google_fonts() {
+		$ours = array_map( 'strtolower', Fonts::installed_families() );
+		if ( ! $ours ) {
+			return;
+		}
+		$wp_styles = wp_styles();
+		if ( ! $wp_styles || empty( $wp_styles->registered ) ) {
+			return;
+		}
+		$classic_active = '' !== ThemeStyle::css();
+		foreach ( (array) $wp_styles->queue as $handle ) {
+			if ( empty( $wp_styles->registered[ $handle ] ) ) {
+				continue;
+			}
+			$src = (string) $wp_styles->registered[ $handle ]->src;
+			if ( false === stripos( $src, 'fonts.googleapis.com' ) ) {
+				continue;
+			}
+			$decoded = strtolower( rawurldecode( str_replace( '+', ' ', $src ) ) );
+			foreach ( $ours as $fam ) {
+				if ( '' !== $fam && false !== strpos( $decoded, $fam ) ) {
+					wp_dequeue_style( $handle );
+					continue 2;
+				}
+			}
+			// Storefront enqueues Source Sans Pro from Google even when overridden by kit fonts.
+			if ( $classic_active && 'storefront-fonts' === $handle ) {
+				wp_dequeue_style( $handle );
+			}
+		}
 	}
 }

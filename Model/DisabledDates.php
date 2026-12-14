@@ -25,6 +25,33 @@ class DisabledDates {
      */
     public function get_disabled_dates_by_product($productid = null,$removeTimesFullDay=true,$type='both') {
 
+        $disabledDates = $this->closedDayRules($productid);
+
+        $disabledDatesReturnArray = [];
+        if(is_array($disabledDates)){
+            foreach($disabledDates as $disabledDate){
+                    // a row saved before "applies to" existed means both ends -- never "stays",
+                    // which only a row that says so is (the night itself cannot be rented)
+                    if((!isset($disabledDate['applies_to']) && $type !== 'stays') || (isset($disabledDate['applies_to']) && $disabledDate['applies_to'] == $type)){
+                        $disabledDatesReturnArray = array_merge($disabledDatesReturnArray, $this->calculateRepeatDates($disabledDate,$removeTimesFullDay));
+                    }
+            }
+        }
+        return $disabledDatesReturnArray;
+
+    }
+
+    /**
+     * The closed-day rows a product follows, as stored and before their repeats are expanded:
+     * the product's own table when it has one, else the store's, after `sibooking_closed_day_rows`.
+     * Each row: from, to, repeats, applies_to (both | start | end | stays; a row without one is
+     * both), optional reason, and any column an add-on adds to the tables.
+     *
+     * @param int|null $productid
+     * @return array|null
+     */
+    public function closedDayRules($productid = null) {
+
         // a product whose switch was never saved follows the store (W-03, Config::useDefault())
         if(\Sibooking\Model\Config::useDefault('use_default_store_closed_days__holidays',$productid)){
             $disabledDates = \Sibooking\Model\Config::option( 'sibooking_store_closed_days_holidays' );
@@ -44,20 +71,7 @@ class DisabledDates {
          *                              applies_to (both | start | end | stays), optional reason
          * @param int|null   $productid
          */
-        $disabledDates = apply_filters( 'sibooking_closed_day_rows', $disabledDates, $productid );
-
-        $disabledDatesReturnArray = [];
-        if(is_array($disabledDates)){
-            foreach($disabledDates as $disabledDate){
-                    // a row saved before "applies to" existed means both ends -- never "stays",
-                    // which only a row that says so is (the night itself cannot be rented)
-                    if((!isset($disabledDate['applies_to']) && $type !== 'stays') || (isset($disabledDate['applies_to']) && $disabledDate['applies_to'] == $type)){
-                        $disabledDatesReturnArray = array_merge($disabledDatesReturnArray, $this->calculateRepeatDates($disabledDate,$removeTimesFullDay));
-                    }
-            }
-        }
-        return $disabledDatesReturnArray;
-
+        return apply_filters( 'sibooking_closed_day_rows', $disabledDates, $productid );
     }
 
     /**

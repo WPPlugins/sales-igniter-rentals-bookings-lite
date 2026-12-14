@@ -562,9 +562,9 @@ class CalendarStyler {
                                     <label for="<?php echo esc_attr( $sibooking_id ) ?>"><?php echo esc_html( $sibooking_def[3] ) ?></label>
                                     <div>
                                         <?php if ( 'flag' === $sibooking_def[1] ) : ?>
-                                        <label class="sib-switch"><input type="checkbox" class="sib-styler-extra" id="<?php echo esc_attr( $sibooking_id ) ?>" name="<?php echo esc_attr( $sibooking_name ) ?>" data-param="<?php echo esc_attr( $sibooking_name ) ?>" value="1" <?php checked( ! empty( $sibooking_value ) ) ?> /><span></span></label>
+                                        <label class="sib-switch"><input type="checkbox" class="sib-styler-extra" id="<?php echo esc_attr( $sibooking_id ) ?>" name="<?php echo esc_attr( $sibooking_name ) ?>" data-param="<?php echo esc_attr( $sibooking_name ) ?>" data-default="<?php echo esc_attr( empty( $sibooking_def[2] ) ? '0' : '1' ) ?>" value="1" <?php checked( ! empty( $sibooking_value ) ) ?> /><span></span></label>
                                         <?php else : ?>
-                                        <input type="text" class="sib-styler-extra regular-text" id="<?php echo esc_attr( $sibooking_id ) ?>" name="<?php echo esc_attr( $sibooking_name ) ?>" data-param="<?php echo esc_attr( $sibooking_name ) ?>" value="<?php echo esc_attr( (string) $sibooking_value ) ?>" />
+                                        <input type="text" class="sib-styler-extra regular-text" id="<?php echo esc_attr( $sibooking_id ) ?>" name="<?php echo esc_attr( $sibooking_name ) ?>" data-param="<?php echo esc_attr( $sibooking_name ) ?>" data-default="<?php echo esc_attr( (string) $sibooking_def[2] ) ?>" value="<?php echo esc_attr( (string) $sibooking_value ) ?>" />
                                         <?php endif ?>
                                         <?php if ( '' !== (string) $sibooking_def[4] ) : ?><span class="description"><?php echo esc_html( $sibooking_def[4] ) ?></span><?php endif ?>
                                     </div>
@@ -793,6 +793,11 @@ body.sib-preview > *:not(#sib-preview-root):not(.flatpickr-calendar) { display: 
 .sib-preview-reserve { display: inline-flex; align-items: center; justify-content: center; height: 46px; padding: 0 28px; border-radius: var(--sib-radius, 10px); background: var(--sib-accent, #0274be); color: #fff; font-weight: 700; border: 0; margin-top: 12px; }
 .sib-summary .sib-preview-reserve { margin-top: 0; height: 40px; }
 .sib-preview-label { font-size: 12px; color: #7d8fa3; margin: 0 0 10px; text-transform: uppercase; letter-spacing: .08em; font-weight: 700; }
+/* the popup picker shows its panel open, in the flow under its field: every setting of the
+   calendar is inside it, and a floating card or a phone's bottom sheet would not fit the frame */
+body.sib-preview .sib-cal--popup.is-open .sib-panel { position: relative; inset: auto; width: min(480px, 100%); max-height: none; overflow: visible; margin-top: 8px; border-radius: calc(var(--sib-radius) + 6px); }
+body.sib-preview .sib-cal--popup.is-open .sib-backdrop { display: none; }
+body.sib-preview.sib-panel-open { overflow: visible; }
 CSS;
     }
 
@@ -807,23 +812,35 @@ window.addEventListener('message', function (e) {
     if (e.data.radius !== undefined) r.setProperty('--sib-radius', e.data.radius + 'px');
     if (e.data.stock) {
         // the stock tokens live on .sib-cal/.sib-fp/.sib-pricing in the stylesheet, so an
-        // inline :root property would lose on specificity: write a rule on the same selector
+        // inline :root property would lose on specificity: write a rule on the same selector,
+        // one step stronger, since the stylesheet comes after this rule (in the footer)
         var st = document.getElementById('sib-preview-stock') || document.head.appendChild(Object.assign(document.createElement('style'), { id: 'sib-preview-stock' }));
         var body = '';
         for (var k in e.data.stock) { if (/^#[0-9a-f]{6}$/i.test(e.data.stock[k])) body += k + ':' + e.data.stock[k] + ';'; }
-        st.textContent = '.sib-cal,.sib-fp,.sib-pricing{' + body + '}';
+        st.textContent = 'html .sib-cal,html .sib-fp,html .sib-pricing{' + body + '}';
     }
     if (e.data.style) {
-        var cal = document.querySelector('.sib-cal');
-        if (cal) { cal.className = cal.className.replace(/\bsib-style-[a-z]+\b/, 'sib-style-' + e.data.style); }
+        // the calendar and the pricing card above it both carry the style
+        document.querySelectorAll('.sib-cal, .sib-pricing').forEach(function (el) {
+            el.className = el.className.replace(/\bsib-style-[a-z]+\b/, 'sib-style-' + e.data.style);
+        });
     }
+});
+// the popup picker opens its panel: the calendar these settings style is inside it
+window.addEventListener('load', function () {
+    setTimeout(function () {
+        var cal = document.querySelector('.sib-cal--popup:not(.is-open)');
+        var trigger = cal && cal.querySelector('.sib-trigger');
+        if (trigger) { trigger.click(); }
+    }, 0);
 });
 // report the calendar's own height so the frame fits -- never the document's,
 // which follows the frame height and would grow without end
 var sibLast = 0;
 function sibReport() {
     var root = document.getElementById('sib-preview-root');
-    var h = root ? Math.ceil(root.getBoundingClientRect().height) + 36 : 0;
+    // its bottom edge, not its height: the admin bar's margin on <html> sits above it
+    var h = root ? Math.ceil(root.getBoundingClientRect().bottom + window.scrollY) + 18 : 0;
     if (h && Math.abs(h - sibLast) > 4) { sibLast = h; parent.postMessage({ type: 'sib-preview-height', height: h }, '*'); }
 }
 window.addEventListener('load', function () { sibReport(); setInterval(sibReport, 500); });

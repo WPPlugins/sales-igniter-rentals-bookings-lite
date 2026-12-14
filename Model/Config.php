@@ -20,7 +20,8 @@ namespace Sibooking\Model;
  * - values are formatted like ACF's own format_value(): true_false as bool, an empty
  *   repeater as false, date / time pickers in their return_format, ids as ints.
  * The definitions come from this plugin's Model/ACF/*.json, plus any group an add-on
- * hands in on `sibooking_config_field_groups`. ConfigTest compares raw() with get_field()
+ * hands in on `sibooking_config_field_groups` (a field there whose `parent` is a field key is a
+ * column that add-on adds to that repeater, addSubField()). ConfigTest compares raw() with get_field()
  * for every field of the product group, fresh and saved, and for the stored settings.
  *
  * Stage 2 (once ConfigTest has held for a release): raw() always, SCF only as the
@@ -633,18 +634,64 @@ final class Config {
         if ( is_array( $more ) ) {
             $groups = array_merge( $groups, $more );
         }
+        $subs = [];
         foreach ( $groups as $group ) {
             if ( ! is_array( $group ) ) {
                 continue;
             }
             $kind = false !== strpos( wp_json_encode( $group['location'] ?? [] ), 'options_page' ) ? 'option' : 'post';
             foreach ( (array) ( $group['fields'] ?? [] ) as $f ) {
+                if ( ! empty( $f['parent'] ) && 0 === strpos( (string) $f['parent'], 'field_' ) ) {
+                    $subs[] = $f; // a column an add-on adds to one of these repeaters (below)
+                    continue;
+                }
                 if ( ! empty( $f['key'] ) ) {
                     self::$byKey[ $f['key'] ] = $f;
                 }
                 if ( ! empty( $f['name'] ) && ! isset( self::$defs[ $kind ][ $f['name'] ] ) ) {
                     self::$defs[ $kind ][ $f['name'] ] = $f;
                 }
+            }
+        }
+        foreach ( $subs as $sub ) {
+            self::addSubField( $sub );
+        }
+    }
+
+    /**
+     * A sub field an add-on registers into a repeater or group of these groups (`parent` =
+     * that field's key, `_sib_after` = the key of the sub field it follows, the last place
+     * without one), so raw() reads its column as get_field() does (since Lite 1.0.33; Regular's
+     * "Charge for this day" on the closed-days rows). Top-level fields only.
+     *
+     * @param array $sub
+     */
+    private static function addSubField( array $sub ) {
+        $parent = (string) $sub['parent'];
+        if ( ! isset( self::$byKey[ $parent ] ) || empty( $sub['key'] ) || empty( $sub['name'] ) ) {
+            return;
+        }
+        $def    = self::$byKey[ $parent ];
+        $fields = [];
+        $placed = false;
+        foreach ( (array) ( $def['sub_fields'] ?? [] ) as $f ) {
+            if ( ( $f['key'] ?? '' ) === $sub['key'] ) {
+                return; // already there
+            }
+            $fields[] = $f;
+            if ( ! $placed && isset( $sub['_sib_after'] ) && ( $f['key'] ?? '' ) === $sub['_sib_after'] ) {
+                $fields[] = $sub;
+                $placed   = true;
+            }
+        }
+        if ( ! $placed ) {
+            $fields[] = $sub;
+        }
+        $def['sub_fields']      = $fields;
+        self::$byKey[ $parent ] = $def;
+        foreach ( [ 'post', 'option' ] as $kind ) {
+            if ( isset( self::$defs[ $kind ][ $def['name'] ] ) && ( self::$defs[ $kind ][ $def['name'] ]['key'] ?? '' ) === $parent ) {
+                self::$defs[ $kind ][ $def['name'] ] = $def;
             }
         }
     }

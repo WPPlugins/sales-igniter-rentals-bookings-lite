@@ -14,12 +14,9 @@
 	window.sibAdmin = window.sibAdmin || {};
 
 	/* ------------------------------------------------------------------ popover */
-	function closePopover() {
-		$('.sib-popover').remove();
-	}
-	function openPopover(anchor, html) {
-		closePopover();
-		var pop = $('<div class="sib-popover" role="dialog"></div>').html(html).appendTo('body');
+	var popoverAnchor = null;
+	function positionPopover(pop, anchor) {
+		if (!pop || !pop.length || !anchor || typeof anchor.getBoundingClientRect !== 'function') { return; }
 		// centred under the clicked cell (above it when there is no room below), kept inside the viewport
 		var rect = anchor.getBoundingClientRect();
 		var w = pop.outerWidth(), h = pop.outerHeight();
@@ -29,19 +26,34 @@
 		var top = rect.bottom + 6;
 		if (top + h > vh - 12 && rect.top - h - 6 > 12) { top = rect.top - h - 6; }
 		pop.css({ top: (window.scrollY + top) + 'px', left: (window.scrollX + left) + 'px' });
-		pop.find('.sib-x').on('click', closePopover);
+	}
+	function closePopover(restoreFocus) {
+		var anchor = popoverAnchor;
+		popoverAnchor = null;
+		$('.sib-popover').remove();
+		if (restoreFocus && anchor && document.body && document.body.contains(anchor) && typeof anchor.focus === 'function') {
+			anchor.focus();
+		}
+	}
+	function openPopover(anchor, html, focusReturn) {
+		closePopover(false);
+		popoverAnchor = focusReturn || anchor || null;
+		var pop = $('<div class="sib-popover" role="dialog"></div>').html(html).appendTo('body');
+		positionPopover(pop, anchor);
+		pop.find('.sib-x').on('click', function () { closePopover(true); });
 		return pop;
 	}
 	$(document).on('click', function (e) {
 		if (!$(e.target).closest('.sib-popover, [data-sib-popover-anchor]').length) {
-			closePopover();
+			closePopover(false);
 		}
 	});
 	$(document).on('keydown', function (e) {
-		if (e.key === 'Escape') { closePopover(); }
+		if (e.key === 'Escape' && $('.sib-popover').length) { closePopover(true); }
 	});
 	window.sibAdmin.openPopover = openPopover;
 	window.sibAdmin.closePopover = closePopover;
+	window.sibAdmin.positionPopover = positionPopover;
 	window.sibAdmin.esc = function (s) {
 		return $('<div>').text(s == null ? '' : String(s)).html();
 	};

@@ -285,7 +285,8 @@ final class Unified {
      * The booking bar's rate lines for one unit from the engine's answer (unified pricing):
      * every per-unit line with its own text, so the lines add up to the engine's unit price
      * (Ajax\Price::breakdown() adds the catch-all line for whatever `sibooking_calculated_price`
-     * changed). Each is {label, amount, amount_html, kind: rate | discount | adjustment, code}.
+     * changed). Each is {label, amount, amount_html, kind: rate | discount | adjustment | info, code}; an
+     * `info` line (the engine's kind info, amount 0) has no amount_html: its text says it all.
      *
      * @param PriceResult $r
      * @param int         $productId
@@ -313,6 +314,12 @@ final class Unified {
              */
             $label = (string) apply_filters( 'sibooking_price_line_label', self::unitLabel( $l, $productId, $i === $upTo ), $l->toArray(), (int) $productId );
             $row   = $line( $label, $amount, $kind );
+            if ( 'info' === $l->kind ) {
+                // a line that says something about the price and charges nothing (engine 1.20.0:
+                // closed days not charged): its text only, no amount
+                $row['kind']        = 'info';
+                $row['amount_html'] = '';
+            }
             $row['code'] = $l->code;
             $out[] = $row;
         }

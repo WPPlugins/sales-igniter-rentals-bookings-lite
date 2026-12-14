@@ -25,9 +25,12 @@ $sibooking_booking_data['i18n'] = [
     'resetAsk'   => __( 'Make a new ICS feed link? The current link stops working: calendars subscribed to it stop updating until they are given the new one.', 'sales-igniter-rentals-bookings-lite' ),
     'manual'     => __( 'Manual booking', 'sales-igniter-rentals-bookings-lite' ),
     'due'        => __( 'due', 'sales-igniter-rentals-bookings-lite' ),
-    'close'      => __( 'Close', 'sales-igniter-rentals-bookings-lite' ),
-    'outLabel'   => __( 'Out', 'sales-igniter-rentals-bookings-lite' ),
-    'inLabel'    => __( 'In', 'sales-igniter-rentals-bookings-lite' ),
+    'close'        => __( 'Close', 'sales-igniter-rentals-bookings-lite' ),
+    'allLabel'     => __( 'All', 'sales-igniter-rentals-bookings-lite' ),
+    'outLabel'     => __( 'Out', 'sales-igniter-rentals-bookings-lite' ),
+    'inLabel'      => __( 'In', 'sales-igniter-rentals-bookings-lite' ),
+    'filterOrders' => __( 'Filter orders', 'sales-igniter-rentals-bookings-lite' ),
+    'showAllDay'   => __( 'Show all orders', 'sales-igniter-rentals-bookings-lite' ),
 ];
 // the booking states that mark the calendar (another plugin's): key, label, glyph, class
 $sibooking_booking_data['marks'] = [];
@@ -125,7 +128,7 @@ $sibooking_ics_reset = \Sibooking\Includes\CsvIcsExport::can_reset();
                 <?php foreach ( $sibooking_booking_data['marks'] as $sibooking_mark ) : ?>
                 <span id="sib-cal-key-<?php echo esc_attr( $sibooking_mark['key'] ); ?>" data-sib-mark="<?php echo esc_attr( $sibooking_mark['key'] ); ?>" style="display:none"><span class="sib-cal-key <?php echo esc_attr( $sibooking_mark['css'] ); ?>"><?php echo esc_html( trim( $sibooking_mark['symbol'] . ' ' . $sibooking_mark['label'] ) ); ?></span> <?php echo esc_html( $sibooking_mark['word'] ); ?></span>
                 <?php endforeach; ?>
-                <span><?php esc_html_e('Click a day to list the orders','sales-igniter-rentals-bookings-lite') ?></span>
+                <span><?php esc_html_e('Click Out, In, or a day to list orders','sales-igniter-rentals-bookings-lite') ?></span>
             </div>
         </div>
     </div>

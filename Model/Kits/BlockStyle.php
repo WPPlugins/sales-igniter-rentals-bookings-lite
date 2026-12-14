@@ -86,14 +86,30 @@ class BlockStyle {
 			'border-light'       => 'line',
 			'border-dark'        => 'dark',
 		],
+		'frost'            => [
+			'base'      => 'surface',
+			'contrast'  => 'ink',
+			'primary'   => 'primary',
+			'secondary' => 'primary_dark',
+			'neutral'   => 'ground',
+		],
+		'twentytwentythree' => [
+			'base'       => 'surface',
+			'contrast'   => 'ink',
+			'primary'    => 'primary',
+			'secondary'  => 'primary_dark',
+			'tertiary'   => 'ground',
+		],
 	];
 
 	/** Font family slug → role, per theme; unknown themes: the first family is the body. */
 	const THEME_FONTS = [
-		'twentytwentyfive' => [ 'manrope' => 'body' ],
-		'twentytwentyfour' => [ 'body' => 'body', 'heading' => 'heading' ],
-		'spectra-one'      => [ 'inter' => 'body' ],
-		'ollie'            => [ 'primary' => 'body' ],
+		'twentytwentyfive'  => [ 'manrope' => 'body' ],
+		'twentytwentyfour'  => [ 'body' => 'body', 'heading' => 'heading' ],
+		'twentytwentythree' => [ 'dm-sans' => 'body', 'ibm-plex-mono' => 'heading' ],
+		'spectra-one'       => [ 'inter' => 'body' ],
+		'ollie'             => [ 'primary' => 'body' ],
+		'frost'             => [ 'primary' => 'body' ],
 	];
 
 	/** Font files the export copies: the formats WordPress's Font Library takes. */

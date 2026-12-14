@@ -13,9 +13,9 @@ use Sibooking\Vendor\SalesIgniter\RentalPricing\Core\Json;
  *                length_percent, length_amount,
  *                location_percent, location_amount, minimum, fee, extra_guests, pets,
  *                children, seniors, students, guest_type, infants, route_fee, already_paid,
- *                previous_price, rounding)
+ *                previous_price, rounding, closed_days)
  *  - kind:       rate | season | weekday | length | location | minimum | fee | guest | route |
- *                adjustment | rounding
+ *                adjustment | rounding | info (amount 0, display only: closed_days, R58)
  *  - labelKey:   a translation key, never English; params fill it
  *  - amount:     minor units for the whole line (all units)
  *  - unitAmount: minor units for one unit, for per-unit lines (null for line-level ones)
@@ -24,7 +24,7 @@ use Sibooking\Vendor\SalesIgniter\RentalPricing\Core\Json;
  */
 final class Line
 {
-    public const KINDS = ['rate', 'season', 'weekday', 'length', 'location', 'minimum', 'fee', 'guest', 'route', 'adjustment', 'rounding'];
+    public const KINDS = ['rate', 'season', 'weekday', 'length', 'location', 'minimum', 'fee', 'guest', 'route', 'adjustment', 'rounding', 'info'];
 
     /**
      * @param array<string,mixed> $params

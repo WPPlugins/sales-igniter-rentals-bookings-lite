@@ -35,6 +35,7 @@
 				};
 				this.view = this.storedView();
 				this.counts = {};
+				this.dayReq = 0;
 			}
 
 			init() {
@@ -214,21 +215,36 @@
 
 			clearCounts() {
 				$(el).find('.sib-cal-counts').remove();
+				$(el).find('.fc-daygrid-day.sib-cal-clickable')
+					.removeClass('sib-cal-clickable')
+					.removeAttr('data-sib-popover-anchor')
+					.find('.fc-daygrid-day-number')
+					.removeAttr('tabindex role aria-label');
 			}
 
 			paintDay(cell, ymd) {
 				const $cell = $(cell);
 				$cell.find('.sib-cal-counts').remove();
+				$cell.removeClass('sib-cal-clickable').removeAttr('data-sib-popover-anchor');
+				$cell.find('.fc-daygrid-day-number').removeAttr('tabindex role aria-label');
 				if (this.view !== 'counts' || !ymd) { return; }
 				const c = this.counts[ymd];
 				if (!c || (!c.out && !c.in && !marks.some(m => c[m.key]))) { return; }
+				const summary = this.dayLabel(ymd);
+				const dateTitle = moment(ymd).format('dddd D MMMM YYYY');
+				$cell.addClass('sib-cal-clickable').attr('data-sib-popover-anchor', '');
+				$cell.find('.fc-daygrid-day-number').attr({
+					tabindex: 0,
+					role: 'button',
+					'aria-label': dateTitle + (summary ? ' — ' + summary : '') + (t.showAllDay ? ' (' + t.showAllDay + ')' : '')
+				});
 				const up = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
 				const dn = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>';
 				let html = '<div class="sib-cal-counts">';
-				if (c.out) { html += '<button type="button" class="sib-m sib-out" data-sib-popover-anchor aria-label="' + c.out + ' ' + esc(t.out) + '">' + up + '<span class="sib-w">' + esc(t.outLabel) + '</span> ' + c.out + '</button>'; }
-				if (c.in) { html += '<button type="button" class="sib-m sib-in" data-sib-popover-anchor aria-label="' + c.in + ' ' + esc(t.in) + '">' + dn + '<span class="sib-w">' + esc(t.inLabel) + '</span> ' + c.in + '</button>'; }
+				if (c.out) { html += '<button type="button" class="sib-m sib-out" data-sib-popover-anchor data-sib-dir="out" aria-label="' + c.out + ' ' + esc(t.out) + '">' + up + '<span class="sib-w">' + esc(t.outLabel) + '</span> ' + c.out + '</button>'; }
+				if (c.in) { html += '<button type="button" class="sib-m sib-in" data-sib-popover-anchor data-sib-dir="in" aria-label="' + c.in + ' ' + esc(t.in) + '">' + dn + '<span class="sib-w">' + esc(t.inLabel) + '</span> ' + c.in + '</button>'; }
 				marks.forEach(m => {
-					if (c[m.key]) { html += '<button type="button" class="sib-m ' + esc(m.css) + '" data-sib-popover-anchor aria-label="' + c[m.key] + ' ' + esc(m.word) + '">' + (m.symbol ? esc(m.symbol) + ' ' : '') + '<span class="sib-w">' + esc(m.label) + '</span> ' + c[m.key] + '</button>'; }
+					if (c[m.key]) { html += '<button type="button" class="sib-m ' + esc(m.css) + '" data-sib-popover-anchor data-sib-dir="' + esc(m.key) + '" aria-label="' + c[m.key] + ' ' + esc(m.word) + '">' + (m.symbol ? esc(m.symbol) + ' ' : '') + '<span class="sib-w">' + esc(m.label) + '</span> ' + c[m.key] + '</button>'; }
 				});
 				html += '</div>';
 				$cell.find('.fc-daygrid-day-frame').append(html);
@@ -240,32 +256,119 @@
 				$('#sib-cal-count').text(out + ' ' + t.out + ' · ' + inn + ' ' + t.in);
 			}
 
-			showDay(anchor, ymd) {
+			filterRows(rows, filter) {
+				if (!filter || filter === 'all') { return rows; }
+				if (filter === 'out') { return rows.filter(r => (r.is_out !== undefined ? Boolean(r.is_out) : r.dir === 'out')); }
+				if (filter === 'in') { return rows.filter(r => (r.is_in !== undefined ? Boolean(r.is_in) : r.dir === 'in')); }
+				return rows.filter(r => r.dir === filter);
+			}
+
+			popoverTabs(rows) {
+				const cats = [];
+				const outCount = this.filterRows(rows, 'out').length;
+				const inCount = this.filterRows(rows, 'in').length;
+				if (outCount) { cats.push({ key: 'out', label: t.outLabel, count: outCount, css: 'sib-out' }); }
+				if (inCount) { cats.push({ key: 'in', label: t.inLabel, count: inCount, css: 'sib-in' }); }
+				marks.forEach(m => {
+					const n = this.filterRows(rows, m.key).length;
+					if (n) { cats.push({ key: m.key, label: m.label, count: n, css: m.css || '' }); }
+				});
+				if (cats.length < 2) { return []; }
+				return [{ key: 'all', label: t.allLabel || 'All', count: rows.length, css: '' }].concat(cats);
+			}
+
+			renderDayTable(rows, filter) {
+				const list = this.filterRows(rows, filter);
+				if (!list.length) {
+					return '<div class="sib-empty">' + esc(t.none) + '</div>';
+				}
+				let html = '<div class="sib-pop-table"><table><thead><tr><th></th><th>' + esc(t.orders) + '</th><th>' + esc(t.customer) + '</th><th>' + esc(t.product) + '</th></tr></thead><tbody>';
+				list.forEach((row) => {
+					const mark = markOf(row.dir);
+					let tag;
+					if (filter === 'in' && !mark && row.is_in) {
+						tag = '<span class="sib-cal-key sib-in">' + esc(t.inLabel) + ' ' + esc(row.in_time || row.time) + '</span>';
+					} else if (filter === 'out' && !mark && row.is_out) {
+						tag = '<span class="sib-cal-key sib-out">' + esc(t.outLabel) + ' ' + esc(row.time) + '</span>';
+					} else if (mark) {
+						tag = '<span class="sib-cal-key ' + esc(mark.css) + '">' + esc(mark.label) + (mark.due ? ' · ' + esc(t.due) + ' ' + esc(row.due) : '') + '</span>';
+					} else if (row.dir === 'out') {
+						tag = '<span class="sib-cal-key sib-out">' + esc(t.outLabel) + ' ' + esc(row.time) + '</span>';
+					} else {
+						tag = '<span class="sib-cal-key sib-in">' + esc(t.inLabel) + ' ' + esc(row.time) + '</span>';
+					}
+					html += '<tr><td>' + tag + '</td>' +
+						'<td>' + (row.order_id ? '<a class="sib-mono" href="' + esc(row.order_url) + '" target="_blank">#' + row.order_id + '</a>' : '<span class="sib-muted">' + esc(t.manual) + '</span>') + '</td>' +
+						'<td>' + esc(row.customer) + '</td>' +
+						'<td class="sib-muted">' + esc(row.product) + ' ×' + row.quantity + '</td></tr>';
+				});
+				html += '</tbody></table></div>';
+				return html;
+			}
+
+			showDay(anchor, ymd, initialFilter, focusReturn) {
+				const reqId = ++this.dayReq;
+				const wanted = initialFilter || 'all';
 				const data = Object.assign(this.filterData(), { action: 'sibooking_calendar_day', date: ymd });
+				const summary = this.dayLabel(ymd);
 				const pop = window.sibAdmin.openPopover(anchor,
-					'<header><b>' + esc(moment(ymd).format('dddd D MMMM YYYY')) + '</b><span>' + esc(this.dayLabel(ymd)) + '</span><button type="button" class="sib-x" aria-label="' + esc(t.close) + '">×</button></header><div class="sib-empty">…</div>');
+					'<header class="sib-cal-pop-head">' +
+						'<div class="sib-pop-title"><b>' + esc(moment(ymd).format('dddd D MMMM YYYY')) + '</b>' +
+							(summary ? '<span class="sib-pop-sub">' + esc(summary) + '</span>' : '') +
+						'</div>' +
+						'<div class="sib-pop-tabs" hidden></div>' +
+						'<button type="button" class="sib-x" aria-label="' + esc(t.close) + '">×</button>' +
+					'</header><div class="sib-pop-body"><div class="sib-empty">…</div></div>',
+					focusReturn || anchor);
 				$.post(sibooking.data.ajax_url, data, (r) => {
-					if (!r || !r.success) { pop.find('.sib-empty').text(t.loadFailed); return; }
-					if (!r.data.length) { pop.find('.sib-empty').text(t.none); return; }
-					let html = '<div style="overflow-x:auto"><table><thead><tr><th></th><th>' + esc(t.orders) + '</th><th>' + esc(t.customer) + '</th><th>' + esc(t.product) + '</th></tr></thead><tbody>';
-					r.data.forEach((row) => {
-						const mark = markOf(row.dir);
-						const tag = mark ? '<span class="sib-cal-key ' + esc(mark.css) + '">' + esc(mark.label) + (mark.due ? ' · ' + esc(t.due) + ' ' + esc(row.due) : '') + '</span>'
-							: row.dir === 'out' ? '<span class="sib-cal-key sib-out">' + esc(t.outLabel) + ' ' + esc(row.time) + '</span>'
-							: '<span class="sib-cal-key sib-in">' + esc(t.inLabel) + ' ' + esc(row.time) + '</span>';
-						html += '<tr><td>' + tag + '</td>' +
-							'<td>' + (row.order_id ? '<a class="sib-mono" href="' + esc(row.order_url) + '" target="_blank">#' + row.order_id + '</a>' : '<span class="sib-muted">' + esc(t.manual) + '</span>') + '</td>' +
-							'<td>' + esc(row.customer) + '</td>' +
-							'<td class="sib-muted">' + esc(row.product) + ' ×' + row.quantity + '</td></tr>';
+					if (reqId !== this.dayReq || !pop.closest('body').length) { return; }
+					const body = pop.find('.sib-pop-body');
+					if (!r || !r.success) { body.html('<div class="sib-empty">' + esc(t.loadFailed) + '</div>'); return; }
+					const rows = Array.isArray(r.data) ? r.data : [];
+					if (!rows.length) { pop.find('.sib-pop-tabs').remove(); body.html('<div class="sib-empty">' + esc(t.none) + '</div>'); return; }
+					const tabs = this.popoverTabs(rows);
+					let active = wanted;
+					if (tabs.length) {
+						if (!tabs.some(tb => tb.key === active)) { active = 'all'; }
+						let seg = '<div class="sib-seg sib-pop-seg" role="group" aria-label="' + esc(t.filterOrders || 'Filter orders') + '">';
+						tabs.forEach((tb) => {
+							const cls = tb.css ? ' class="' + esc(tb.css) + '"' : '';
+							seg += '<button type="button"' + cls + ' data-sib-filter="' + esc(tb.key) + '" aria-pressed="' + (tb.key === active ? 'true' : 'false') + '">' + esc(tb.label) + ' <span class="sib-n">' + tb.count + '</span></button>';
+						});
+						seg += '</div>';
+						pop.find('.sib-pop-tabs').html(seg).prop('hidden', false);
+					} else {
+						pop.find('.sib-pop-tabs').remove();
+						if (active !== 'all' && !this.filterRows(rows, active).length) { active = 'all'; }
+					}
+					body.html(this.renderDayTable(rows, active));
+					if (window.sibAdmin.positionPopover) { window.sibAdmin.positionPopover(pop, anchor); }
+					pop.off('click.sibCalFilter').on('click.sibCalFilter', '.sib-pop-seg button', (e) => {
+						const btn = $(e.currentTarget);
+						const next = btn.attr('data-sib-filter') || 'all';
+						pop.find('.sib-pop-seg button').attr('aria-pressed', 'false');
+						btn.attr('aria-pressed', 'true');
+						body.html(this.renderDayTable(rows, next));
+						if (window.sibAdmin.positionPopover) { window.sibAdmin.positionPopover(pop, anchor); }
 					});
-					html += '</tbody></table></div>';
-					pop.find('.sib-empty').replaceWith(html);
-				}, 'json').fail(() => pop.find('.sib-empty').text(t.loadFailed));
+				}, 'json').fail(() => {
+					if (reqId !== this.dayReq || !pop.closest('body').length) { return; }
+					pop.find('.sib-pop-tabs').remove();
+					pop.find('.sib-pop-body').html('<div class="sib-empty">' + esc(t.loadFailed) + '</div>');
+				});
 			}
 
 			dayLabel(ymd) {
 				const c = this.counts[ymd] || {};
-				return [(c.out || 0) + ' ' + t.out, (c.in || 0) + ' ' + t.in].join(' · ');
+				const parts = [];
+				if (c.out) { parts.push(c.out + ' ' + t.out); }
+				if (c.in) { parts.push(c.in + ' ' + t.in); }
+				if (!parts.length) {
+					marks.forEach(m => {
+						if (c[m.key]) { parts.push(c[m.key] + ' ' + m.word); }
+					});
+				}
+				return parts.join(' · ');
 			}
 
 			/* ------------------------------------------------------- orders view */
@@ -319,11 +422,28 @@
 					this.fetch();
 				});
 				$('#sib-cal-legend').toggle(this.view === 'counts');
-				// a day's counts open the popover listing the orders
+				// a pill opens the popover filtered to that direction; the day cell opens All.
+				// Position against the day cell so the popover never covers sibling pills in the same cell;
+				// keep focusReturn on the clicked button so Escape restores keyboard focus to it.
 				$(el).on('click', '.sib-cal-counts .sib-m', (e) => {
 					e.stopPropagation();
+					const btn = $(e.currentTarget);
+					const cell = btn.closest('.fc-daygrid-day');
+					this.showDay(cell[0] || e.currentTarget, cell.attr('data-sib-date'), btn.attr('data-sib-dir') || 'all', e.currentTarget);
+				});
+				$(el).on('click', '.fc-daygrid-day.sib-cal-clickable', (e) => {
+					if (this.view !== 'counts') { return; }
+					if ($(e.target).closest('.sib-cal-counts .sib-m').length) { return; }
+					e.preventDefault();
+					const cell = $(e.currentTarget);
+					this.showDay(e.currentTarget, cell.attr('data-sib-date'), 'all', e.target);
+				});
+				$(el).on('keydown', '.fc-daygrid-day.sib-cal-clickable .fc-daygrid-day-number', (e) => {
+					if (this.view !== 'counts' || (e.key !== 'Enter' && e.key !== ' ')) { return; }
+					e.preventDefault();
+					e.stopPropagation();
 					const cell = $(e.currentTarget).closest('.fc-daygrid-day');
-					this.showDay(e.currentTarget, cell.attr('data-sib-date'));
+					this.showDay(cell[0], cell.attr('data-sib-date'), 'all', e.currentTarget);
 				});
 			}
 

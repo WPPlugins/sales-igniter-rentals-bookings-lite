@@ -145,6 +145,7 @@ return array(
     'Sibooking\\Model\\Kits\\Report' => $baseDir . '/Model/Kits/Report.php',
     'Sibooking\\Model\\Kits\\Runtime' => $baseDir . '/Model/Kits/Runtime.php',
     'Sibooking\\Model\\Kits\\Schema' => $baseDir . '/Model/Kits/Schema.php',
+    'Sibooking\\Model\\Kits\\ThemeStyle' => $baseDir . '/Model/Kits/ThemeStyle.php',
     'Sibooking\\Model\\Kits\\Tracker' => $baseDir . '/Model/Kits/Tracker.php',
     'Sibooking\\Model\\Log' => $baseDir . '/Model/Log.php',
     'Sibooking\\Model\\Mcp\\LocationsAdapter' => $baseDir . '/Model/Mcp/LocationsAdapter.php',

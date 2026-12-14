@@ -12,6 +12,7 @@ use Sibooking\Model\Kits\Library;
 use Sibooking\Model\Kits\Remover;
 use Sibooking\Model\Kits\Report;
 use Sibooking\Model\Kits\Schema;
+use Sibooking\Model\Kits\ThemeStyle;
 use Sibooking\Model\Kits\Tracker;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -259,13 +260,16 @@ class KitsPage {
 		$theme = wp_get_theme();
 		if ( AstraStyle::is_active() ) {
 			/* translators: %s: theme name */
-			$text = sprintf( __( 'Your WordPress theme is %s: an imported theme can also set its colors and fonts (fonts are served from this site, never from Google).', 'sales-igniter-rentals-bookings-lite' ), $theme->get( 'Name' ) );
+			$text = sprintf( __( 'Your WordPress theme is %s: an imported theme sets its colors and fonts (served from this site, never from Google). Works with Astra, Block themes, Kadence, Blocksy, GeneratePress, OceanWP, Storefront, Neve, and other WordPress themes.', 'sales-igniter-rentals-bookings-lite' ), $theme->get( 'Name' ) );
 		} elseif ( BlockStyle::is_block_theme() ) {
 			/* translators: %s: theme name */
-			$text = sprintf( __( 'Your WordPress theme is %s, a block theme: an imported theme adds its style to Appearance → Editor → Styles, and can apply it for you.', 'sales-igniter-rentals-bookings-lite' ), $theme->get( 'Name' ) );
+			$text = sprintf( __( 'Your WordPress theme is %s, a block theme: an imported theme adds its style to Appearance → Editor → Styles, and can apply it for you. Works with Astra, Block themes, Kadence, Blocksy, GeneratePress, OceanWP, Storefront, Neve, and other WordPress themes.', 'sales-igniter-rentals-bookings-lite' ), $theme->get( 'Name' ) );
+		} elseif ( 'generic' !== ThemeStyle::adapter_key() ) {
+			/* translators: %s: theme name */
+			$text = sprintf( __( 'Your WordPress theme is %s: an imported theme sets its colors, self-hosted fonts (never from Google), button shape and full-width homepage layout. Works with Astra, Block themes, Kadence, Blocksy, GeneratePress, OceanWP, Storefront, Neve, and other WordPress themes.', 'sales-igniter-rentals-bookings-lite' ), $theme->get( 'Name' ) );
 		} else {
 			/* translators: %s: theme name */
-			$text = sprintf( __( 'Your WordPress theme is %s: an imported theme brings its settings, products and page sections; colors and fonts stay your WordPress theme\'s.', 'sales-igniter-rentals-bookings-lite' ), $theme->get( 'Name' ) );
+			$text = sprintf( __( 'Your WordPress theme is %s: an imported theme applies its colors, self-hosted fonts and full-width homepage styling automatically. Works with Astra, Block themes, Kadence, Blocksy, GeneratePress, OceanWP, Storefront, Neve, and other WordPress themes.', 'sales-igniter-rentals-bookings-lite' ), $theme->get( 'Name' ) );
 		}
 		echo '<p class="sib-kits-theme">' . esc_html( $text ) . '</p>';
 	}
@@ -394,6 +398,7 @@ class KitsPage {
 			'astra'        => __( 'Astra\'s nine colors, heading and body fonts and button shape. Free Astra settings only.', 'sales-igniter-rentals-bookings-lite' ),
 			'styles'       => __( 'Adds the theme\'s colors and fonts as a style you can pick in Appearance → Editor → Styles.', 'sales-igniter-rentals-bookings-lite' ),
 			'styles_apply' => __( 'Switches your site to that style now. You can undo it in Styles → Revisions, or by removing the theme\'s content.', 'sales-igniter-rentals-bookings-lite' ),
+			'theme_style'  => __( 'Applies the rental theme\'s palette, self-hosted fonts and button shape to your WordPress theme (Kadence, Blocksy, GeneratePress, OceanWP, Storefront, Neve, or any classic theme).', 'sales-igniter-rentals-bookings-lite' ),
 		];
 		foreach ( $steps as $step => $s ) {
 			$id = 'sib-kit-step-' . $step;

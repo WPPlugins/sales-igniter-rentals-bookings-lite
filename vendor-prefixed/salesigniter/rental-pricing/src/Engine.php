@@ -58,12 +58,21 @@ final class Engine
      *    P(start → new end) − P(start → old end), so the spec change itself is never billed.
      *
      * $newWindow and $oldWindow must start at the line's original start.
+     *
+     * $notCharged (R59.8, package 1.19.0): "Y-m-d" days that stay free, the movedOver days of a fixed-length line
+     * whose return moved off a closed day. They are added to the config it prices with (snapshot or current) as
+     * R16 unbilled whole days before pricing, so the new inputs and snapshot record them. Empty (the default): the
+     * config is not touched. Unreadable entries are skipped; a day counts once.
+     *
+     * @param list<string> $notCharged
      */
-    public function extension(PriceRequest $newWindow, ?Snapshot $paid, ?PriceRequest $oldWindow): PriceResult
+    public function extension(PriceRequest $newWindow, ?Snapshot $paid, ?PriceRequest $oldWindow, array $notCharged = []): PriceResult
     {
+        $free = self::notChargedDays($notCharged);
         if ($paid !== null && $paid->usableUnder(Spec::VERSION)) {
             $cfg = $paid->config();
-            $p = $this->price($cfg !== null ? $newWindow->withConfig($cfg) : $newWindow);
+            $req = $cfg !== null ? $newWindow->withConfig($cfg) : $newWindow;
+            $p = $this->price($free === [] ? $req : $req->withConfig(self::withUnbilledDates($req->config, $free)));
             if (!$p->ok) {
                 return $p;
             }
@@ -71,6 +80,10 @@ final class Engine
             return $this->difference($p, $less, $paid->total);
         }
         if ($oldWindow !== null) {
+            if ($free !== []) {
+                $newWindow = $newWindow->withConfig(self::withUnbilledDates($newWindow->config, $free));
+                $oldWindow = $oldWindow->withConfig(self::withUnbilledDates($oldWindow->config, $free));
+            }
             $p = $this->price($newWindow);
             if (!$p->ok) {
                 return $p;
@@ -83,6 +96,46 @@ final class Engine
             return $this->difference($p, $less, $q->total);
         }
         return PriceResult::failure(new PriceError(PriceError::INVALID_WINDOW, ['extension_needs_snapshot_or_old_window']), $newWindow);
+    }
+
+    /**
+     * The readable days of $notCharged, sorted, each once.
+     *
+     * @param array<mixed> $notCharged
+     * @return list<string>
+     */
+    private static function notChargedDays(array $notCharged): array
+    {
+        $days = [];
+        foreach ($notCharged as $d) {
+            $z = is_string($d) ? WallClock::parseDate($d) : null;
+            if ($z !== null) {
+                $days[$z] = WallClock::formatDate($z);
+            }
+        }
+        ksort($days);
+        return array_values($days);
+    }
+
+    /**
+     * $c with the days added to unbilledDays.dates as whole-day rows (R16), after any rows it has.
+     *
+     * @param list<string> $days
+     */
+    private static function withUnbilledDates(PricingConfig $c, array $days): PricingConfig
+    {
+        $a = $c->toArray();
+        $u = is_array($a['unbilledDays'] ?? null) ? $a['unbilledDays'] : [];
+        $rows = is_array($u['dates'] ?? null) ? array_values($u['dates']) : [];
+        foreach ($days as $d) {
+            $row = ['from' => $d, 'to' => $d, 'repeat' => 'none']; // the normal form of a whole-day row (Recurrence::toArray)
+            if (!in_array($row, $rows, true)) {
+                $rows[] = $row;
+            }
+        }
+        $u['dates'] = $rows;
+        $a['unbilledDays'] = $u;
+        return PricingConfig::fromArray($a);
     }
 
     private function difference(PriceResult $p, Line $less, int $before): PriceResult

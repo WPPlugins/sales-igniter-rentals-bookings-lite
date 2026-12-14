@@ -40,7 +40,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class Importer {
 
-	const STEPS = [ 'presets', 'content', 'patterns', 'homepage', 'astra', 'styles', 'styles_apply' ];
+	const STEPS = [ 'presets', 'content', 'patterns', 'homepage', 'astra', 'styles', 'styles_apply', 'theme_style' ];
 
 	/** kit id => [ pattern key => [ title, type, description, content ] ] */
 	const PATTERNS_OPTION = 'sibooking_kit_patterns';
@@ -87,8 +87,9 @@ class Importer {
 	 * @return array<string,array{available:bool,default:bool,why:string}>
 	 */
 	public static function available_steps( Kit $kit ) {
-		$astra = AstraStyle::is_active();
-		$block = BlockStyle::is_block_theme();
+		$astra   = AstraStyle::is_active();
+		$block   = BlockStyle::is_block_theme();
+		$classic = ThemeStyle::is_applicable();
 		return [
 			'presets'      => [ 'available' => ! empty( $kit->presets()['calendar'] ), 'default' => true, 'why' => '' ],
 			'content'      => [ 'available' => (bool) ( $kit->products() || $kit->categories() ), 'default' => true, 'why' => '' ],
@@ -108,6 +109,13 @@ class Importer {
 				'available' => $block && '' !== $kit->block_style_file(),
 				'default'   => false,
 				'why'       => $block ? '' : __( 'Only with a block theme such as Twenty Twenty-Five.', 'sales-igniter-rentals-bookings-lite' ),
+			],
+			'theme_style'  => [
+				'available' => $classic && ThemeStyle::has_kit_styling( $kit ),
+				'default'   => true,
+				'why'       => $classic
+					? ( ThemeStyle::has_kit_styling( $kit ) ? '' : __( 'This rental theme has no colors or fonts.', 'sales-igniter-rentals-bookings-lite' ) )
+					: ( $astra ? __( 'Astra uses its own color and font step above.', 'sales-igniter-rentals-bookings-lite' ) : __( 'Block themes use the Site Editor style steps above.', 'sales-igniter-rentals-bookings-lite' ) ),
 			],
 		];
 	}
@@ -162,6 +170,9 @@ class Importer {
 				case 'styles_apply':
 					$this->styles_apply( $state );
 					break;
+				case 'theme_style':
+					$this->theme_style( $state );
+					break;
 			}
 		}
 		wp_defer_term_counting( false );
@@ -203,6 +214,7 @@ class Importer {
 			'astra'        => __( 'Astra colors and fonts', 'sales-igniter-rentals-bookings-lite' ),
 			'styles'       => __( 'Style in Site Editor → Styles', 'sales-igniter-rentals-bookings-lite' ),
 			'styles_apply' => __( 'Apply the style now', 'sales-igniter-rentals-bookings-lite' ),
+			'theme_style'  => __( 'Theme colors and fonts', 'sales-igniter-rentals-bookings-lite' ),
 		];
 		return $l[ $step ] ?? $step;
 	}
@@ -728,6 +740,7 @@ class Importer {
 			} else {
 				$was = (string) get_post_meta( $page->ID, Tracker::HASH, true );
 				wp_update_post( wp_slash( [ 'ID' => $page->ID, 'post_content' => $content ] ) );
+				$this->page_layout( (int) $page->ID );
 				Tracker::tag_post( $page->ID, $kit, 'page:' . $key );
 				$this->report->add( $was === get_post_meta( $page->ID, Tracker::HASH, true ) ? Report::UNCHANGED : Report::UPDATED, 'page', $page->post_title );
 				$page_id = (int) $page->ID;
@@ -778,7 +791,9 @@ class Importer {
 		}
 		if ( BlockStyle::is_block_theme() ) {
 			update_post_meta( $page_id, '_wp_page_template', Runtime::page_template_slug() );
+			return;
 		}
+		ThemeStyle::apply_page_layout( $page_id );
 	}
 
 	/* ------------------------------------------------------------ theme styling */
@@ -826,5 +841,28 @@ class Importer {
 		}
 		$state['applied']['global_styles'][ $theme ] = $res['applied'];
 		$this->report->add( Report::APPLIED, 'theme', __( 'Block theme style', 'sales-igniter-rentals-bookings-lite' ), __( 'Now the site\'s global styles (Styles → Revisions can undo it)', 'sales-igniter-rentals-bookings-lite' ) );
+	}
+
+	private function theme_style( array &$state ) {
+		$this->fonts();
+		$res = ThemeStyle::apply( $this->kit );
+		if ( is_wp_error( $res ) ) {
+			$this->report->add( Report::ERROR, 'theme', ThemeStyle::adapter_label(), $res->get_error_message() );
+			return;
+		}
+		$theme = (string) $res['theme'];
+		if ( empty( $state['backup']['theme_style'][ $theme ] ) ) {
+			$state['backup']['theme_style'][ $theme ] = [
+				'adapter' => $res['adapter'],
+				'theme'   => $theme,
+				'before'  => $res['before'],
+			];
+		}
+		$state['applied']['theme_style'][ $theme ] = $res['applied'];
+		$label                                     = ThemeStyle::adapter_label( $res['adapter'] );
+		$detail                                    = 'generic' === $res['adapter']
+			? __( 'Scoped colors, self-hosted fonts and full-width homepage styling', 'sales-igniter-rentals-bookings-lite' )
+			: __( 'Colors, self-hosted fonts and button styling', 'sales-igniter-rentals-bookings-lite' );
+		$this->report->add( Report::APPLIED, 'theme', $label, $detail );
 	}
 }
