@@ -176,12 +176,12 @@ class Bookings extends \WP_List_Table {
         $line  = Format::booking_state_pill( $item )
             . '<span>' . Format::product( $item->product_id, (int) $item->order_id, (int) ( $item->item_id ?? 0 ) ) . ' <span class="sib-mono">&times;' . (int) $item->quantity . '</span></span>'
             . $until;
-        return Format::when( $item->start_datetime ) . '<span class="sib-sub sib-mono">#' . (int) $item->booking_id . '</span>' . $this->shell_phone_line( $line ) . $this->row_actions( $actions );
+        return Format::when( $item->start_datetime, (int) $item->product_id ) . '<span class="sib-sub sib-mono">#' . (int) $item->booking_id . '</span>' . $this->shell_phone_line( $line ) . $this->row_actions( $actions );
     }
 
 
     function column_end_datetime( $item ) {
-        return Format::when( $item->end_datetime );
+        return Format::when( $item->end_datetime, (int) $item->product_id );
     }
 
     function column_quantity( $item ) {

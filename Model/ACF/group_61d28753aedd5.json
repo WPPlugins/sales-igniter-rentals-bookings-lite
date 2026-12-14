@@ -681,6 +681,41 @@
             "append": ""
         },
         {
+            "key": "field_68f6a00000060",
+            "label": "Return date flow",
+            "name": "sibooking_same_day_flow",
+            "aria-label": "",
+            "type": "select",
+            "instructions": "For Date and Time rentals. Same day first skips the return date grid on hourly products and lets customers switch to a different day in one click.",
+            "required": 0,
+            "conditional_logic": [
+                [
+                    {
+                        "field": "field_61d28a385f491",
+                        "operator": "==",
+                        "value": "datetime"
+                    }
+                ]
+            ],
+            "wrapper": {
+                "width": "",
+                "class": "",
+                "id": ""
+            },
+            "choices": {
+                "default": "Store setting",
+                "auto": "Same day first (automatic)",
+                "ask_return_date": "Always ask for return date"
+            },
+            "default_value": "default",
+            "return_format": "value",
+            "multiple": 0,
+            "allow_null": 0,
+            "ui": 0,
+            "ajax": 0,
+            "placeholder": ""
+        },
+        {
             "key": "field_61f3658c1d13a",
             "label": "Use Default Store Closed Days / Holidays",
             "name": "use_default_store_closed_days__holidays",

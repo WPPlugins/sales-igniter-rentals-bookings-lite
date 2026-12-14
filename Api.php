@@ -732,6 +732,8 @@ final class Api {
 
     /** Reasons Model\Availability::check() gives (checkAvailability()). @since api 1 (Lite 1.0.13) */
     const TOO_EARLY = 'too_early';
+    /** The start or end is past the product's maximum booking horizon (max future days). @since api 1 (Lite 1.0.34) */
+    const TOO_FAR   = 'too_far';
     const CLOSED    = 'closed';
     const NO_NIGHT  = 'no_night';
     const TOO_SHORT = 'too_short';

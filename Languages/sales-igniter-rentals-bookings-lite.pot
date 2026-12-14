@@ -2,14 +2,14 @@
 # This file is distributed under the GPL-2.0+.
 msgid ""
 msgstr ""
-"Project-Id-Version: Sales Igniter Rentals & Bookings Lite 1.0.33\n"
+"Project-Id-Version: Sales Igniter Rentals & Bookings Lite 1.0.34\n"
 "Report-Msgid-Bugs-To: https://rentalbookingsoftware.com/support/\n"
 "Last-Translator: Sales Igniter <support@rentalbookingsoftware.com>\n"
 "Language-Team: Sales Igniter <support@rentalbookingsoftware.com>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-14T02:14:53+00:00\n"
+"POT-Creation-Date: 2026-12-14T09:01:55+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: sales-igniter-rentals-bookings-lite\n"
@@ -45,9 +45,9 @@ msgstr ""
 #: Includes/DatesCart.php:717
 #: Includes/DatesCart.php:962
 #: Includes/DatesCart.php:1028
-#: Languages/acf-strings.php:101
-#: Model/CalendarStyle.php:212
-#: Assets/public/js/sibookingCalendarUi.js:99
+#: Languages/acf-strings.php:105
+#: Model/CalendarStyle.php:225
+#: Assets/public/js/sibookingCalendarUi.js:144
 msgid "Start Date"
 msgstr ""
 
@@ -56,9 +56,9 @@ msgstr ""
 #: Includes/DatesCart.php:723
 #: Includes/DatesCart.php:967
 #: Includes/DatesCart.php:1031
-#: Languages/acf-strings.php:102
-#: Model/CalendarStyle.php:214
-#: Assets/public/js/sibookingCalendarUi.js:101
+#: Languages/acf-strings.php:106
+#: Model/CalendarStyle.php:227
+#: Assets/public/js/sibookingCalendarUi.js:146
 msgid "End Date"
 msgstr ""
 
@@ -86,10 +86,10 @@ msgid "Bookings Calendar"
 msgstr ""
 
 #: Admin/AdminMenu.php:124
-#: Admin/CalendarStyler.php:109
+#: Admin/CalendarStyler.php:111
 #: Admin/Nav/Registry.php:137
 #: Admin/Nav/Registry.php:145
-#: Languages/acf-strings.php:134
+#: Languages/acf-strings.php:138
 msgid "Calendar"
 msgstr ""
 
@@ -124,7 +124,7 @@ msgstr ""
 
 #: Admin/AiConnectionsSettings.php:39
 #: Admin/SettingsGroups.php:66
-#: Languages/acf-strings.php:212
+#: Languages/acf-strings.php:216
 msgid "Advanced"
 msgstr ""
 
@@ -173,7 +173,7 @@ msgid "Save AI connections"
 msgstr ""
 
 #: Admin/AiConnectionsSettings.php:117
-#: Admin/CalendarStyler.php:199
+#: Admin/CalendarStyler.php:203
 #: Admin/Kits/KitsPage.php:542
 #: Includes/Tools.php:35
 msgid "You do not have permission to do that."
@@ -234,13 +234,13 @@ msgstr ""
 #: Admin/Kits/KitsPage.php:243
 #: Ajax/InventoryReport.php:180
 #: Ajax/InventoryReport.php:221
-#: Languages/acf-strings.php:258
+#: Languages/acf-strings.php:262
 msgid "Product"
 msgstr ""
 
 #. translators: %s: order number
 #: Admin/Bookings/Bookings.php:157
-#: Ajax/CalendarReport.php:456
+#: Ajax/CalendarReport.php:460
 #: Ajax/InventoryReport.php:236
 msgid "Qty"
 msgstr ""
@@ -408,7 +408,7 @@ msgid "Search for a product&hellip;"
 msgstr ""
 
 #: Admin/Bookings/BookingsEdit.php:464
-#: Ajax/CalendarReport.php:464
+#: Ajax/CalendarReport.php:479
 #: Includes/AdminOrderDates.php:368
 #: Includes/AdminOrderSwap.php:58
 msgid "Swap item"
@@ -552,12 +552,12 @@ msgid "The ICS feed has a new link. The old one no longer works: give the new li
 msgstr ""
 
 #: Admin/CalendarReport/CalendarReport.php:82
-#: Assets/public/js/sibookingCalendarUi.js:457
+#: Assets/public/js/sibookingCalendarUi.js:684
 msgid "Previous month"
 msgstr ""
 
 #: Admin/CalendarReport/CalendarReport.php:84
-#: Assets/public/js/sibookingCalendarUi.js:457
+#: Assets/public/js/sibookingCalendarUi.js:684
 msgid "Next month"
 msgstr ""
 
@@ -580,7 +580,7 @@ msgstr ""
 
 #: Admin/CalendarReport/CalendarReport.php:94
 #: Admin/InventoryReport/InventoryReport.php:35
-#: Languages/acf-strings.php:257
+#: Languages/acf-strings.php:261
 msgid "Filters"
 msgstr ""
 
@@ -656,8 +656,8 @@ msgid "Calendars fetch the feed on their own schedule, so a new booking can take
 msgstr ""
 
 #. translators: %d: number of settings
-#: Admin/CalendarStyler.php:109
-#: Admin/CalendarStyler.php:414
+#: Admin/CalendarStyler.php:111
+#: Admin/CalendarStyler.php:430
 #: Admin/TextTab.php:58
 #: Model/Kits/Importer.php:231
 #: Model/Kits/Importer.php:233
@@ -666,16 +666,16 @@ msgstr ""
 msgid "Calendar Styler"
 msgstr ""
 
-#: Admin/CalendarStyler.php:127
-#: Admin/CalendarStyler.php:141
+#: Admin/CalendarStyler.php:129
+#: Admin/CalendarStyler.php:143
 #: Includes/Stays.php:143
 #: Includes/Stays.php:239
 #: Includes/Stays.php:272
 msgid "Check-in"
 msgstr ""
 
-#: Admin/CalendarStyler.php:129
-#: Admin/CalendarStyler.php:142
+#: Admin/CalendarStyler.php:131
+#: Admin/CalendarStyler.php:144
 #: Includes/Stays.php:146
 #: Includes/Stays.php:240
 #: Includes/Stays.php:276
@@ -683,98 +683,98 @@ msgid "Check-out"
 msgstr ""
 
 #. translators: 1: "Check-in", 2: "Check-out"
-#: Admin/CalendarStyler.php:140
+#: Admin/CalendarStyler.php:142
 #, php-format
 msgid "Products booked by the night show \"%1$s\" and \"%2$s\" while the start and end date labels are empty."
 msgstr ""
 
-#: Admin/CalendarStyler.php:403
+#: Admin/CalendarStyler.php:419
 msgid "Rounded cells on a light card"
 msgstr ""
 
-#: Admin/CalendarStyler.php:404
+#: Admin/CalendarStyler.php:420
 msgid "Taller cells, deeper card shadow"
 msgstr ""
 
-#: Admin/CalendarStyler.php:405
+#: Admin/CalendarStyler.php:421
 msgid "Dark header band, high contrast"
 msgstr ""
 
-#: Admin/CalendarStyler.php:406
+#: Admin/CalendarStyler.php:422
 msgid "The plain flatpickr look"
 msgstr ""
 
-#: Admin/CalendarStyler.php:415
+#: Admin/CalendarStyler.php:431
 msgid "Pick the front-end date picker and its look. The preview on the right is the real calendar with sample bookings: sold-out days, \"1 left\" days, a same-day booking that blocks 10:00–14:00, and two closed days (one with a reason)."
 msgstr ""
 
-#: Admin/CalendarStyler.php:419
+#: Admin/CalendarStyler.php:435
 msgid "Calendar settings saved."
 msgstr ""
 
-#: Admin/CalendarStyler.php:433
+#: Admin/CalendarStyler.php:449
 msgid "Date picker"
 msgstr ""
 
-#: Admin/CalendarStyler.php:451
+#: Admin/CalendarStyler.php:467
 msgid "Product page layout"
 msgstr ""
 
-#: Admin/CalendarStyler.php:467
+#: Admin/CalendarStyler.php:483
 msgid "Style"
 msgstr ""
 
-#: Admin/CalendarStyler.php:481
+#: Admin/CalendarStyler.php:497
 msgid "Color"
 msgstr ""
 
-#: Admin/CalendarStyler.php:483
+#: Admin/CalendarStyler.php:499
 msgid "Main color"
 msgstr ""
 
-#: Admin/CalendarStyler.php:485
+#: Admin/CalendarStyler.php:501
 msgid "Pick a color"
 msgstr ""
 
-#: Admin/CalendarStyler.php:487
+#: Admin/CalendarStyler.php:503
 msgid "Suggested colors"
 msgstr ""
 
-#: Admin/CalendarStyler.php:494
+#: Admin/CalendarStyler.php:510
 msgid "Selected days, buttons, the today marker and the progress bar all derive from this one color; the light tints are computed from it."
 msgstr ""
 
-#: Admin/CalendarStyler.php:496
+#: Admin/CalendarStyler.php:512
 msgid "Availability badge"
 msgstr ""
 
-#: Admin/CalendarStyler.php:507
+#: Admin/CalendarStyler.php:523
 msgid "Low stock below"
 msgstr ""
 
-#: Admin/CalendarStyler.php:510
+#: Admin/CalendarStyler.php:526
 msgid "Units left at or below which the badge switches to the low-stock colors. The default is 2, so \"1 left\" and \"2 left\" are the warning pair and \"3 left\" is not."
 msgstr ""
 
-#: Admin/CalendarStyler.php:513
+#: Admin/CalendarStyler.php:529
 msgid "The \"3 left\" badge under a day number, shown when \"Show units left in each day\" is on. Only colors you change are written to the page, so leaving them alone keeps the stock green and amber."
 msgstr ""
 
-#: Admin/CalendarStyler.php:517
+#: Admin/CalendarStyler.php:533
 msgid "Options"
 msgstr ""
 
-#: Admin/CalendarStyler.php:519
+#: Admin/CalendarStyler.php:535
 msgid "Corner radius"
 msgstr ""
 
-#: Admin/CalendarStyler.php:526
+#: Admin/CalendarStyler.php:542
 msgid "Time slot interval"
 msgstr ""
 
 #. translators: %d: minutes
 #. translators: %d: number of minutes
-#: Admin/CalendarStyler.php:530
+#: Admin/CalendarStyler.php:546
 #: Includes/AdminOrderDates.php:436
 #: Model/Pricing/Unified.php:414
 #, php-format
@@ -783,97 +783,113 @@ msgid_plural "%d minutes"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Admin/CalendarStyler.php:533
+#: Admin/CalendarStyler.php:549
 msgid "Spacing of the pick-up / return time buttons on time-of-day products."
 msgstr ""
 
-#: Admin/CalendarStyler.php:537
+#: Admin/CalendarStyler.php:553
 msgid "Show progress legend"
 msgstr ""
 
-#: Admin/CalendarStyler.php:540
+#: Admin/CalendarStyler.php:556
 msgid "The Start Date · Start Time · End Date · End Time row at the top of the picker. Each finished step shows its value and can be clicked to go back."
 msgstr ""
 
-#: Admin/CalendarStyler.php:544
+#: Admin/CalendarStyler.php:560
 msgid "Show price per day"
 msgstr ""
 
-#: Admin/CalendarStyler.php:547
+#: Admin/CalendarStyler.php:563
 msgid "The price of a one-day rental under each day number, so customers see what a day costs before they pick it. Not shown on time-of-day or composite products."
 msgstr ""
 
-#: Admin/CalendarStyler.php:551
+#: Admin/CalendarStyler.php:567
 msgid "Show units left in each day"
 msgstr ""
 
-#: Admin/CalendarStyler.php:554
+#: Admin/CalendarStyler.php:570
 msgid "Quantity-based inventory only: e.g. \"2 left\" under the day number."
 msgstr ""
 
-#: Admin/CalendarStyler.php:576
-msgid "Labels"
+#: Admin/CalendarStyler.php:574
+msgid "Return flow for hourly rentals"
 msgstr ""
 
-#: Admin/CalendarStyler.php:583
-msgid "Shown on the progress legend, the field labels and the calendar headings. Leave a field empty to keep the default. With WPML String Translation or Polylang the texts are registered under the \"sibooking\" domain, so they can be translated per language."
+#: Admin/CalendarStyler.php:581
+msgid "Automatic jumps straight to return time on products with hourly or sub-day rates, with a one-click Different day button. Day-only products still ask for the return date."
 msgstr ""
 
 #: Admin/CalendarStyler.php:585
+msgid "Quick duration chips"
+msgstr ""
+
+#: Admin/CalendarStyler.php:588
+msgid "Show one-tap length buttons (such as 2 hrs, 4 hrs, Until close) above the same-day return times."
+msgstr ""
+
+#: Admin/CalendarStyler.php:610
+msgid "Labels"
+msgstr ""
+
+#: Admin/CalendarStyler.php:617
+msgid "Shown on the progress legend, the field labels and the calendar headings. Leave a field empty to keep the default. With WPML String Translation or Polylang the texts are registered under the \"sibooking\" domain, so they can be translated per language."
+msgstr ""
+
+#: Admin/CalendarStyler.php:619
 msgid "More text on the product page…"
 msgstr ""
 
-#: Admin/CalendarStyler.php:593
+#: Admin/CalendarStyler.php:627
 #: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:136
 msgid "Save changes"
 msgstr ""
 
-#: Admin/CalendarStyler.php:594
+#: Admin/CalendarStyler.php:628
 msgid "Reset to defaults"
 msgstr ""
 
-#: Admin/CalendarStyler.php:601
+#: Admin/CalendarStyler.php:635
 msgid "Live preview"
 msgstr ""
 
-#: Admin/CalendarStyler.php:602
+#: Admin/CalendarStyler.php:636
 msgid "Preview width"
 msgstr ""
 
-#: Admin/CalendarStyler.php:603
+#: Admin/CalendarStyler.php:637
 msgid "Product column"
 msgstr ""
 
-#: Admin/CalendarStyler.php:604
+#: Admin/CalendarStyler.php:638
 msgid "Phone"
 msgstr ""
 
-#: Admin/CalendarStyler.php:605
+#: Admin/CalendarStyler.php:639
 msgid "Wide"
 msgstr ""
 
-#: Admin/CalendarStyler.php:609
-#: Admin/CalendarStyler.php:763
+#: Admin/CalendarStyler.php:643
+#: Admin/CalendarStyler.php:803
 msgid "Calendar preview"
 msgstr ""
 
-#: Admin/CalendarStyler.php:611
+#: Admin/CalendarStyler.php:645
 msgid "Color and radius update instantly; changing the picker or style reloads the preview. Nothing is saved until you click Save changes."
 msgstr ""
 
-#: Admin/CalendarStyler.php:678
+#: Admin/CalendarStyler.php:714
 msgid "This preview link has expired. Reload the Calendar Styler and try again."
 msgstr ""
 
-#: Admin/CalendarStyler.php:681
+#: Admin/CalendarStyler.php:717
 msgid "You are not allowed to see the calendar preview."
 msgstr ""
 
-#: Admin/CalendarStyler.php:768
+#: Admin/CalendarStyler.php:808
 msgid "Preview · a sample product with sample prices, 3 in stock"
 msgstr ""
 
-#: Admin/CalendarStyler.php:776
+#: Admin/CalendarStyler.php:816
 #: Includes/Calendar.php:104
 #: Includes/Category.php:20
 #: Includes/Category.php:64
@@ -1010,7 +1026,7 @@ msgstr ""
 
 #: Admin/InventoryReport/InventoryReport.php:14
 #: Admin/InventoryReport/InventoryReport.php:21
-#: Languages/acf-strings.php:265
+#: Languages/acf-strings.php:269
 msgid "Inventory Report"
 msgstr ""
 
@@ -1086,7 +1102,7 @@ msgstr ""
 #: Includes/AdminOrderDates.php:147
 #: Includes/BookingEditAssets.php:142
 #: Model/ItemSwap.php:217
-#: Assets/public/js/sibookingCalendarUi.js:830
+#: Assets/public/js/sibookingCalendarUi.js:1082
 msgid "Fully booked"
 msgstr ""
 
@@ -1136,7 +1152,7 @@ msgstr ""
 
 #. translators: %s: order number
 #: Admin/Kits/KitsPage.php:208
-#: Ajax/CalendarReport.php:456
+#: Ajax/CalendarReport.php:460
 msgid "Item"
 msgstr ""
 
@@ -1145,7 +1161,7 @@ msgid "Details"
 msgstr ""
 
 #: Admin/Kits/KitsPage.php:244
-#: Languages/acf-strings.php:259
+#: Languages/acf-strings.php:263
 msgid "Category"
 msgstr ""
 
@@ -1368,7 +1384,7 @@ msgstr ""
 #: Includes/AdminOrderDates.php:139
 #: Includes/AdminOrderSwap.php:84
 #: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:156
-#: Assets/public/js/sibookingCalendarUi.js:1767
+#: Assets/public/js/sibookingCalendarUi.js:2530
 msgid "Cancel"
 msgstr ""
 
@@ -1487,7 +1503,7 @@ msgid "Homepage pattern from a page (optional)"
 msgstr ""
 
 #: Admin/Kits/KitsPage.php:528
-#: Languages/acf-strings.php:96
+#: Languages/acf-strings.php:100
 msgid "None"
 msgstr ""
 
@@ -1755,7 +1771,7 @@ msgid "Apply or save a complete store look"
 msgstr ""
 
 #: Admin/Nav/Registry.php:147
-#: Languages/acf-strings.php:215
+#: Languages/acf-strings.php:219
 msgid "Developer"
 msgstr ""
 
@@ -1789,7 +1805,7 @@ msgid "Switched off in wp-config.php (%s), which wins over this setting."
 msgstr ""
 
 #: Admin/PriceGenerator.php:223
-#: Languages/acf-strings.php:130
+#: Languages/acf-strings.php:134
 msgid "Generate my price"
 msgstr ""
 
@@ -2094,7 +2110,7 @@ msgstr ""
 #: Admin/Ui/ListShell.php:121
 #: Admin/Ui/ListShell.php:123
 #: Admin/Ui/ListShell.php:186
-#: Languages/acf-strings.php:266
+#: Languages/acf-strings.php:270
 msgid "Search"
 msgstr ""
 
@@ -2382,7 +2398,7 @@ msgstr ""
 msgid "Try the live demo store"
 msgstr ""
 
-#: Ajax/Calendar.php:1114
+#: Ajax/Calendar.php:1118
 msgid "Closed for stocktake"
 msgstr ""
 
@@ -2396,48 +2412,48 @@ msgid "Missing date"
 msgstr ""
 
 #: Ajax/CalendarReport.php:349
-#: Ajax/CalendarReport.php:453
+#: Ajax/CalendarReport.php:457
 #: Ajax/InventoryReport.php:72
 msgid "Guest"
 msgstr ""
 
 #. translators: %d: order id
-#: Ajax/CalendarReport.php:448
+#: Ajax/CalendarReport.php:452
 #, php-format
 msgid "Order #%d"
 msgstr ""
 
 #. translators: %d: order id
-#: Ajax/CalendarReport.php:448
+#: Ajax/CalendarReport.php:452
 msgid "This order no longer exists."
 msgstr ""
 
 #. translators: %s: order number
-#: Ajax/CalendarReport.php:455
+#: Ajax/CalendarReport.php:459
 #, php-format
 msgid "Order #%s"
 msgstr ""
 
 #. translators: %s: order number
-#: Ajax/CalendarReport.php:456
+#: Ajax/CalendarReport.php:460
 msgid "Rental period"
 msgstr ""
 
 #. translators: %s: order number
-#: Ajax/CalendarReport.php:456
+#: Ajax/CalendarReport.php:460
 msgid "Total"
 msgstr ""
 
-#: Ajax/CalendarReport.php:466
+#: Ajax/CalendarReport.php:481
 msgid "not a rental"
 msgstr ""
 
-#: Ajax/CalendarReport.php:469
+#: Ajax/CalendarReport.php:484
 #: Includes/AdminOrderDates.php:154
 msgid "Order total"
 msgstr ""
 
-#: Ajax/CalendarReport.php:486
+#: Ajax/CalendarReport.php:501
 msgid "Open order"
 msgstr ""
 
@@ -2533,9 +2549,9 @@ msgstr ""
 #: Ajax/InventoryReport.php:265
 #: Includes/Price.php:324
 #: Model/Reminders/Rule.php:140
-#: Assets/public/js/sibookingCalendarUi.js:1616
-#: Assets/public/js/sibookingCalendarUi.js:1653
-#: Assets/public/js/sibookingCalendarUi.js:1657
+#: Assets/public/js/sibookingCalendarUi.js:2379
+#: Assets/public/js/sibookingCalendarUi.js:2416
+#: Assets/public/js/sibookingCalendarUi.js:2420
 #, php-format,js-format
 msgid "%d day"
 msgid_plural "%d days"
@@ -2553,9 +2569,12 @@ msgid "Order line not found"
 msgstr ""
 
 #. translators: %s: hours
+#. translators: %s: number of hours
 #: Ajax/Price.php:313
 #: Includes/AdminOrderDates.php:442
-#, php-format
+#: Model/Availability.php:332
+#: Assets/public/js/sibookingCalendarUi.js:121
+#, php-format,js-format
 msgid "%s hour"
 msgid_plural "%s hours"
 msgstr[0] ""
@@ -2569,7 +2588,7 @@ msgstr ""
 msgid "Rate adjustment"
 msgstr ""
 
-#: Api.php:1411
+#: Api.php:1413
 msgid "That line is not part of this order."
 msgstr ""
 
@@ -2703,6 +2722,7 @@ msgstr ""
 #: Includes/AdminOrderDates.php:150
 #: Includes/BookingEditAssets.php:143
 #: Includes/BookingEditAssets.php:151
+#: Assets/public/js/sibookingCalendarUi.js:1069
 msgid "Closed"
 msgstr ""
 
@@ -2723,6 +2743,7 @@ msgid "These are the current dates"
 msgstr ""
 
 #: Includes/AdminOrderDates.php:155
+#: Assets/public/js/sibookingCalendarUi.js:1626
 msgid "Same day"
 msgstr ""
 
@@ -2801,6 +2822,8 @@ msgid "booked, picking it overbooks"
 msgstr ""
 
 #: Includes/AdminOrderDates.php:182
+#: Assets/public/js/sibookingCalendarUi.js:495
+#: Assets/public/js/sibookingCalendarUi.js:1991
 msgid "booked"
 msgstr ""
 
@@ -2880,9 +2903,9 @@ msgstr ""
 #: Includes/GroupedRentals.php:494
 #: Model/Pricing/Unified.php:417
 #: Model/Reminders/Rule.php:134
-#: Assets/public/js/sibookingCalendarUi.js:1617
-#: Assets/public/js/sibookingCalendarUi.js:1649
-#: Assets/public/js/sibookingCalendarUi.js:1654
+#: Assets/public/js/sibookingCalendarUi.js:2380
+#: Assets/public/js/sibookingCalendarUi.js:2412
+#: Assets/public/js/sibookingCalendarUi.js:2417
 #, php-format,js-format
 msgid "%d hour"
 msgid_plural "%d hours"
@@ -3282,7 +3305,7 @@ msgstr ""
 
 #. translators: 1: product name, 2: the rule, e.g. "The minimum rental length is 2 days"
 #: Includes/CartAvailability.php:196
-#: Includes/CartAvailability.php:256
+#: Includes/CartAvailability.php:266
 #, php-format
 msgid "The dates chosen for %1$s can no longer be booked: %2$s. Remove it from your cart and choose new dates."
 msgstr ""
@@ -3293,20 +3316,26 @@ msgstr ""
 msgid "The dates chosen for %1$s start on %2$s, which can no longer be booked. Remove it from your cart and choose new dates."
 msgstr ""
 
-#. translators: %s: product name
-#: Includes/CartAvailability.php:248
+#. translators: 1: product name, 2: closed-day reason, e.g. "Public holiday"
+#: Includes/CartAvailability.php:251
 #, php-format
-msgid "The store is now closed on the start or end date chosen for %s. Remove it from your cart and choose new dates."
+msgid "That start or return date is closed for %1$s (%2$s). Remove it from your cart and choose new dates."
+msgstr ""
+
+#. translators: %s: product name
+#: Includes/CartAvailability.php:257
+#, php-format
+msgid "That start or return date is closed for %s. Remove it from your cart and choose new dates."
 msgstr ""
 
 #. translators: 1: product name, 2: rental dates
-#: Includes/CartAvailability.php:292
+#: Includes/CartAvailability.php:302
 #, php-format
 msgid "%1$s is no longer available for %2$s. Remove it from your cart or choose other dates."
 msgstr ""
 
 #. translators: 1: units free, 2: product name, 3: rental dates, 4: units in the cart
-#: Includes/CartAvailability.php:298
+#: Includes/CartAvailability.php:308
 #, php-format
 msgid "Only %1$d %2$s is free for %3$s, and your cart has %4$d. Change the quantity or the dates."
 msgid_plural "Only %1$d of %2$s are free for %3$s, and your cart has %4$d. Change the quantity or the dates."
@@ -3454,7 +3483,7 @@ msgid "Classic shortcode"
 msgstr ""
 
 #: Includes/Diagnostics.php:196
-#: Languages/acf-strings.php:216
+#: Languages/acf-strings.php:220
 msgid "Debug logging"
 msgstr ""
 
@@ -3507,7 +3536,7 @@ msgid "Orders flagged as double bookings (90 days)"
 msgstr ""
 
 #: Includes/Diagnostics.php:233
-#: Languages/acf-strings.php:220
+#: Languages/acf-strings.php:224
 msgid "Delete rental data on uninstall"
 msgstr ""
 
@@ -3648,7 +3677,7 @@ msgid "Held for you until %s. Click Create to keep it."
 msgstr ""
 
 #: Includes/Emails/Pickup.php:44
-#: Languages/acf-strings.php:224
+#: Languages/acf-strings.php:228
 #: Model/Emails/Defaults.php:178
 #: Model/Reminders/Rule.php:149
 msgid "Pickup reminder"
@@ -3688,19 +3717,19 @@ msgstr ""
 
 #: Includes/Emails/Pickup.php:164
 #: Includes/Emails/Reminder.php:145
-#: Languages/acf-strings.php:238
+#: Languages/acf-strings.php:242
 msgid "Subject"
 msgstr ""
 
 #: Includes/Emails/Pickup.php:172
 #: Includes/Emails/Reminder.php:153
-#: Languages/acf-strings.php:240
+#: Languages/acf-strings.php:244
 msgid "Email heading"
 msgstr ""
 
 #: Includes/Emails/Pickup.php:181
 #: Includes/Emails/Reminder.php:162
-#: Languages/acf-strings.php:247
+#: Languages/acf-strings.php:251
 msgid "Additional content"
 msgstr ""
 
@@ -3716,7 +3745,7 @@ msgstr ""
 
 #: Includes/Emails/Pickup.php:190
 #: Includes/Emails/Reminder.php:171
-#: Languages/acf-strings.php:251
+#: Languages/acf-strings.php:255
 msgid "Email type"
 msgstr ""
 
@@ -3731,7 +3760,7 @@ msgid "Sea Kayak"
 msgstr ""
 
 #: Includes/Emails/Reminder.php:41
-#: Languages/acf-strings.php:232
+#: Languages/acf-strings.php:236
 #: Model/Emails/Defaults.php:180
 #: Model/Reminders/Rule.php:151
 msgid "Return reminder"
@@ -3743,7 +3772,7 @@ msgid "Sent before the rental is due back."
 msgstr ""
 
 #: Includes/Emails/ReminderBody.php:124
-#: Languages/acf-strings.php:242
+#: Languages/acf-strings.php:246
 msgid "Email body"
 msgstr ""
 
@@ -4011,8 +4040,8 @@ msgstr ""
 
 #. translators: %d: number of nights
 #: Includes/Price.php:322
-#: Assets/public/js/sibookingCalendarUi.js:1656
-#: Assets/public/js/sibookingCalendarUi.js:1663
+#: Assets/public/js/sibookingCalendarUi.js:2419
+#: Assets/public/js/sibookingCalendarUi.js:2426
 #, php-format,js-format
 msgid "%d night"
 msgid_plural "%d nights"
@@ -4096,7 +4125,7 @@ msgstr ""
 
 #: Includes/Price.php:1246
 #: Includes/RentBuy.php:240
-#: Languages/acf-strings.php:93
+#: Languages/acf-strings.php:97
 msgid "From"
 msgstr ""
 
@@ -4203,7 +4232,7 @@ msgid "Buy"
 msgstr ""
 
 #: Includes/RentBuy.php:331
-#: Languages/acf-strings.php:140
+#: Languages/acf-strings.php:144
 #: Assets/public/js/sibooking-product-form.js:82
 msgid "How many"
 msgstr ""
@@ -4363,7 +4392,6 @@ msgid "Only one place can be booked at a time for this rental."
 msgstr ""
 
 #: Includes/Validation.php:134
-#: Model/Availability.php:81
 msgid "Not enough inventory for the dates selected"
 msgstr ""
 
@@ -4612,632 +4640,650 @@ msgid "Shown to the guest, for example \"11:00 am\". Empty: the store's."
 msgstr ""
 
 #: Languages/acf-strings.php:89
-msgid "Use Default Store Closed Days / Holidays"
+msgid "Return date flow"
 msgstr ""
 
 #: Languages/acf-strings.php:90
-msgid "Store Closed Days / Holidays"
+msgid "For Date and Time rentals. Same day first skips the return date grid on hourly products and lets customers switch to a different day in one click."
 msgstr ""
 
 #: Languages/acf-strings.php:91
-msgid "Customers cannot start or end a rental on a closed day. A closed day inside a rental is still charged: the item is out with the customer."
+#: Model/CalendarStyle.php:212
+msgid "Same day first (automatic)"
 msgstr ""
 
 #: Languages/acf-strings.php:92
-msgid "Add Row"
+#: Model/CalendarStyle.php:213
+msgid "Always ask for return date"
+msgstr ""
+
+#: Languages/acf-strings.php:93
+msgid "Use Default Store Closed Days / Holidays"
 msgstr ""
 
 #: Languages/acf-strings.php:94
-msgid "To"
+msgid "Store Closed Days / Holidays"
 msgstr ""
 
 #: Languages/acf-strings.php:95
-msgid "Repeats"
+msgid "Customers cannot start or end a rental on a closed day. A closed day inside a rental is still charged: the item is out with the customer."
 msgstr ""
 
-#: Languages/acf-strings.php:97
-msgid "Weekly"
+#: Languages/acf-strings.php:96
+msgid "Add Row"
 msgstr ""
 
 #: Languages/acf-strings.php:98
-msgid "Monthly"
+msgid "To"
 msgstr ""
 
 #: Languages/acf-strings.php:99
-msgid "Yearly"
+msgid "Repeats"
 msgstr ""
 
-#: Languages/acf-strings.php:100
-msgid "Applies To"
+#: Languages/acf-strings.php:101
+msgid "Weekly"
+msgstr ""
+
+#: Languages/acf-strings.php:102
+msgid "Monthly"
 msgstr ""
 
 #: Languages/acf-strings.php:103
-msgid "Both"
+msgid "Yearly"
 msgstr ""
 
 #: Languages/acf-strings.php:104
-msgid "Every day in the range: nothing may be rented across it"
-msgstr ""
-
-#: Languages/acf-strings.php:105
-msgid "Reason"
-msgstr ""
-
-#: Languages/acf-strings.php:106
-msgid "Block out reason is optional. If you add it, it will show to the customer when they hover over those days that are disabled; otherwise the reason will just be \"Disabled\"."
+msgid "Applies To"
 msgstr ""
 
 #: Languages/acf-strings.php:107
-msgid "e.g. Closed for stocktake"
+msgid "Both"
 msgstr ""
 
 #: Languages/acf-strings.php:108
-msgid "Use Default Start Date Padding"
+msgid "Every day in the range: nothing may be rented across it"
 msgstr ""
 
 #: Languages/acf-strings.php:109
-msgid "This is the padding starting from now that you don't want to accept bookings for. For example if you set this to 2 days and today is January 1, the customer would not be able to select a start date until January 3. This is different than buffer before start date below in that it is not actually blocked out before the booked dates for future orders."
+msgid "Reason"
 msgstr ""
 
 #: Languages/acf-strings.php:110
-msgid "Start Date Padding"
+msgid "Block out reason is optional. If you add it, it will show to the customer when they hover over those days that are disabled; otherwise the reason will just be \"Disabled\"."
 msgstr ""
 
 #: Languages/acf-strings.php:111
-msgid "Type"
+msgid "e.g. Closed for stocktake"
 msgstr ""
 
 #: Languages/acf-strings.php:112
-msgid "Hours"
+msgid "Use Default Start Date Padding"
 msgstr ""
 
 #: Languages/acf-strings.php:113
-msgid "Days"
+msgid "This is the padding starting from now that you don't want to accept bookings for. For example if you set this to 2 days and today is January 1, the customer would not be able to select a start date until January 3. This is different than buffer before start date below in that it is not actually blocked out before the booked dates for future orders."
 msgstr ""
 
 #: Languages/acf-strings.php:114
-msgid "Use Default Buffer Before Booking"
+msgid "Start Date Padding"
 msgstr ""
 
 #: Languages/acf-strings.php:115
-msgid "Buffer Before Booking"
+msgid "Type"
 msgstr ""
 
 #: Languages/acf-strings.php:116
-msgid "Minutes"
+msgid "Hours"
 msgstr ""
 
 #: Languages/acf-strings.php:117
-msgid "Use Default Buffer After Booking"
+msgid "Days"
 msgstr ""
 
 #: Languages/acf-strings.php:118
-msgid "Buffer After Booking"
+msgid "Use Default Buffer Before Booking"
 msgstr ""
 
 #: Languages/acf-strings.php:119
-msgid "Use Default Minimum Booking Length"
+msgid "Buffer Before Booking"
 msgstr ""
 
 #: Languages/acf-strings.php:120
-msgid "Minimum Booking Length"
+msgid "Minutes"
 msgstr ""
 
 #: Languages/acf-strings.php:121
-msgid "Use Default Maximum Booking Length"
+msgid "Use Default Buffer After Booking"
 msgstr ""
 
 #: Languages/acf-strings.php:122
-msgid "Maximum Booking Length"
+msgid "Buffer After Booking"
 msgstr ""
 
 #: Languages/acf-strings.php:123
-msgid "Maximum Days In The Future A Booking Is Allowed"
+msgid "Use Default Minimum Booking Length"
 msgstr ""
 
 #: Languages/acf-strings.php:124
-msgid "Use Default Maximum Days In The Future A Booking Is Allowed"
+msgid "Minimum Booking Length"
 msgstr ""
 
 #: Languages/acf-strings.php:125
-msgid "Rentals & Bookings Settings"
+msgid "Use Default Maximum Booking Length"
 msgstr ""
 
 #: Languages/acf-strings.php:126
-msgid "Fold long price tables"
+msgid "Maximum Booking Length"
 msgstr ""
 
 #: Languages/acf-strings.php:127
-msgid "On: a product page price table longer than the number below shows its first rows, then a \"Show all N prices\" button that opens the rest. The best-value price always stays in view. Off: every row shows."
+msgid "Maximum Days In The Future A Booking Is Allowed"
 msgstr ""
 
 #: Languages/acf-strings.php:128
-msgid "Rows shown first"
+msgid "Use Default Maximum Days In The Future A Booking Is Allowed"
 msgstr ""
 
 #: Languages/acf-strings.php:129
-msgid "From 1 to 20. The rest open with the \"Show all N prices\" button. A table with this many rows or fewer always shows whole."
+msgid "Rentals & Bookings Settings"
+msgstr ""
+
+#: Languages/acf-strings.php:130
+msgid "Fold long price tables"
 msgstr ""
 
 #: Languages/acf-strings.php:131
-msgid "On: a Generate my price button on each rental's Pricing tab. Enter what the item cost you and how you want to price it, and it suggests the rental prices, with how soon the item pays for itself. It only fills in the price fields; nothing changes until you update the product. Off: no button."
+msgid "On: a product page price table longer than the number below shows its first rows, then a \"Show all N prices\" button that opens the rest. The best-value price always stays in view. Off: every row shows."
 msgstr ""
 
 #: Languages/acf-strings.php:132
-msgid "Show the price breakdown in the cart and checkout"
+msgid "Rows shown first"
 msgstr ""
 
 #: Languages/acf-strings.php:133
-msgid "On: under each rental in the cart and checkout, after its dates and length, the lines its price is made of, as the product page lists them above the total (for example 5 days and 3 days extra × $10.00). Off: the dates and length only, which keeps each line short."
+msgid "From 1 to 20. The rest open with the \"Show all N prices\" button. A table with this many rows or fewer always shows whole."
 msgstr ""
 
 #: Languages/acf-strings.php:135
-msgid "Store open time"
+msgid "On: a Generate my price button on each rental's Pricing tab. Enter what the item cost you and how you want to price it, and it suggests the rental prices, with how soon the item pays for itself. It only fills in the price fields; nothing changes until you update the product. Off: no button."
 msgstr ""
 
 #: Languages/acf-strings.php:136
-msgid "Store close time"
+msgid "Show the price breakdown in the cart and checkout"
 msgstr ""
 
 #: Languages/acf-strings.php:137
-msgid "Store closed days and holidays"
-msgstr ""
-
-#: Languages/acf-strings.php:138
-msgid "Applies to"
+msgid "On: under each rental in the cart and checkout, after its dates and length, the lines its price is made of, as the product page lists them above the total (for example 5 days and 3 days extra × $10.00). Off: the dates and length only, which keeps each line short."
 msgstr ""
 
 #: Languages/acf-strings.php:139
-msgid "Start date padding"
+msgid "Store open time"
+msgstr ""
+
+#: Languages/acf-strings.php:140
+msgid "Store close time"
 msgstr ""
 
 #: Languages/acf-strings.php:141
-msgid "Unit"
+msgid "Store closed days and holidays"
 msgstr ""
 
 #: Languages/acf-strings.php:142
-msgid "Date-only rentals are booked by"
+msgid "Applies to"
 msgstr ""
 
 #: Languages/acf-strings.php:143
-msgid "Which days a rental with dates (no times) holds."
-msgstr ""
-
-#: Languages/acf-strings.php:144
-msgid "For Nights. Shown to guests, for example \"3:00 pm\". Text only: it does not change availability."
+msgid "Start date padding"
 msgstr ""
 
 #: Languages/acf-strings.php:145
-msgid "For Nights. Shown to guests, for example \"11:00 am\". Text only: it does not change availability."
+msgid "Unit"
 msgstr ""
 
 #: Languages/acf-strings.php:146
-msgid "Allow rentals to start on the same day as they are returned"
+msgid "Date-only rentals are booked by"
 msgstr ""
 
 #: Languages/acf-strings.php:147
-msgid "For date-only products rented by the day. On: a unit returned on a day can go out again that day, so another rental may start on the return day. Off: the return day stays with the rental that ends on it. Turnover time still applies, and rentals booked before a change keep the days they were booked with. Products rented by the night always free the check-out day; rentals with a time of day are held to the minute."
+msgid "Which days a rental with dates (no times) holds."
 msgstr ""
 
 #: Languages/acf-strings.php:148
-msgid "Buffer before booking"
+msgid "For Nights. Shown to guests, for example \"3:00 pm\". Text only: it does not change availability."
 msgstr ""
 
 #: Languages/acf-strings.php:149
-msgid "Buffer after booking"
+msgid "For Nights. Shown to guests, for example \"11:00 am\". Text only: it does not change availability."
 msgstr ""
 
 #: Languages/acf-strings.php:150
-msgid "Minimum booking length"
+msgid "Allow rentals to start on the same day as they are returned"
 msgstr ""
 
 #: Languages/acf-strings.php:151
-msgid "Maximum booking length"
+msgid "For date-only products rented by the day. On: a unit returned on a day can go out again that day, so another rental may start on the return day. Off: the return day stays with the rental that ends on it. Turnover time still applies, and rentals booked before a change keep the days they were booked with. Products rented by the night always free the check-out day; rentals with a time of day are held to the minute."
 msgstr ""
 
 #: Languages/acf-strings.php:152
-msgid "Maximum days in the future a booking is allowed"
+msgid "Buffer before booking"
 msgstr ""
 
 #: Languages/acf-strings.php:153
-msgid "Who can overbook"
+msgid "Buffer after booking"
 msgstr ""
 
 #: Languages/acf-strings.php:154
-msgid "Who may save a booking the stock cannot cover (\"Overbook: save anyway\") on the order screen, in Swap item and in Rentals > Bookings. Everyone else can still book, change dates and swap whenever the stock covers it."
+msgid "Minimum booking length"
 msgstr ""
 
 #: Languages/acf-strings.php:155
-msgid "Administrators only"
+msgid "Maximum booking length"
 msgstr ""
 
 #: Languages/acf-strings.php:156
-msgid "Administrators and Shop Managers"
+msgid "Maximum days in the future a booking is allowed"
 msgstr ""
 
 #: Languages/acf-strings.php:157
-msgid "Nobody"
+msgid "Who can overbook"
 msgstr ""
 
 #: Languages/acf-strings.php:158
-msgid "Every rental in an order uses the same dates"
+msgid "Who may save a booking the stock cannot cover (\"Overbook: save anyway\") on the order screen, in Swap item and in Rentals > Bookings. Everyone else can still book, change dates and swap whenever the stock covers it."
 msgstr ""
 
 #: Languages/acf-strings.php:159
-msgid "For shops that rent everything for one event. On: the first rental's dates lock the calendar for the rest of the cart, a Change dates for all button moves every rental together, and checkout refuses a cart with mixed dates. Rentals with a set length (where the shopper does not choose the end) keep their own dates. Off: each rental has its own dates. Orders made by staff are not affected."
+msgid "Administrators only"
 msgstr ""
 
 #: Languages/acf-strings.php:160
-msgid "Remember dates between products"
+msgid "Administrators and Shop Managers"
 msgstr ""
 
 #: Languages/acf-strings.php:161
-msgid "On: the dates and number of guests a shopper picks for one rental are remembered, so the next rental opens with them already picked. Off: every rental opens with nothing picked, nothing is remembered after an add to cart, and emptying the cart (or removing its last rental) forgets the dates. Dates picked in the shop-wide date widget still apply to every rental until the cart is emptied, and a link that carries dates still opens its product on them."
+msgid "Nobody"
 msgstr ""
 
 #: Languages/acf-strings.php:162
-msgid "Date formatting"
+msgid "Every rental in an order uses the same dates"
 msgstr ""
 
 #: Languages/acf-strings.php:163
-msgid "Customer-side date field"
+msgid "For shops that rent everything for one event. On: the first rental's dates lock the calendar for the rest of the cart, a Change dates for all button moves every rental together, and checkout refuses a cart with mixed dates. Rentals with a set length (where the shopper does not choose the end) keep their own dates. Off: each rental has its own dates. Orders made by staff are not affected."
 msgstr ""
 
 #: Languages/acf-strings.php:164
-msgid "Year-Month-Day (i.e. 2022-01-10)"
+msgid "Remember dates between products"
 msgstr ""
 
 #: Languages/acf-strings.php:165
-msgid "Month day, Year (i.e. January 10, 2022)"
+msgid "On: the dates and number of guests a shopper picks for one rental are remembered, so the next rental opens with them already picked. Off: every rental opens with nothing picked, nothing is remembered after an add to cart, and emptying the cart (or removing its last rental) forgets the dates. Dates picked in the shop-wide date widget still apply to every rental until the cart is emptied, and a link that carries dates still opens its product on them."
 msgstr ""
 
 #: Languages/acf-strings.php:166
-msgid "month/day/year (i.e. 01/10/2022)"
+msgid "Date formatting"
 msgstr ""
 
 #: Languages/acf-strings.php:167
-msgid "day/month/year (i.e. 10/01/2022)"
+msgid "Customer-side date field"
 msgstr ""
 
 #: Languages/acf-strings.php:168
-msgid "month/day/year, no leading zeros (i.e. 1/10/2022)"
+msgid "Year-Month-Day (i.e. 2022-01-10)"
 msgstr ""
 
 #: Languages/acf-strings.php:169
-msgid "day/month/year, no leading zeros (i.e. 10/1/2022)"
+msgid "Month day, Year (i.e. January 10, 2022)"
 msgstr ""
 
 #: Languages/acf-strings.php:170
-msgid "day.month.year (i.e. 10.01.2022)"
+msgid "month/day/year (i.e. 01/10/2022)"
 msgstr ""
 
 #: Languages/acf-strings.php:171
-msgid "day-month-year (i.e. 10-01-2022)"
+msgid "day/month/year (i.e. 10/01/2022)"
 msgstr ""
 
 #: Languages/acf-strings.php:172
-msgid "Year/Month/Day (i.e. 2022/01/10)"
+msgid "month/day/year, no leading zeros (i.e. 1/10/2022)"
 msgstr ""
 
 #: Languages/acf-strings.php:173
-msgid "Mon day, Year (i.e. Jan 10, 2022)"
+msgid "day/month/year, no leading zeros (i.e. 10/1/2022)"
 msgstr ""
 
 #: Languages/acf-strings.php:174
-msgid "day Mon Year (i.e. 10 Jan 2022)"
+msgid "day.month.year (i.e. 10.01.2022)"
 msgstr ""
 
 #: Languages/acf-strings.php:175
-msgid "day Month Year (i.e. 10 January 2022)"
+msgid "day-month-year (i.e. 10-01-2022)"
 msgstr ""
 
 #: Languages/acf-strings.php:176
-msgid "Weekday, Mon day, Year (i.e. Mon, Jan 10, 2022)"
+msgid "Year/Month/Day (i.e. 2022/01/10)"
 msgstr ""
 
 #: Languages/acf-strings.php:177
-msgid "Weekday day Mon Year (i.e. Mon 10 Jan 2022)"
+msgid "Mon day, Year (i.e. Jan 10, 2022)"
 msgstr ""
 
 #: Languages/acf-strings.php:178
-msgid "Weekday, Month day, Year (i.e. Monday, January 10, 2022)"
+msgid "day Mon Year (i.e. 10 Jan 2022)"
 msgstr ""
 
 #: Languages/acf-strings.php:179
-msgid "Customer-side time field"
+msgid "day Month Year (i.e. 10 January 2022)"
 msgstr ""
 
 #: Languages/acf-strings.php:180
-msgid "4:33 am (am / pm)"
+msgid "Weekday, Mon day, Year (i.e. Mon, Jan 10, 2022)"
 msgstr ""
 
 #: Languages/acf-strings.php:181
-msgid "4:33 AM (AM / PM)"
+msgid "Weekday day Mon Year (i.e. Mon 10 Jan 2022)"
 msgstr ""
 
 #: Languages/acf-strings.php:182
-msgid "04:33 (24 hour time format)"
+msgid "Weekday, Month day, Year (i.e. Monday, January 10, 2022)"
 msgstr ""
 
 #: Languages/acf-strings.php:183
-msgid "Daily rates are priced per"
+msgid "Customer-side time field"
 msgstr ""
 
 #: Languages/acf-strings.php:184
-msgid "How a daily rate is worded on product pages and in the booking bar. A holiday let is priced per night and a kayak per day; the arithmetic is the same (the 7th to the 10th is 3 nights or 3 days). A product can choose its own under Pricing."
+msgid "4:33 am (am / pm)"
 msgstr ""
 
 #: Languages/acf-strings.php:185
-msgid "Day ($50 / day, 3 days)"
+msgid "4:33 AM (AM / PM)"
 msgstr ""
 
 #: Languages/acf-strings.php:186
-msgid "Night ($50 / night, 3 nights)"
+msgid "04:33 (24 hour time format)"
 msgstr ""
 
 #: Languages/acf-strings.php:187
-msgid "Which products ask for guests"
+msgid "Daily rates are priced per"
 msgstr ""
 
 #: Languages/acf-strings.php:188
-msgid "A product asks for guests once its Guests tab is not Off. These are the store's defaults for those products; a product can choose its own guest types."
+msgid "How a daily rate is worded on product pages and in the booking bar. A holiday let is priced per night and a kayak per day; the arithmetic is the same (the 7th to the 10th is 3 nights or 3 days). A product can choose its own under Pricing."
 msgstr ""
 
 #: Languages/acf-strings.php:189
-msgid "Adults are always asked for. Tick none for a single guest count. Own types are named below (\"Youth 13-17\"); one without a name is not asked."
+msgid "Day ($50 / day, 3 days)"
 msgstr ""
 
 #: Languages/acf-strings.php:190
-msgid "Age note for adults"
+msgid "Night ($50 / night, 3 nights)"
 msgstr ""
 
 #: Languages/acf-strings.php:191
+msgid "Which products ask for guests"
+msgstr ""
+
+#: Languages/acf-strings.php:192
+msgid "A product asks for guests once its Guests tab is not Off. These are the store's defaults for those products; a product can choose its own guest types."
+msgstr ""
+
+#: Languages/acf-strings.php:193
+msgid "Adults are always asked for. Tick none for a single guest count. Own types are named below (\"Youth 13-17\"); one without a name is not asked."
+msgstr ""
+
+#: Languages/acf-strings.php:194
+msgid "Age note for adults"
+msgstr ""
+
+#: Languages/acf-strings.php:195
 #: Model/Guests.php:337
 msgid "Ages 13 or above"
 msgstr ""
 
-#: Languages/acf-strings.php:192
+#: Languages/acf-strings.php:196
 msgid "Age note for children"
 msgstr ""
 
-#: Languages/acf-strings.php:193
+#: Languages/acf-strings.php:197
 #: Model/Guests.php:339
 msgid "Ages 2–12"
 msgstr ""
 
-#: Languages/acf-strings.php:194
+#: Languages/acf-strings.php:198
 msgid "Age note for infants"
 msgstr ""
 
-#: Languages/acf-strings.php:195
+#: Languages/acf-strings.php:199
 #: Model/Guests.php:341
 msgid "Under 2"
 msgstr ""
 
-#: Languages/acf-strings.php:196
+#: Languages/acf-strings.php:200
 msgid "Note for pets"
 msgstr ""
 
-#: Languages/acf-strings.php:197
+#: Languages/acf-strings.php:201
 msgid "Bringing a service animal?"
 msgstr ""
 
-#: Languages/acf-strings.php:198
+#: Languages/acf-strings.php:202
 msgid "Age note for seniors"
 msgstr ""
 
-#: Languages/acf-strings.php:199
+#: Languages/acf-strings.php:203
 #: Model/Guests.php:343
 msgid "Ages 65 or above"
 msgstr ""
 
-#: Languages/acf-strings.php:200
+#: Languages/acf-strings.php:204
 msgid "Note for students"
 msgstr ""
 
-#: Languages/acf-strings.php:201
+#: Languages/acf-strings.php:205
 msgid "With a student card"
 msgstr ""
 
-#: Languages/acf-strings.php:202
+#: Languages/acf-strings.php:206
 msgid "Own guest type 1"
 msgstr ""
 
-#: Languages/acf-strings.php:203
+#: Languages/acf-strings.php:207
 msgid "Youth"
 msgstr ""
 
-#: Languages/acf-strings.php:204
+#: Languages/acf-strings.php:208
 msgid "Note for own type 1"
 msgstr ""
 
-#: Languages/acf-strings.php:205
+#: Languages/acf-strings.php:209
 msgid "Ages 13-17"
 msgstr ""
 
-#: Languages/acf-strings.php:206
+#: Languages/acf-strings.php:210
 msgid "Own guest type 2"
 msgstr ""
 
-#: Languages/acf-strings.php:207
+#: Languages/acf-strings.php:211
 msgid "Note for own type 2"
 msgstr ""
 
-#: Languages/acf-strings.php:208
+#: Languages/acf-strings.php:212
 msgid "Own guest type 3"
 msgstr ""
 
-#: Languages/acf-strings.php:209
+#: Languages/acf-strings.php:213
 msgid "Note for own type 3"
 msgstr ""
 
-#: Languages/acf-strings.php:210
+#: Languages/acf-strings.php:214
 msgid "Infants take a seat"
 msgstr ""
 
-#: Languages/acf-strings.php:211
+#: Languages/acf-strings.php:215
 msgid "For products whose guests each take a place (seats on a tour): an infant then takes a seat of their own, free of charge. Off: infants ride on a lap and take no seat."
 msgstr ""
 
-#: Languages/acf-strings.php:213
+#: Languages/acf-strings.php:217
 msgid "Mode"
 msgstr ""
 
-#: Languages/acf-strings.php:214
+#: Languages/acf-strings.php:218
 msgid "Production"
 msgstr ""
 
-#: Languages/acf-strings.php:217
+#: Languages/acf-strings.php:221
 msgid "Also write the routine rental events (booking saves, checkout checks, upgrade steps) to WooCommerce > Status > Logs, source \"sibooking\". Errors and warnings are always logged; turn this on while you investigate a problem, then off again."
 msgstr ""
 
-#: Languages/acf-strings.php:218
+#: Languages/acf-strings.php:222
 msgid "Use legacy pricing (deprecated)"
 msgstr ""
 
-#: Languages/acf-strings.php:219
+#: Languages/acf-strings.php:223
 msgid "Off (recommended): rentals are priced by the unified pricing engine, the same rules as our Magento and Shopify apps. On: the pricing code from before unified pricing prices every rental exactly as it used to. Kept for checking a price a customer asks about. Orders already placed keep their price either way."
 msgstr ""
 
-#: Languages/acf-strings.php:221
+#: Languages/acf-strings.php:225
 msgid "ICS export security keys"
 msgstr ""
 
-#: Languages/acf-strings.php:222
+#: Languages/acf-strings.php:226
 msgid "Key"
 msgstr ""
 
-#: Languages/acf-strings.php:223
+#: Languages/acf-strings.php:227
 #: vendor-prefixed/salesigniter/text-overrides/src/Catalogue.php:51
 msgid "Emails"
 msgstr ""
 
-#: Languages/acf-strings.php:225
+#: Languages/acf-strings.php:229
 msgid "Remind the customer before their rental starts. How many reminders, and how far ahead, is set here; what the email says is set further down this section."
 msgstr ""
 
-#: Languages/acf-strings.php:226
+#: Languages/acf-strings.php:230
 msgid "Active"
 msgstr ""
 
-#: Languages/acf-strings.php:227
+#: Languages/acf-strings.php:231
 msgid "Name"
 msgstr ""
 
-#: Languages/acf-strings.php:228
+#: Languages/acf-strings.php:232
 msgid "Optional. A name for this reminder, shown on the settings summary and in the order note."
 msgstr ""
 
-#: Languages/acf-strings.php:229
+#: Languages/acf-strings.php:233
 msgid "Time before pickup"
 msgstr ""
 
-#: Languages/acf-strings.php:230
+#: Languages/acf-strings.php:234
 msgid "Send at (time of day)"
 msgstr ""
 
-#: Languages/acf-strings.php:231
+#: Languages/acf-strings.php:235
 msgid "Optional, and only for days: send at this time of day instead of exactly at the offset."
 msgstr ""
 
-#: Languages/acf-strings.php:233
+#: Languages/acf-strings.php:237
 msgid "Remind the customer before the rental is due back. How many reminders, and how far ahead, is set here; what the email says is set further down this section."
 msgstr ""
 
-#: Languages/acf-strings.php:234
+#: Languages/acf-strings.php:238
 msgid "Time before the rental is due back"
 msgstr ""
 
-#: Languages/acf-strings.php:235
+#: Languages/acf-strings.php:239
 msgid "Reminder status"
 msgstr ""
 
-#: Languages/acf-strings.php:236
+#: Languages/acf-strings.php:240
 msgid "No rental reminders are configured yet."
 msgstr ""
 
-#: Languages/acf-strings.php:237
+#: Languages/acf-strings.php:241
 msgid "Send this email"
 msgstr ""
 
-#: Languages/acf-strings.php:239
+#: Languages/acf-strings.php:243
 msgid "{site_title}, {order_date} and {order_number} work here."
 msgstr ""
 
-#: Languages/acf-strings.php:241
+#: Languages/acf-strings.php:245
 msgid "The line printed at the top of the email, inside the header."
 msgstr ""
 
-#: Languages/acf-strings.php:243
+#: Languages/acf-strings.php:247
 msgid "Other languages"
 msgstr ""
 
-#: Languages/acf-strings.php:244
+#: Languages/acf-strings.php:248
 msgid "A customer is emailed in the language they booked in, in the wording we ship for that language — add a row only to change it."
 msgstr ""
 
-#: Languages/acf-strings.php:245
+#: Languages/acf-strings.php:249
 msgid "Add a language"
 msgstr ""
 
-#: Languages/acf-strings.php:246
+#: Languages/acf-strings.php:250
 #: vendor-prefixed/salesigniter/text-overrides/src/Screen.php:115
 msgid "Language"
 msgstr ""
 
-#: Languages/acf-strings.php:248
+#: Languages/acf-strings.php:252
 msgid "Printed under the products, above the footer. Merge tags work here too."
 msgstr ""
 
-#: Languages/acf-strings.php:249
+#: Languages/acf-strings.php:253
 msgid "BCC admin recipient(s)"
 msgstr ""
 
-#: Languages/acf-strings.php:250
+#: Languages/acf-strings.php:254
 msgid "Comma separated. Leave empty to send only to the customer."
 msgstr ""
 
-#: Languages/acf-strings.php:252
+#: Languages/acf-strings.php:256
 msgid "Which format to send. Multipart sends both and lets the mail client choose."
 msgstr ""
 
-#: Languages/acf-strings.php:253
+#: Languages/acf-strings.php:257
 msgid "Plain text"
 msgstr ""
 
-#: Languages/acf-strings.php:254
+#: Languages/acf-strings.php:258
 msgid "HTML"
 msgstr ""
 
-#: Languages/acf-strings.php:255
+#: Languages/acf-strings.php:259
 msgid "Multipart"
 msgstr ""
 
-#: Languages/acf-strings.php:256
+#: Languages/acf-strings.php:260
 msgid "Calendar Report"
 msgstr ""
 
-#: Languages/acf-strings.php:260
+#: Languages/acf-strings.php:264
 msgid "Calendar Format"
 msgstr ""
 
-#: Languages/acf-strings.php:261
+#: Languages/acf-strings.php:265
 msgid "Start & End Date"
 msgstr ""
 
-#: Languages/acf-strings.php:262
+#: Languages/acf-strings.php:266
 msgid "Start through End Date"
 msgstr ""
 
-#: Languages/acf-strings.php:263
+#: Languages/acf-strings.php:267
 msgid "Start & End Date With Buffer"
 msgstr ""
 
-#: Languages/acf-strings.php:264
+#: Languages/acf-strings.php:268
 msgid "Start through End Date With Buffer"
 msgstr ""
 
-#: Languages/acf-strings.php:267
+#: Languages/acf-strings.php:271
 msgid "Search product name or sku"
 msgstr ""
 
@@ -5257,20 +5303,111 @@ msgstr[1] ""
 msgid "See the log"
 msgstr ""
 
-#: Model/Availability.php:69
-msgid "The start date is too early"
+#. translators: %s: earliest allowed start date (or date and time)
+#: Model/Availability.php:74
+#, php-format
+msgid "The start date is too early. Earliest available start: %s."
 msgstr ""
 
-#: Model/Availability.php:72
-msgid "The start or end date is disabled"
+#. translators: %s: latest allowed booking date, e.g. "December 31, 2026"
+#: Model/Availability.php:81
+#, php-format
+msgid "Bookings are open through %s."
 msgstr ""
 
-#: Model/Availability.php:164
+#: Model/Availability.php:99
+msgid "Not enough inventory for the dates selected: no units are available."
+msgstr ""
+
+#. translators: %d: number of available units
+#: Model/Availability.php:102
+#, php-format
+msgid "Not enough inventory for the dates selected: only %d unit is available."
+msgid_plural "Not enough inventory for the dates selected: only %d units are available."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: closed-day reason, e.g. "Public holiday"
+#: Model/Availability.php:290
+#, php-format
+msgid "Pick-up is not available on that date (%s)."
+msgstr ""
+
+#: Model/Availability.php:292
+msgid "Pick-up is not available on that date because it is closed."
+msgstr ""
+
+#. translators: %s: closed-day reason, e.g. "Public holiday"
+#: Model/Availability.php:297
+#, php-format
+msgid "Returns are not available on that date (%s)."
+msgstr ""
+
+#: Model/Availability.php:299
+msgid "Returns are not available on that date because it is closed."
+msgstr ""
+
+#. translators: %s: closed-day reason, e.g. "Public holiday"
+#: Model/Availability.php:303
+#, php-format
+msgid "Those start and return dates are closed (%s)."
+msgstr ""
+
+#: Model/Availability.php:305
+msgid "Those start and return dates are closed."
+msgstr ""
+
+#. translators: %s: number of minutes
+#: Model/Availability.php:327
+#: Assets/public/js/sibookingCalendarUi.js:118
+#, php-format,js-format
+msgid "%s minute"
+msgid_plural "%s minutes"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: number of days
+#: Model/Availability.php:337
+#: Assets/public/js/sibookingCalendarUi.js:128
+#, php-format,js-format
+msgid "%s day"
+msgid_plural "%s days"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: number of weeks
+#: Model/Availability.php:342
+#: Assets/public/js/sibookingCalendarUi.js:131
+#, php-format,js-format
+msgid "%s week"
+msgid_plural "%s weeks"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: number of months
+#: Model/Availability.php:347
+#: Assets/public/js/sibookingCalendarUi.js:134
+#, php-format,js-format
+msgid "%s month"
+msgid_plural "%s months"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: number of years
+#: Model/Availability.php:352
+#: Assets/public/js/sibookingCalendarUi.js:137
+#, php-format,js-format
+msgid "%s year"
+msgid_plural "%s years"
+msgstr[0] ""
+msgstr[1] ""
+
+#: Model/Availability.php:375
 msgid "Choose at least one night: the check-out day must be after the check-in day."
 msgstr ""
 
 #. translators: %d: nights
-#: Model/Availability.php:170
+#: Model/Availability.php:381
 #, php-format
 msgid "The minimum stay is %d night."
 msgid_plural "The minimum stay is %d nights."
@@ -5278,25 +5415,27 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: nights
-#: Model/Availability.php:174
+#: Model/Availability.php:385
 #, php-format
 msgid "The maximum stay is %d night."
 msgid_plural "The maximum stay is %d nights."
 msgstr[0] ""
 msgstr[1] ""
 
-#. translators: 1: number, 2: unit (hours or days)
-#: Model/Availability.php:205
-#: Model/Availability.php:234
+#. translators: %s: minimum rental length, e.g. "2 hours" or "1 day"
+#. translators: %s: minimum rental length, e.g. "2 days" or "1 day"
+#: Model/Availability.php:416
+#: Model/Availability.php:445
 #, php-format
-msgid "The minimum rental length is %1$s %2$s"
+msgid "The minimum rental length is %s."
 msgstr ""
 
-#. translators: 1: number, 2: unit (hours or days)
-#: Model/Availability.php:212
-#: Model/Availability.php:241
+#. translators: %s: maximum rental length, e.g. "3 days" or "1 hour"
+#. translators: %s: maximum rental length, e.g. "3 days" or "1 day"
+#: Model/Availability.php:423
+#: Model/Availability.php:452
 #, php-format
-msgid "The maximum rental length is %1$s %2$s"
+msgid "The maximum rental length is %s."
 msgstr ""
 
 #: Model/BookingStates.php:131
@@ -5319,73 +5458,73 @@ msgstr ""
 msgid "Past"
 msgstr ""
 
-#: Model/CalendarStyle.php:69
+#: Model/CalendarStyle.php:74
 msgid "Popup range picker"
 msgstr ""
 
-#: Model/CalendarStyle.php:70
+#: Model/CalendarStyle.php:75
 msgid "The same guided flow, opened from a \"Select your dates\" field. A floating card on desktop, a bottom sheet on phones."
 msgstr ""
 
-#: Model/CalendarStyle.php:96
+#: Model/CalendarStyle.php:101
 msgid "Pricing card"
 msgstr ""
 
-#: Model/CalendarStyle.php:97
+#: Model/CalendarStyle.php:102
 msgid "Only the price display changes: a \"From\" pricing card with a rate table under the title. The add-to-cart button, quantity and the rest of the page stay as they are."
 msgstr ""
 
-#: Model/CalendarStyle.php:187
+#: Model/CalendarStyle.php:192
 msgid "Units left: text"
 msgstr ""
 
-#: Model/CalendarStyle.php:188
+#: Model/CalendarStyle.php:193
 msgid "Units left: background"
 msgstr ""
 
-#: Model/CalendarStyle.php:189
+#: Model/CalendarStyle.php:194
 msgid "Low stock: text"
 msgstr ""
 
-#: Model/CalendarStyle.php:190
+#: Model/CalendarStyle.php:195
 msgid "Low stock: background"
 msgstr ""
 
-#: Model/CalendarStyle.php:197
+#: Model/CalendarStyle.php:202
 msgid "Airy"
 msgstr ""
 
-#: Model/CalendarStyle.php:198
+#: Model/CalendarStyle.php:203
 msgid "Card"
 msgstr ""
 
-#: Model/CalendarStyle.php:199
+#: Model/CalendarStyle.php:204
 msgid "Bold"
 msgstr ""
 
-#: Model/CalendarStyle.php:200
+#: Model/CalendarStyle.php:205
 msgid "Classic"
 msgstr ""
 
-#: Model/CalendarStyle.php:213
-#: Assets/public/js/sibookingCalendarUi.js:100
+#: Model/CalendarStyle.php:226
+#: Assets/public/js/sibookingCalendarUi.js:145
 msgid "Start Time"
 msgstr ""
 
-#: Model/CalendarStyle.php:215
-#: Assets/public/js/sibookingCalendarUi.js:102
+#: Model/CalendarStyle.php:228
+#: Assets/public/js/sibookingCalendarUi.js:147
 msgid "End Time"
 msgstr ""
 
-#: Model/CalendarStyle.php:511
+#: Model/CalendarStyle.php:563
 msgid "to"
 msgstr ""
 
-#: Model/CalendarStyle.php:514
+#: Model/CalendarStyle.php:566
 msgid "Scroll to increment"
 msgstr ""
 
-#: Model/CalendarStyle.php:515
+#: Model/CalendarStyle.php:567
 msgid "Click to toggle"
 msgstr ""
 
@@ -6565,6 +6704,7 @@ msgid "Rental length (%s%%)"
 msgstr ""
 
 #: Model/Pricing/Unified.php:381
+#: Assets/public/js/sibookingCalendarUi.js:339
 msgid "Rental length"
 msgstr ""
 
@@ -6692,7 +6832,7 @@ msgstr ""
 
 #: templates/single-product/add-to-cart/calendar.php:68
 #: templates/single-product/add-to-cart/calendar.php:72
-#: Assets/public/js/sibookingCalendarUi.js:1859
+#: Assets/public/js/sibookingCalendarUi.js:2622
 msgid "Select your dates"
 msgstr ""
 
@@ -7010,7 +7150,7 @@ msgid "Next page"
 msgstr ""
 
 #: Assets/admin/js/InventoryReport.js:269
-#: Assets/admin/js/sibooking-fullcalendar.js:394
+#: Assets/admin/js/sibooking-fullcalendar.js:396
 msgid "Remove filter"
 msgstr ""
 
@@ -7106,12 +7246,12 @@ msgid "Also in:"
 msgstr ""
 
 #: Assets/public/js/sibooking-grouped.js:227
-#: Assets/public/js/sibookingCalendarUi.js:1557
+#: Assets/public/js/sibookingCalendarUi.js:2319
 msgid "The price for these dates could not be loaded."
 msgstr ""
 
 #: Assets/public/js/sibooking-grouped.js:228
-#: Assets/public/js/sibookingCalendarUi.js:1558
+#: Assets/public/js/sibookingCalendarUi.js:2320
 msgid "Try again"
 msgstr ""
 
@@ -7212,140 +7352,518 @@ msgid_plural "%1$d nights selected, check-out %2$s"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Assets/public/js/sibookingCalendarUi.js:208
+#. translators: %s: number of nights
+#: Assets/public/js/sibookingCalendarUi.js:125
+#, js-format
+msgid "%s night"
+msgid_plural "%s nights"
+msgstr[0] ""
+msgstr[1] ""
+
+#: Assets/public/js/sibookingCalendarUi.js:254
 msgid "Morning"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:209
+#: Assets/public/js/sibookingCalendarUi.js:255
 msgid "Afternoon"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:210
+#: Assets/public/js/sibookingCalendarUi.js:256
 msgid "Evening"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:234
+#. translators: %d: number of minutes, e.g. 45
+#: Assets/public/js/sibookingCalendarUi.js:275
+#, js-format
+msgid "%d min"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:280
+msgid "1 hr"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:282
+#, js-format
+msgid "%d hrs"
+msgstr ""
+
+#. translators: %s: decimal number of hours, e.g. 1.5
+#: Assets/public/js/sibookingCalendarUi.js:286
+#, js-format
+msgid "%s hrs"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:298
 msgid "Pick a date first"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:248
+#: Assets/public/js/sibookingCalendarUi.js:312
 #, js-format
 msgid "Open %1$s – %2$s"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:273
+#. translators: %s: short date such as Sat 20 Dec
+#: Assets/public/js/sibookingCalendarUi.js:327
+#, js-format
+msgid "Returning %s"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:330
+msgid "Different day"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:338
+msgid "Quick duration"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:347
+msgid "Until close"
+msgstr ""
+
+#. translators: %s: return clock time, e.g. 2:30 pm
+#: Assets/public/js/sibookingCalendarUi.js:351
+#, js-format
+msgid "Until %s"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:352
+msgid "longest available"
+msgstr ""
+
+#. translators: %s: return clock time, e.g. 12:00 pm
+#: Assets/public/js/sibookingCalendarUi.js:356
+#, js-format
+msgid "until %s"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:397
 msgid "before pick-up"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:275
+#: Assets/public/js/sibookingCalendarUi.js:398
+msgid "Before your pick-up time"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:400
+msgid "After your return time"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:404
+#, js-format
+msgid "Too early — earliest pick-up is %s"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:405
+msgid "Too early to book"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:409
+#, js-format
+msgid "Shorter than the minimum rental length (%s)"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:410
+msgid "Shorter than the minimum rental length"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:416
+#, js-format
+msgid "Longer than the maximum rental length (%s)"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:417
+msgid "Longer than the maximum rental length"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:418
 msgid "The rental from this time runs into a booking"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:276
+#: Assets/public/js/sibookingCalendarUi.js:421
+msgid "Booked or inside the turnover buffer"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:422
+msgid "Booked"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:424
+msgid "Outside available hours"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:426
 msgid "same as pick-up"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:283
+#: Assets/public/js/sibookingCalendarUi.js:433
 msgid "No times left on this day"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:285
-msgid "Greyed times are booked or inside the turnover buffer."
+#: Assets/public/js/sibookingCalendarUi.js:473
+#, js-format
+msgid "before the earliest pick-up (%s)"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:600
+#: Assets/public/js/sibookingCalendarUi.js:474
+msgid "too early to book"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:479
+#, js-format
+msgid "under the %s minimum"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:480
+msgid "under the minimum length"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:486
+#, js-format
+msgid "over the %s maximum"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:487
+msgid "over the maximum length"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:489
+msgid "would overlap a later booking"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:494
+msgid "booked (including turnover buffer)"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:498
+msgid "outside available hours"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:501
+msgid "after your return time"
+msgstr ""
+
+#. translators: %s: reason time slots are unavailable
+#: Assets/public/js/sibookingCalendarUi.js:506
+#, js-format
+msgid "Greyed times are %s."
+msgstr ""
+
+#. translators: 1: first reason, 2: second reason
+#: Assets/public/js/sibookingCalendarUi.js:510
+#, js-format
+msgid "Greyed times are %1$s or %2$s."
+msgstr ""
+
+#. translators: 1: comma-separated reasons, 2: final reason
+#: Assets/public/js/sibookingCalendarUi.js:513
+#, js-format
+msgid "Greyed times are %1$s, or %2$s."
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:834
 msgid "Use these dates for all first, or choose Cancel."
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:603
-#: Assets/public/js/sibookingCalendarUi.js:1080
+#: Assets/public/js/sibookingCalendarUi.js:837
+#: Assets/public/js/sibookingCalendarUi.js:1544
 msgid "Please first select your booking dates"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:606
+#: Assets/public/js/sibookingCalendarUi.js:840
 msgid "Please select your pick-up and return times"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:610
+#: Assets/public/js/sibookingCalendarUi.js:844
 msgid "Please select your pick-up time"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:634
+#: Assets/public/js/sibookingCalendarUi.js:882
 #, js-format
 msgid "There is not %d free on those dates. Please pick your dates again."
 msgid_plural "There are not %d free on those dates. Please pick your dates again."
 msgstr[0] ""
 msgstr[1] ""
 
-#: Assets/public/js/sibookingCalendarUi.js:688
+#: Assets/public/js/sibookingCalendarUi.js:936
 msgid "This could not be added to the cart: a field on this page that is not shown is not filled in correctly. Please reload the page and try again, or contact us if it keeps happening."
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:816
-msgid "Disabled"
-msgstr ""
-
-#: Assets/public/js/sibookingCalendarUi.js:828
+#: Assets/public/js/sibookingCalendarUi.js:1080
 msgid "Preparation day"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:839
+#: Assets/public/js/sibookingCalendarUi.js:1091
 msgid "Too close to the next booking to start"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:857
+#: Assets/public/js/sibookingCalendarUi.js:1111
 #, js-format
 msgid "%d left"
 msgstr ""
 
-#. translators: 1: the first day searched, 2: the last day searched
-#: Assets/public/js/sibookingCalendarUi.js:1056
+#. translators: %s: earliest start date
+#: Assets/public/js/sibookingCalendarUi.js:1136
+#, js-format
+msgid "Earliest available start is %s"
+msgstr ""
+
+#. translators: %s: latest bookable date
+#: Assets/public/js/sibookingCalendarUi.js:1143
+#: Assets/public/js/sibookingCalendarUi.js:1154
+#: Assets/public/js/sibookingCalendarUi.js:1179
+#, js-format
+msgid "Bookings are open through %s"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:1161
+msgid "Before your pick-up date"
+msgstr ""
+
+#. translators: %s: maximum rental length, e.g. "3 days"
+#: Assets/public/js/sibookingCalendarUi.js:1174
+#, js-format
+msgid "Maximum stay is %s"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:1174
+#, js-format
+msgid "Maximum rental length is %s"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:1181
+msgid "Unavailable past the next booking"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:1187
+msgid "Choose at least 1 night"
+msgstr ""
+
+#. translators: %s: minimum rental length, e.g. "2 days"
+#: Assets/public/js/sibookingCalendarUi.js:1196
+#, js-format
+msgid "Minimum stay is %s"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:1196
+#, js-format
+msgid "Minimum rental length is %s"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:1427
+#, js-format
+msgid "Not available on your dates, %1$s to %2$s — %3$s. Please choose other dates."
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:1429
 #, js-format
 msgid "Not available on your dates, %1$s to %2$s. Please choose other dates."
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1096
+#: Assets/public/js/sibookingCalendarUi.js:1463
+#, js-format
+msgid "Your previous times were shorter than this product's minimum length (%s). Please choose new times."
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:1465
+#, js-format
+msgid "Your previous times were longer than this product's maximum length (%s). Please choose new times."
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:1472
+msgid "Your previous times are not available on this product. Please choose new times."
+msgstr ""
+
+#. translators: %s: latest bookable date
+#: Assets/public/js/sibookingCalendarUi.js:1497
+#, js-format
+msgid "bookings are open through %s"
+msgstr ""
+
+#. translators: %s: closed-day reason, e.g. "Public holiday"
+#: Assets/public/js/sibookingCalendarUi.js:1506
+#, js-format
+msgid "closed (%s)"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:1509
+msgid "pick-up date is closed"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:1511
+msgid "return date is closed"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:1512
+msgid "closed on those dates"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:1516
+msgid "choose at least 1 night"
+msgstr ""
+
+#. translators: %s: minimum rental length
+#: Assets/public/js/sibookingCalendarUi.js:1524
+#, js-format
+msgid "minimum stay is %s"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:1524
+#, js-format
+msgid "minimum rental length is %s"
+msgstr ""
+
+#. translators: %s: maximum rental length
+#: Assets/public/js/sibookingCalendarUi.js:1531
+#, js-format
+msgid "maximum stay is %s"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:1531
+#, js-format
+msgid "maximum rental length is %s"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:1535
+msgid "too close to another booking for preparation time"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:1538
+msgid "fully booked"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:1560
 msgid "Booking dates updated"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1100
+#: Assets/public/js/sibookingCalendarUi.js:1564
 msgid "Your dates could not be saved. Check your connection and try again."
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1243
+#. translators: %s: short date such as Sat 20 Dec
+#: Assets/public/js/sibookingCalendarUi.js:1771
+#, js-format
+msgid "Return same day (%s)"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:1906
 msgid "Your booking"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1248
+#: Assets/public/js/sibookingCalendarUi.js:1911
 #, js-format
 msgid "Pick-up %s"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1292
-msgid "Tap a day to continue. Greyed days are booked, closed, or too close to the next booking."
+#. translators: %s: short date such as Sat 20 Dec
+#: Assets/public/js/sibookingCalendarUi.js:1932
+#, js-format
+msgid "Returning %s. Choose a return time."
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1293
+#: Assets/public/js/sibookingCalendarUi.js:1992
+msgid "closed"
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:1993
+msgid "too close to the next booking"
+msgstr ""
+
+#. translators: %s: reason days are greyed out
+#: Assets/public/js/sibookingCalendarUi.js:1997
+#, js-format
+msgid "Tap a day to continue. Greyed days are %s."
+msgstr ""
+
+#. translators: 1: first reason, 2: second reason
+#: Assets/public/js/sibookingCalendarUi.js:2000
+#, js-format
+msgid "Tap a day to continue. Greyed days are %1$s or %2$s."
+msgstr ""
+
+#. translators: 1: comma-separated reasons, 2: final reason
+#: Assets/public/js/sibookingCalendarUi.js:2003
+#, js-format
+msgid "Tap a day to continue. Greyed days are %1$s, or %2$s."
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:2005
+msgid "Tap a day to continue."
+msgstr ""
+
+#. translators: %s: latest bookable date
+#: Assets/public/js/sibookingCalendarUi.js:2009
+#: Assets/public/js/sibookingCalendarUi.js:2024
+#, js-format
+msgid "Bookings open through %s."
+msgstr ""
+
+#. translators: %s: minimum rental length
+#: Assets/public/js/sibookingCalendarUi.js:2016
+#, js-format
+msgid "Minimum stay: %s."
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:2016
+#, js-format
+msgid "Minimum: %s."
+msgstr ""
+
+#. translators: %s: maximum rental length
+#: Assets/public/js/sibookingCalendarUi.js:2020
+#, js-format
+msgid "Maximum stay: %s."
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:2020
+#, js-format
+msgid "Maximum: %s."
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:2031
+msgid "Days past the next booking cannot be picked."
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:2033
+msgid "Closed return days cannot be picked."
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:2036
 msgid "Days before pick-up and past the next booking cannot be picked."
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1294
+#: Assets/public/js/sibookingCalendarUi.js:2038
+msgid "Days before pick-up and closed return days cannot be picked."
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:2041
+msgid "Choose a check-out day after your check-in date."
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:2042
+msgid "Choose a return day on or after your pick-up date."
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:2049
+msgid "Choosing a time moves straight to return times for the same day."
+msgstr ""
+
+#: Assets/public/js/sibookingCalendarUi.js:2050
 msgid "Choosing a time moves straight to the return date."
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1374
+#: Assets/public/js/sibookingCalendarUi.js:2132
 msgid "Choose"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1378
+#: Assets/public/js/sibookingCalendarUi.js:2136
 msgid "Change"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1453
+#: Assets/public/js/sibookingCalendarUi.js:2211
 msgid "Total for your dates"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1610
+#: Assets/public/js/sibookingCalendarUi.js:2373
 #, js-format
 msgid "for %d hour"
 msgid_plural "for %d hours"
@@ -7353,75 +7871,75 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: 1: "1 day", 2: "3 hours"
-#: Assets/public/js/sibookingCalendarUi.js:1615
+#: Assets/public/js/sibookingCalendarUi.js:2378
 #, js-format
 msgid "for %1$s %2$s"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1620
+#: Assets/public/js/sibookingCalendarUi.js:2383
 #, js-format
 msgid "for %d night"
 msgid_plural "for %d nights"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1622
+#: Assets/public/js/sibookingCalendarUi.js:2385
 #, js-format
 msgid "for %d day"
 msgid_plural "for %d days"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1665
+#: Assets/public/js/sibookingCalendarUi.js:2428
 msgid "1 day"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1665
+#: Assets/public/js/sibookingCalendarUi.js:2428
 #, js-format
 msgid "%d days"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1697
+#: Assets/public/js/sibookingCalendarUi.js:2460
 msgid "1 hour"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1697
+#: Assets/public/js/sibookingCalendarUi.js:2460
 #, js-format
 msgid "%s hours"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1714
+#: Assets/public/js/sibookingCalendarUi.js:2477
 msgid "Start over"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1727
+#: Assets/public/js/sibookingCalendarUi.js:2490
 msgid "Select your dates to see the booking summary"
 msgstr ""
 
 #. translators: %s: the dates of the order, e.g. "November 10, 2026 to November 12, 2026"
-#: Assets/public/js/sibookingCalendarUi.js:1743
+#: Assets/public/js/sibookingCalendarUi.js:2506
 #, js-format
 msgid "This rental is not available on your order's dates, %s. Use Change dates for all to choose other dates."
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1765
+#: Assets/public/js/sibookingCalendarUi.js:2528
 msgid "Choose the new dates for every rental in this order."
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1766
+#: Assets/public/js/sibookingCalendarUi.js:2529
 msgid "Use these dates for all"
 msgstr ""
 
 #. translators: %s: the dates of the order, e.g. "November 10, 2026 to November 12, 2026"
-#: Assets/public/js/sibookingCalendarUi.js:1770
+#: Assets/public/js/sibookingCalendarUi.js:2533
 #, js-format
 msgid "Every rental in this order uses the same dates: %s."
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1771
+#: Assets/public/js/sibookingCalendarUi.js:2534
 msgid "Change dates for all"
 msgstr ""
 
-#: Assets/public/js/sibookingCalendarUi.js:1803
+#: Assets/public/js/sibookingCalendarUi.js:2566
 msgid "Those dates could not be saved. Please try again."
 msgstr ""

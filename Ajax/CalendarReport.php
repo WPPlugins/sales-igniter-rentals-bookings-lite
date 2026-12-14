@@ -350,12 +350,16 @@ class CalendarReport {
                     $url = $order->get_edit_order_url();
                 }
             }
+            $row_dt  = $b->is_out ? $b->start_datetime : $b->end_datetime;
+            $pid     = (int) $b->product_id;
+            $time    = \Sibooking\Admin\Ui\Format::showTime( $row_dt, $pid ) ? date_i18n( $fmt, strtotime( $row_dt ) ) : '';
+            $in_time = \Sibooking\Admin\Ui\Format::showTime( $b->end_datetime, $pid ) ? date_i18n( $fmt, strtotime( $b->end_datetime ) ) : '';
             $out[] = [
                 'dir'      => $dir,
                 'is_out'   => (bool) $b->is_out,
                 'is_in'    => (bool) $b->is_in,
-                'time'     => date_i18n( $fmt, strtotime( $b->is_out ? $b->start_datetime : $b->end_datetime ) ),
-                'in_time'  => date_i18n( $fmt, strtotime( $b->end_datetime ) ),
+                'time'     => $time,
+                'in_time'  => $in_time,
                 'order_id' => $b->order_id ? (int) $b->order_id : null,
                 'order_url'=> $url,
                 'customer' => $customer,
@@ -457,7 +461,18 @@ class CalendarReport {
         foreach ( $order->get_items() as $item ) {
             $from = $item->get_meta( 'sibooking-from' );
             $to   = $item->get_meta( 'sibooking-to' );
-            $period = $from ? '<span class="sib-om-when">' . esc_html( date_i18n( wc_date_format(), strtotime( $from ) ) ) . ' <span class="sib-muted">' . esc_html( date_i18n( wc_time_format(), strtotime( $from ) ) ) . '</span><br>→ ' . esc_html( date_i18n( wc_date_format(), strtotime( $to ) ) ) . ' <span class="sib-muted">' . esc_html( date_i18n( wc_time_format(), strtotime( $to ) ) ) . '</span></span>' : '<span class="sib-muted">—</span>';
+            $pid  = $item instanceof \WC_Order_Item_Product ? ( $item->get_variation_id() ?: $item->get_product_id() ) : 0;
+            if ( $from ) {
+                $from_time = \Sibooking\Admin\Ui\Format::showTime( $from, $pid )
+                    ? ' <span class="sib-muted">' . esc_html( date_i18n( wc_time_format(), strtotime( $from ) ) ) . '</span>'
+                    : '';
+                $to_time   = \Sibooking\Admin\Ui\Format::showTime( $to, $pid )
+                    ? ' <span class="sib-muted">' . esc_html( date_i18n( wc_time_format(), strtotime( $to ) ) ) . '</span>'
+                    : '';
+                $period = '<span class="sib-om-when">' . esc_html( date_i18n( wc_date_format(), strtotime( $from ) ) ) . $from_time . '<br>→ ' . esc_html( date_i18n( wc_date_format(), strtotime( $to ) ) ) . $to_time . '</span>';
+            } else {
+                $period = '<span class="sib-muted">—</span>';
+            }
             $edit = $item->get_product_id() ? get_edit_post_link( $item->get_product_id(), 'raw' ) : '';
             // another product for the same dates (MVP-08): the order screen opens its swap dialog on this line
             $swap = $from && $item instanceof \WC_Order_Item_Product && true === \Sibooking\Model\ItemSwap::swappable( $order, $item )

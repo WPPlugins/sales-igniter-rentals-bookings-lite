@@ -235,23 +235,71 @@
         return cap;
     }
 
-    /** Add a {quantity,type} length to a moment; h/d/w/m/y and hours/days spellings. */
+    /** Add a {quantity,type} length to a moment; min/h/d/w/m/y and plural spellings. */
     function addLength(m, len) {
         var out = toMoment(m);
         if (!len || len.quantity === undefined || len.quantity === '') return out;
         var q = parseFloat(len.quantity);
+        if (isNaN(q)) return out;
         switch (len.type) {
+            case 'minutes': case 'min': case 'mins': out.add(q, 'minutes'); break;
             case 'hours': case 'h': out.add(q, 'h'); break;
             case 'days': case 'd': out.add(q, 'd'); break;
-            case 'w': out.add(q, 'w'); break;
-            case 'm': out.add(q, 'M'); break; // a lowercase m is a month
-            case 'y': out.add(q, 'y'); break;
+            case 'weeks': case 'w': out.add(q, 'w'); break;
+            case 'months': case 'm': out.add(q, 'M'); break; // a lowercase m is a month
+            case 'years': case 'y': out.add(q, 'y'); break;
         }
         return out;
     }
 
     function hasLength(len) {
         return len && typeof len === 'object' && len.quantity !== undefined && len.quantity !== '' && len.quantity !== null;
+    }
+
+    /** Approximate positive length in minutes (0 when empty or invalid). */
+    function lengthMinutes(len) {
+        if (!hasLength(len)) return 0;
+        var q = parseFloat(len.quantity);
+        if (isNaN(q) || q <= 0) return 0;
+        switch (len.type) {
+            case 'minutes': case 'min': case 'mins': return q;
+            case 'hours': case 'h': return q * 60;
+            case 'days': case 'd': return q * MIN_PER_DAY;
+            case 'weeks': case 'w': return q * MIN_PER_DAY * 7;
+            case 'months': case 'm': return q * MIN_PER_DAY * 30;
+            case 'years': case 'y': return q * MIN_PER_DAY * 365;
+        }
+        return 0;
+    }
+
+    /**
+     * Does a timed rental [startDay fromTime, endDay toTime] satisfy minLength?
+     * Mirrors Model\Availability::length() (2-minute grace).
+     */
+    function meetsMinLength(startDay, fromTime, endDay, toTime, minLength) {
+        if (!hasLength(minLength) || !(parseFloat(minLength.quantity) > 0)) return true;
+        var sDay = moment.isMoment(startDay) ? startDay.format(DAY) : String(startDay || '').slice(0, 10);
+        var eDay = moment.isMoment(endDay) ? endDay.format(DAY) : String(endDay || '').slice(0, 10);
+        var sAbs = absMinutes(sDay + (fromTime ? ' ' + fromTime : ' 00:00'));
+        var eAbs = absMinutes(eDay + (toTime ? ' ' + toTime : ' 00:00'));
+        if (isNaN(sAbs) || isNaN(eAbs)) return true;
+        var minEnd = absMinutes(addLength(moment.utc(0).add(sAbs, 'minutes'), minLength).format('YYYY-MM-DD HH:mm'));
+        return isNaN(minEnd) ? true : eAbs >= minEnd - 2;
+    }
+
+    /**
+     * Does a timed rental [startDay fromTime, endDay toTime] stay within maxLength?
+     * Mirrors Model\Availability::length() (2-minute grace).
+     */
+    function withinMaxLength(startDay, fromTime, endDay, toTime, maxLength) {
+        if (!hasLength(maxLength) || !(parseFloat(maxLength.quantity) > 0)) return true;
+        var sDay = moment.isMoment(startDay) ? startDay.format(DAY) : String(startDay || '').slice(0, 10);
+        var eDay = moment.isMoment(endDay) ? endDay.format(DAY) : String(endDay || '').slice(0, 10);
+        var sAbs = absMinutes(sDay + (fromTime ? ' ' + fromTime : ' 00:00'));
+        var eAbs = absMinutes(eDay + (toTime ? ' ' + toTime : ' 00:00'));
+        if (isNaN(sAbs) || isNaN(eAbs)) return true;
+        var maxEnd = absMinutes(addLength(moment.utc(0).add(sAbs, 'minutes'), maxLength).format('YYYY-MM-DD HH:mm'));
+        return isNaN(maxEnd) ? true : eAbs <= maxEnd + 2;
     }
 
     /** True when date lies inside a {from,to} closed-day range (dates or datetimes). */
@@ -388,7 +436,26 @@
     function maxDate(data, start, bookedDates, pickupTime, quantity) {
         var cands = [];
         if (data.maxFutureDaysDate) cands.push(moment(data.maxFutureDaysDate));
-        if (start && hasLength(data.maxLength)) cands.push(addLength(toMoment(start), data.maxLength));
+        if (start && hasLength(data.maxLength)) {
+            if (pickupTime && data.timed) {
+                var startDayStr = toMoment(start).format(DAY);
+                var pickStr = startDayStr + ' ' + pickupTime;
+                var pAbs = absMinutes(pickStr);
+                if (!isNaN(pAbs)) {
+                    var maxM = addLength(moment.utc(0).add(pAbs, 'minutes'), data.maxLength);
+                    var maxDay = maxM.format(DAY);
+                    if (maxDay > startDayStr && !slotsFor(data, maxDay, quantity, 'to', { pickup: pickStr }).some(function (s) { return !s.disabled; })) {
+                        var prevDay = moment.utc(maxDay, DAY).subtract(1, 'd').format(DAY);
+                        maxDay = prevDay < startDayStr ? startDayStr : prevDay;
+                    }
+                    cands.push(moment(maxDay, DAY));
+                } else {
+                    cands.push(addLength(toMoment(start), data.maxLength));
+                }
+            } else {
+                cands.push(addLength(toMoment(start), data.maxLength));
+            }
+        }
         if (start && data.dated) {
             // a date rental runs to 23:59 of its last day: it must be back After minutes
             // before the next reservation it would reach (lastEndDay())
@@ -726,9 +793,30 @@
         var first = toMinutes(slots[0]), last = toMinutes(slots[slots.length - 1]);
         var other = absMinutes(side === 'to' ? ctx.pickup : ctx.ret);
         var span = side !== 'to' && hasLength(ctx.length) && parseFloat(ctx.length.quantity) > 0 ? ctx.length : null;
+        var minEndAbs = null, maxEndAbs = null;
+        if (side === 'to' && !isNaN(other)) {
+            if (hasLength(data.minLength) && parseFloat(data.minLength.quantity) > 0) {
+                var minM = absMinutes(addLength(moment.utc(0).add(other, 'minutes'), data.minLength).format('YYYY-MM-DD HH:mm'));
+                if (!isNaN(minM)) minEndAbs = minM;
+            }
+            if (hasLength(data.maxLength) && parseFloat(data.maxLength.quantity) > 0) {
+                var maxM = absMinutes(addLength(moment.utc(0).add(other, 'minutes'), data.maxLength).format('YYYY-MM-DD HH:mm'));
+                if (!isNaN(maxM)) maxEndAbs = maxM;
+            }
+        }
         av.forEach(function (slot, i) {
             if (slot.disabled) return;
             var t = d0 + toMinutes(slot.time);
+            if (minEndAbs !== null && t < minEndAbs) {
+                slot.disabled = true;
+                slot.reason = 'too-short';
+                return;
+            }
+            if (maxEndAbs !== null && t > maxEndAbs) {
+                slot.disabled = true;
+                slot.reason = 'too-long';
+                return;
+            }
             var o = other;
             if (isNaN(o)) {
                 if (side === 'to') o = i > 0 ? d0 + toMinutes(slots[i - 1]) : d0 - MIN_PER_DAY + last;
@@ -890,6 +978,148 @@
     function firstAvailableSlot(availability) {
         for (var i = 0; i < availability.length; i++) if (!availability[i].disabled) return availability[i].time;
         return null;
+    }
+
+    /**
+     * Does the product have any sub-day rate period (< 24h / 1440 min)?
+     * Used by same-day-first `auto` mode so hourly/sub-day products skip the redundant
+     * return-date grid while day-only rentals (e.g. $85/day campervans) stay classic 4-step.
+     */
+    function hasSubDayRate(data) {
+        if (!data || typeof data !== 'object') return false;
+        if (Array.isArray(data.durationTiers)) {
+            if (data.durationTiers.some(function (m) { var n = Number(m); return isFinite(n) && n > 0 && n < MIN_PER_DAY; })) {
+                return true;
+            }
+        }
+        if (Array.isArray(data.rates)) {
+            return data.rates.some(function (r) {
+                if (!r || !r.period) return false;
+                var m = /^\s*(\d+)\s*(min|mins|minute|minutes|h|hr|hrs|hour|hours)\s*$/i.exec(String(r.period));
+                if (!m) return false;
+                var n = parseInt(m[1], 10);
+                var mins = /^m/i.test(m[2]) ? n : n * 60;
+                return mins > 0 && mins < MIN_PER_DAY;
+            });
+        }
+        return false;
+    }
+
+    /**
+     * Quick duration chips for a same-day return, strictly derived from `slots` (the output of
+     * slotsFor(..., 'to')). Never invents off-grid times or bypasses bookings, buffers, minLength
+     * or maxLength.
+     *
+     * Rules:
+     *  - Candidate durations come from sub-day tiers (< 1440 min); flat hourly ([60] or empty)
+     *    falls back to [60, 120, 240] (1h, 2h, 4h).
+     *  - Appends "Until close" (`kind: 'until_close'`) when storeClose > storeOpen (omitted for
+     *    overnight stores where close <= open) and closing time is an enabled slot not already covered.
+     *  - Hides chips that run past closing, exceed maxLength, or hit a booking/buffer/outside window.
+     *  - When a mid-day booking/buffer hides a longer candidate chip AND a later enabled slot exists
+     *    past the longest remaining chip, appends one `kind: 'longest_available'` chip for the last
+     *    enabled slot before the block.
+     *  - Returns [] when fewer than 2 chips are available (hide the entire strip).
+     *
+     * @param {Array<{time:string,disabled:boolean,reason:string|null}>} slots
+     * @param {number[]} tiers          sub-day tier durations in minutes (no prices)
+     * @param {string}   storeOpen      'HH:mm'
+     * @param {string}   storeClose     'HH:mm'
+     * @param {object}   maxLength      {quantity, type} or empty
+     * @param {string}   [pickupTime]   'HH:mm' (derived from last 'before-pickup' slot when omitted)
+     * @returns {Array<{kind:'duration'|'until_close'|'longest_available', minutes:number, endTime:string}>}
+     */
+    function computeDurationChips(slots, tiers, storeOpen, storeClose, maxLength, pickupTime) {
+        if (!Array.isArray(slots) || !slots.length) return [];
+        var allByTime = {};
+        var enabled = [];
+        var derivedPickup = null;
+        for (var i = 0; i < slots.length; i++) {
+            var s = slots[i];
+            if (!s || !s.time) continue;
+            allByTime[s.time] = s;
+            if (!s.disabled) enabled.push(s);
+            if (s.reason === 'before-pickup') derivedPickup = s.time;
+        }
+        if (!enabled.length) return [];
+        var pickStr = pickupTime || derivedPickup;
+        if (!pickStr) return [];
+        var pickupMins = toMinutes(pickStr);
+        if (isNaN(pickupMins)) return [];
+
+        var openMins = toMinutes(storeOpen || '08:00');
+        var closeMins = toMinutes(storeClose || '18:00');
+        var isOvernight = !(closeMins > openMins);
+        var maxMins = lengthMinutes(maxLength) || Infinity;
+
+        var cleanTiers = [];
+        if (Array.isArray(tiers)) {
+            tiers.forEach(function (v) {
+                var n = Math.round(Number(v));
+                if (isFinite(n) && n > 0 && n < MIN_PER_DAY && cleanTiers.indexOf(n) === -1) cleanTiers.push(n);
+            });
+            cleanTiers.sort(function (a, b) { return a - b; });
+        }
+        var candidates = (!cleanTiers.length || (cleanTiers.length === 1 && cleanTiers[0] === 60))
+            ? [60, 120, 240]
+            : cleanTiers;
+
+        var chips = [];
+        var seenEnd = {};
+        var hadBookingBlock = false;
+        var longestNormalMins = 0;
+
+        candidates.forEach(function (dur) {
+            if (dur > maxMins) return;
+            var targetMins = pickupMins + dur;
+            if (!isOvernight && targetMins > closeMins) return;
+            if (targetMins >= MIN_PER_DAY) return;
+            var tStr = hhmm(targetMins);
+            var slot = allByTime[tStr];
+            if (!slot) return;
+            if (!slot.disabled) {
+                if (!seenEnd[tStr]) {
+                    seenEnd[tStr] = true;
+                    chips.push({ kind: 'duration', minutes: dur, endTime: tStr });
+                    if (dur > longestNormalMins) longestNormalMins = dur;
+                }
+            } else if (slot.reason === 'booked' || slot.reason === 'outside') {
+                hadBookingBlock = true;
+            }
+        });
+
+        if (!isOvernight) {
+            var closeDur = closeMins - pickupMins;
+            if (closeDur > 0 && closeDur <= maxMins) {
+                var closeStr = hhmm(closeMins);
+                var closeSlot = allByTime[closeStr];
+                if (closeSlot) {
+                    if (!closeSlot.disabled) {
+                        if (!seenEnd[closeStr]) {
+                            seenEnd[closeStr] = true;
+                            chips.push({ kind: 'until_close', minutes: closeDur, endTime: closeStr });
+                            if (closeDur > longestNormalMins) longestNormalMins = closeDur;
+                        }
+                    } else if (closeSlot.reason === 'booked' || closeSlot.reason === 'outside') {
+                        hadBookingBlock = true;
+                    }
+                }
+            }
+        }
+
+        if (hadBookingBlock) {
+            // Find the last enabled slot in the contiguous/available window before the block
+            // (all slots in slotsFor('to') past a blocking reservation are already marked 'booked',
+            // so the last enabled slot is the exact end of the longest available same-day rental).
+            var lastEnabled = enabled[enabled.length - 1];
+            var lastDur = toMinutes(lastEnabled.time) - pickupMins;
+            if (lastDur > 0 && lastDur > longestNormalMins && !seenEnd[lastEnabled.time]) {
+                seenEnd[lastEnabled.time] = true;
+                chips.push({ kind: 'longest_available', minutes: lastDur, endTime: lastEnabled.time });
+            }
+        }
+
+        return chips.length >= 2 ? chips : [];
     }
 
     /* ---------------------------------------------------- a date calendar */
@@ -1144,6 +1374,9 @@
         unitsCap: unitsCap,
         addLength: addLength,
         hasLength: hasLength,
+        lengthMinutes: lengthMinutes,
+        meetsMinLength: meetsMinLength,
+        withinMaxLength: withinMaxLength,
         inRange: inRange,
         isDayDisabled: isDayDisabled,
         disabledBy: disabledBy,
@@ -1169,6 +1402,8 @@
         timeSlots: timeSlots,
         slotAvailability: slotAvailability,
         firstAvailableSlot: firstAvailableSlot,
+        hasSubDayRate: hasSubDayRate,
+        computeDurationChips: computeDurationChips,
         toMinutes: toMinutes,
         buildSteps: buildSteps,
         dayCount: dayCount,

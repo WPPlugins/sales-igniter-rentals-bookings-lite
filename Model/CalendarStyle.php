@@ -31,6 +31,11 @@ class CalendarStyle {
     const DEFAULT_RADIUS   = 10;
     const DEFAULT_INTERVAL = 30;
 
+    const SAME_DAY_AUTO          = 'auto';
+    const SAME_DAY_ASK           = 'ask_return_date';
+    const DEFAULT_SAME_DAY_FLOW  = self::SAME_DAY_AUTO;
+    const DEFAULT_DURATION_CHIPS = true;
+
     /**
      * The stock badge under a day number ("3 left"), 1.0.3. Everything else in the
      * palette still derives from the main colour; these two pairs do not, because
@@ -198,6 +203,14 @@ class CalendarStyle {
             'card'    => __( 'Card', 'sales-igniter-rentals-bookings-lite' ),
             'bold'    => __( 'Bold', 'sales-igniter-rentals-bookings-lite' ),
             'classic' => __( 'Classic', 'sales-igniter-rentals-bookings-lite' ),
+        ];
+    }
+
+    /** Labels for the Date & Time return-date flow setting. */
+    public static function sameDayFlowLabels() {
+        return [
+            self::SAME_DAY_AUTO => __( 'Same day first (automatic)', 'sales-igniter-rentals-bookings-lite' ),
+            self::SAME_DAY_ASK  => __( 'Always ask for return date', 'sales-igniter-rentals-bookings-lite' ),
         ];
     }
 
@@ -457,11 +470,48 @@ class CalendarStyle {
         return $v === null || $v === '' ? true : (bool) $v;
     }
 
+    /**
+     * Return-date flow for Date & Time rentals: 'auto' (default: jump straight to return
+     * time on products with sub-day rates or same-day-only max length, with a 1-click
+     * "Different day" switcher) or 'ask_return_date' (classic 4-step flow with a
+     * "Return same day" shortcut). A product override wins over the store setting.
+     *
+     * @param int $productId optional product id (a variation resolves to its parent)
+     * @return string auto | ask_return_date
+     */
+    public function getSameDayFlow( $productId = 0 ) {
+        if ( array_key_exists( 'sameDayFlow', self::$preview ) ) {
+            $p = (string) self::$preview['sameDayFlow'];
+            return in_array( $p, [ self::SAME_DAY_AUTO, self::SAME_DAY_ASK ], true ) ? $p : self::DEFAULT_SAME_DAY_FLOW;
+        }
+        if ( $productId > 0 ) {
+            $subject = \Sibooking\Model\PricingSubject::of( (int) $productId );
+            $own     = $subject ? (string) \Sibooking\Model\Config::field( 'sibooking_same_day_flow', $subject ) : '';
+            if ( in_array( $own, [ self::SAME_DAY_AUTO, self::SAME_DAY_ASK ], true ) ) {
+                return $own;
+            }
+        }
+        $value = (string) \Sibooking\Model\Config::option( 'sibooking_calendar_same_day_flow' );
+        return in_array( $value, [ self::SAME_DAY_AUTO, self::SAME_DAY_ASK ], true ) ? $value : self::DEFAULT_SAME_DAY_FLOW;
+    }
+
+    /** Quick duration chips above same-day return times. Default on. */
+    public function showDurationChips() {
+        if ( array_key_exists( 'durationChips', self::$preview ) ) {
+            return (bool) self::$preview['durationChips'];
+        }
+        // raw option: ACF formats an empty true_false to false, which would hide chips
+        // on every site that has never saved the styler
+        $v = get_option( 'options_sibooking_calendar_duration_chips', null );
+        return $v === null || $v === '' ? self::DEFAULT_DURATION_CHIPS : (bool) $v;
+    }
 
     /**
      * What the front-end JS needs; merged into the calendar data as 'ui'.
+     *
+     * @param int $productId optional product id for per-product calendar flow overrides
      */
-    public function getUiData() {
+    public function getUiData( $productId = 0 ) {
         return [
             'firstDay'      => (int) get_option( 'start_of_week', 0 ),
             'locale'        => $this->getPickerLocale(),
@@ -475,6 +525,8 @@ class CalendarStyle {
             'lowStock'      => $this->getLowStock(),
             'showSteps'     => $this->showSteps(),
             'showPrices'    => $this->showPrices(),
+            'sameDayFlow'   => $this->getSameDayFlow( (int) $productId ),
+            'durationChips' => $this->showDurationChips(),
             'layout'        => $this->getLayout(),
             'labels'        => $this->labels(),
         ];

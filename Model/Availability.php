@@ -21,6 +21,8 @@ final class Availability {
 
 	/** The start is before the earliest start the product allows (its padding). */
 	const TOO_EARLY = 'too_early';
+	/** The start or end is past the product's maximum booking horizon (max future days). */
+	const TOO_FAR = 'too_far';
 	/** The start or the end falls on a closed day (or a start-only / end-only closure). */
 	const CLOSED = 'closed';
 	/** A stay of nights with no night in it. */
@@ -65,20 +67,41 @@ final class Availability {
 		$skip      = array_flip( (array) ( $context['skip'] ?? [] ) );
 		$reasons   = [];
 
-		if ( ! isset( $skip[ self::TOO_EARLY ] ) && self::tooEarly( $productId, $start ) ) {
-			$reasons[ self::TOO_EARLY ] = __( 'The start date is too early', 'sales-igniter-rentals-bookings-lite' );
+		if ( ! isset( $skip[ self::TOO_EARLY ] ) ) {
+			$earliest = self::earliestStart( $productId, $start );
+			if ( null !== $earliest ) {
+				/* translators: %s: earliest allowed start date (or date and time) */
+				$reasons[ self::TOO_EARLY ] = sprintf( __( 'The start date is too early. Earliest available start: %s.', 'sales-igniter-rentals-bookings-lite' ), UtilityDate::customerDate( $earliest ) );
+			}
 		}
-		if ( ! isset( $skip[ self::CLOSED ] ) && self::closed( $productId, $start, $end ) ) {
-			$reasons[ self::CLOSED ] = __( 'The start or end date is disabled', 'sales-igniter-rentals-bookings-lite' );
+		if ( ! isset( $skip[ self::TOO_FAR ] ) ) {
+			$horizon = self::tooFar( $productId, $start, $end );
+			if ( null !== $horizon ) {
+				/* translators: %s: latest allowed booking date, e.g. "December 31, 2026" */
+				$reasons[ self::TOO_FAR ] = sprintf( __( 'Bookings are open through %s.', 'sales-igniter-rentals-bookings-lite' ), UtilityDate::customerDate( substr( $horizon, 0, 10 ) ) );
+			}
+		}
+		if ( ! isset( $skip[ self::CLOSED ] ) ) {
+			$closed = self::closedDetails( $productId, $start, $end );
+			if ( null !== $closed ) {
+				$reasons[ self::CLOSED ] = self::closedMessage( $closed );
+			}
 		}
 		$reasons += self::length( $productId, $start, $end, $context, $skip );
 
 		if ( ! isset( $skip[ self::STOCK ] ) && ! isset( $reasons[ self::NO_NIGHT ] ) ) {
 			$available = self::available( $productId, $start, $end, $context );
 			if ( $available < (int) $qty ) {
+				$availCount              = max( 0, (int) $available );
 				$reasons[ self::STOCK ] = isset( $context['stock_message'] ) && is_callable( $context['stock_message'] )
 					? (string) call_user_func( $context['stock_message'], $available )
-					: __( 'Not enough inventory for the dates selected', 'sales-igniter-rentals-bookings-lite' );
+					: ( 0 === $availCount
+						? __( 'Not enough inventory for the dates selected: no units are available.', 'sales-igniter-rentals-bookings-lite' )
+						: sprintf(
+							/* translators: %d: number of available units */
+							_n( 'Not enough inventory for the dates selected: only %d unit is available.', 'Not enough inventory for the dates selected: only %d units are available.', $availCount, 'sales-igniter-rentals-bookings-lite' ),
+							$availCount
+						) );
 			}
 		}
 
@@ -123,25 +146,213 @@ final class Availability {
 	 * compares days).
 	 */
 	public static function tooEarly( $productId, $start ) {
+		return null !== self::earliestStart( $productId, $start );
+	}
+
+	/**
+	 * When $start is earlier than the product's earliest start, returns that earliest start
+	 * ('Y-m-d' for a date-only $start, 'Y-m-d H:i:s' for a timed $start); otherwise null.
+	 *
+	 * @param int    $productId
+	 * @param string $start
+	 * @return string|null
+	 */
+	public static function earliestStart( $productId, $start ) {
 		try {
 			$startAt = new Carbon( $start );
 			$minDate = new Carbon( ( new CalendarConfig() )->getEarliestStart( $productId ) );
 		} catch ( \Throwable $e ) {
-			return false;
+			return null;
 		}
-		if ( strpos( (string) $start, ' ' ) === false ) {
+		$dateOnly = strpos( (string) $start, ' ' ) === false;
+		if ( $dateOnly ) {
 			$minDate = $minDate->startOfDay();
 		}
-		return $startAt->lessThan( $minDate );
+		if ( ! $startAt->lessThan( $minDate ) ) {
+			return null;
+		}
+		return $dateOnly ? $minDate->format( 'Y-m-d' ) : $minDate->format( 'Y-m-d H:i:s' );
+	}
+
+	/**
+	 * When $start or $end is past the product's maximum booking horizon (max future days),
+	 * returns that horizon datetime ('Y-m-d H:i:s'); otherwise null.
+	 *
+	 * @param int    $productId
+	 * @param string $start
+	 * @param string $end
+	 * @return string|null
+	 */
+	public static function tooFar( $productId, $start, $end ) {
+		$horizon = (string) ( new CalendarConfig() )->getMaxFutureDaysDate( $productId );
+		if ( '' === $horizon ) {
+			return null;
+		}
+		try {
+			$maxDay   = ( new Carbon( $horizon ) )->startOfDay();
+			$startDay = ( new Carbon( $start ) )->startOfDay();
+			$endDay   = ( new Carbon( $end ) )->startOfDay();
+		} catch ( \Throwable $e ) {
+			return null;
+		}
+		return ( $startDay->greaterThan( $maxDay ) || $endDay->greaterThan( $maxDay ) ) ? $horizon : null;
 	}
 
 	/** A start or end on a closed day, or on a start-only / end-only closure. A rental may run through one. */
 	public static function closed( $productId, $start, $end ) {
+		return null !== self::closedDetails( $productId, $start, $end );
+	}
+
+	/**
+	 * Which side (start | end | both) fell on a closed day and any custom reason the admin
+	 * entered for it, or null when neither end is closed.
+	 *
+	 * @param int    $productId
+	 * @param string $start
+	 * @param string $end
+	 * @return array{side: string, reason: string}|null
+	 */
+	public static function closedDetails( $productId, $start, $end ) {
 		$disabled  = new DisabledDates();
-		$validator = new Validation();
-		return $validator->validate_disabled_dates( [ $start, $end ], $productId, (array) $disabled->get_disabled_dates_by_product( $productId, true, 'both' ) )
-			|| $validator->validate_disabled_dates( [ $start, $start ], $productId, (array) $disabled->get_disabled_dates_by_product( $productId, true, 'start' ) )
-			|| $validator->validate_disabled_dates( [ $end, $end ], $productId, (array) $disabled->get_disabled_dates_by_product( $productId, true, 'end' ) );
+		$both      = (array) $disabled->get_disabled_dates_by_product( $productId, true, 'both' );
+		$startOnly = (array) $disabled->get_disabled_dates_by_product( $productId, true, 'start' );
+		$endOnly   = (array) $disabled->get_disabled_dates_by_product( $productId, true, 'end' );
+
+		$startHit = self::matchClosedDate( $start, $both ) ?? self::matchClosedDate( $start, $startOnly );
+		$endHit   = self::matchClosedDate( $end, $both ) ?? self::matchClosedDate( $end, $endOnly );
+
+		if ( null === $startHit && null === $endHit ) {
+			return null;
+		}
+		$side    = ( null !== $startHit && null !== $endHit ) ? 'both' : ( null !== $startHit ? 'start' : 'end' );
+		$reasons = [];
+		foreach ( [ $startHit, $endHit ] as $hit ) {
+			if ( is_array( $hit ) && isset( $hit['reason'] ) ) {
+				$r = trim( (string) $hit['reason'] );
+				if ( '' !== $r && ! in_array( $r, $reasons, true ) ) {
+					$reasons[] = $r;
+				}
+			}
+		}
+		return [
+			'side'   => $side,
+			'reason' => implode( ' · ', $reasons ),
+		];
+	}
+
+	/**
+	 * The first closed-day row whose [from, to] range contains $moment, or null.
+	 *
+	 * @param string $moment
+	 * @param array  $rows
+	 * @return array|null
+	 */
+	private static function matchClosedDate( $moment, array $rows ) {
+		if ( ! $rows ) {
+			return null;
+		}
+		try {
+			$target = new Carbon( $moment );
+		} catch ( \Throwable $e ) {
+			return null;
+		}
+		foreach ( $rows as $row ) {
+			if ( ! is_array( $row ) || empty( $row['from'] ) || empty( $row['to'] ) ) {
+				continue;
+			}
+			try {
+				$from = new Carbon( $row['from'] );
+				$to   = new Carbon( $row['to'] );
+			} catch ( \Throwable $e ) {
+				continue;
+			}
+			if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', trim( (string) $row['to'] ) ) ) {
+				$to->endOfDay();
+			}
+			if ( $target->between( $from, $to ) ) {
+				return $row;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Customer-facing closed-day refusal naming which side is closed and any custom reason.
+	 *
+	 * @param array{side: string, reason: string} $closed
+	 * @return string
+	 */
+	private static function closedMessage( array $closed ) {
+		$reason = (string) ( $closed['reason'] ?? '' );
+		if ( 'start' === $closed['side'] ) {
+			if ( '' !== $reason ) {
+				/* translators: %s: closed-day reason, e.g. "Public holiday" */
+				return sprintf( __( 'Pick-up is not available on that date (%s).', 'sales-igniter-rentals-bookings-lite' ), $reason );
+			}
+			return __( 'Pick-up is not available on that date because it is closed.', 'sales-igniter-rentals-bookings-lite' );
+		}
+		if ( 'end' === $closed['side'] ) {
+			if ( '' !== $reason ) {
+				/* translators: %s: closed-day reason, e.g. "Public holiday" */
+				return sprintf( __( 'Returns are not available on that date (%s).', 'sales-igniter-rentals-bookings-lite' ), $reason );
+			}
+			return __( 'Returns are not available on that date because it is closed.', 'sales-igniter-rentals-bookings-lite' );
+		}
+		if ( '' !== $reason ) {
+			/* translators: %s: closed-day reason, e.g. "Public holiday" */
+			return sprintf( __( 'Those start and return dates are closed (%s).', 'sales-igniter-rentals-bookings-lite' ), $reason );
+		}
+		return __( 'Those start and return dates are closed.', 'sales-igniter-rentals-bookings-lite' );
+	}
+
+	/**
+	 * Human-readable, singularized/pluralized and translatable length text ("1 day", "2 days",
+	 * "1 hour", "1.5 hours", "30 minutes", "1 week", "2 months", "1 year").
+	 *
+	 * @param int|float|string $quantity
+	 * @param string           $type
+	 * @return string
+	 */
+	public static function formatLength( $quantity, $type ) {
+		$qtyStr = (string) $quantity;
+		$num    = (float) $quantity;
+		$isInt  = abs( $num - round( $num ) ) < 1e-9;
+		$n      = $isInt ? (int) round( $num ) : 2;
+		switch ( strtolower( trim( (string) $type ) ) ) {
+			case 'minute':
+			case 'minutes':
+			case 'min':
+			case 'mins':
+				/* translators: %s: number of minutes */
+				return sprintf( _n( '%s minute', '%s minutes', $n, 'sales-igniter-rentals-bookings-lite' ), $qtyStr );
+			case 'hour':
+			case 'hours':
+			case 'h':
+				/* translators: %s: number of hours */
+				return sprintf( _n( '%s hour', '%s hours', $n, 'sales-igniter-rentals-bookings-lite' ), $qtyStr );
+			case 'day':
+			case 'days':
+			case 'd':
+				/* translators: %s: number of days */
+				return sprintf( _n( '%s day', '%s days', $n, 'sales-igniter-rentals-bookings-lite' ), $qtyStr );
+			case 'week':
+			case 'weeks':
+			case 'w':
+				/* translators: %s: number of weeks */
+				return sprintf( _n( '%s week', '%s weeks', $n, 'sales-igniter-rentals-bookings-lite' ), $qtyStr );
+			case 'month':
+			case 'months':
+			case 'm':
+				/* translators: %s: number of months */
+				return sprintf( _n( '%s month', '%s months', $n, 'sales-igniter-rentals-bookings-lite' ), $qtyStr );
+			case 'year':
+			case 'years':
+			case 'y':
+				/* translators: %s: number of years */
+				return sprintf( _n( '%s year', '%s years', $n, 'sales-igniter-rentals-bookings-lite' ), $qtyStr );
+			default:
+				return trim( $qtyStr . ' ' . (string) $type );
+		}
 	}
 
 	/**
@@ -201,15 +412,15 @@ final class Availability {
 		if ( ! isset( $skip[ self::TOO_SHORT ] ) && ! empty( $min['quantity'] ) && ! empty( $min['type'] ) ) {
 			$minEnd = Utility::addCarbonInterval( $from->copy(), $min['quantity'], $min['type'] );
 			if ( $to->lessThan( $minEnd->subMinutes( 2 ) ) ) {
-				/* translators: 1: number, 2: unit (hours or days) */
-				$out[ self::TOO_SHORT ] = sprintf( __( 'The minimum rental length is %1$s %2$s', 'sales-igniter-rentals-bookings-lite' ), $min['quantity'], $min['type'] );
+				/* translators: %s: minimum rental length, e.g. "2 hours" or "1 day" */
+				$out[ self::TOO_SHORT ] = sprintf( __( 'The minimum rental length is %s.', 'sales-igniter-rentals-bookings-lite' ), self::formatLength( $min['quantity'], $min['type'] ) );
 			}
 		}
 		if ( ! isset( $skip[ self::TOO_LONG ] ) && ! empty( $max['quantity'] ) && ! empty( $max['type'] ) ) {
 			$maxEnd = Utility::addCarbonInterval( $from->copy(), $max['quantity'], $max['type'] );
 			if ( $to->greaterThan( $maxEnd->addMinutes( 2 ) ) ) {
-				/* translators: 1: number, 2: unit (hours or days) */
-				$out[ self::TOO_LONG ] = sprintf( __( 'The maximum rental length is %1$s %2$s', 'sales-igniter-rentals-bookings-lite' ), $max['quantity'], $max['type'] );
+				/* translators: %s: maximum rental length, e.g. "3 days" or "1 hour" */
+				$out[ self::TOO_LONG ] = sprintf( __( 'The maximum rental length is %s.', 'sales-igniter-rentals-bookings-lite' ), self::formatLength( $max['quantity'], $max['type'] ) );
 			}
 		}
 		return $out;
@@ -230,15 +441,15 @@ final class Availability {
 		if ( ! isset( $skip[ self::TOO_SHORT ] ) && ! empty( $min['quantity'] ) && ! empty( $min['type'] ) ) {
 			$minDay = Utility::addCarbonInterval( $startDay->copy(), $min['quantity'], $min['type'] )->startOfDay();
 			if ( $held->lessThan( $minDay ) ) {
-				/* translators: 1: number, 2: unit (hours or days) */
-				$out[ self::TOO_SHORT ] = sprintf( __( 'The minimum rental length is %1$s %2$s', 'sales-igniter-rentals-bookings-lite' ), $min['quantity'], $min['type'] );
+				/* translators: %s: minimum rental length, e.g. "2 days" or "1 day" */
+				$out[ self::TOO_SHORT ] = sprintf( __( 'The minimum rental length is %s.', 'sales-igniter-rentals-bookings-lite' ), self::formatLength( $min['quantity'], $min['type'] ) );
 			}
 		}
 		if ( ! isset( $skip[ self::TOO_LONG ] ) && ! empty( $max['quantity'] ) && ! empty( $max['type'] ) ) {
 			$maxDay = Utility::addCarbonInterval( $startDay->copy(), $max['quantity'], $max['type'] )->startOfDay();
 			if ( $endDay->greaterThan( $maxDay ) ) {
-				/* translators: 1: number, 2: unit (hours or days) */
-				$out[ self::TOO_LONG ] = sprintf( __( 'The maximum rental length is %1$s %2$s', 'sales-igniter-rentals-bookings-lite' ), $max['quantity'], $max['type'] );
+				/* translators: %s: maximum rental length, e.g. "3 days" or "1 day" */
+				$out[ self::TOO_LONG ] = sprintf( __( 'The maximum rental length is %s.', 'sales-igniter-rentals-bookings-lite' ), self::formatLength( $max['quantity'], $max['type'] ) );
 			}
 		}
 		return $out;

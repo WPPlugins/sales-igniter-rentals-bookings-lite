@@ -283,19 +283,21 @@
 					return '<div class="sib-empty">' + esc(t.none) + '</div>';
 				}
 				let html = '<div class="sib-pop-table"><table><thead><tr><th></th><th>' + esc(t.orders) + '</th><th>' + esc(t.customer) + '</th><th>' + esc(t.product) + '</th></tr></thead><tbody>';
+				const pillLabel = (label, val) => esc(label) + (val ? ' ' + esc(val) : '');
 				list.forEach((row) => {
 					const mark = markOf(row.dir);
 					let tag;
 					if (filter === 'in' && !mark && row.is_in) {
-						tag = '<span class="sib-cal-key sib-in">' + esc(t.inLabel) + ' ' + esc(row.in_time || row.time) + '</span>';
+						const inTime = row.in_time !== undefined ? row.in_time : row.time;
+						tag = '<span class="sib-cal-key sib-in">' + pillLabel(t.inLabel, inTime) + '</span>';
 					} else if (filter === 'out' && !mark && row.is_out) {
-						tag = '<span class="sib-cal-key sib-out">' + esc(t.outLabel) + ' ' + esc(row.time) + '</span>';
+						tag = '<span class="sib-cal-key sib-out">' + pillLabel(t.outLabel, row.time) + '</span>';
 					} else if (mark) {
 						tag = '<span class="sib-cal-key ' + esc(mark.css) + '">' + esc(mark.label) + (mark.due ? ' · ' + esc(t.due) + ' ' + esc(row.due) : '') + '</span>';
 					} else if (row.dir === 'out') {
-						tag = '<span class="sib-cal-key sib-out">' + esc(t.outLabel) + ' ' + esc(row.time) + '</span>';
+						tag = '<span class="sib-cal-key sib-out">' + pillLabel(t.outLabel, row.time) + '</span>';
 					} else {
-						tag = '<span class="sib-cal-key sib-in">' + esc(t.inLabel) + ' ' + esc(row.time) + '</span>';
+						tag = '<span class="sib-cal-key sib-in">' + pillLabel(t.inLabel, row.time) + '</span>';
 					}
 					html += '<tr><td>' + tag + '</td>' +
 						'<td>' + (row.order_id ? '<a class="sib-mono" href="' + esc(row.order_url) + '" target="_blank">#' + row.order_id + '</a>' : '<span class="sib-muted">' + esc(t.manual) + '</span>') + '</td>' +

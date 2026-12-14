@@ -647,7 +647,10 @@ class Calendar {
             'chargeReturnDay' => $productid && !$nightly && !\Sibooking\Model\RentalTypes::usesTime(\Sibooking\Model\RentalTypes::of((int) $settingsId)) && \Sibooking\Model\Pricing\ConfigFactory::countsReturnDay((int) $settingsId),
             // date picker selection + styler settings (Model\CalendarStyle); read by
             // sibookingCalendarUi.js, ignored by the previous picker
-            'ui' => (new CalendarStyle())->getUiData(),
+            'ui' => (new CalendarStyle())->getUiData($calendarDisplayType === 'global' ? 0 : (int) $settingsId),
+            // sub-day rate period lengths in minutes (no prices): drives same-day-first auto
+            // detection and Quick Duration Chips on Date & Time products
+            'durationTiers' => $this->durationTiers($settingsId, $calendarType, $calendarDisplayType, $nightly),
         ];
         // W-26: the days only a turnover buffer fills, titled "Preparation day" rather than
         // "Fully booked" by the picker
@@ -741,6 +744,7 @@ class Calendar {
             'turnoverBeforeMinutes' => 0,
             'turnoverAfterMinutes' => 0,
             'ui' => (new CalendarStyle())->getUiData(),
+            'durationTiers' => [],
             'dayPrices' => [],
             'grouped' => ['children' => $settings['children']],
         ];
@@ -1142,8 +1146,43 @@ class Calendar {
             'compositeUnits' => false,
             'unavailableParts' => [],
             'ui' => (new CalendarStyle())->getUiData(),
+            'durationTiers' => [60, 120, 240],
             'dayPrices' => $this->previewDayPrices($m),
         ];
+    }
+
+    /**
+     * Sub-day rate period lengths in minutes (lengths only, never static prices) for a
+     * Date & Time product. Empty for date-only, stay, global widget or day-only products
+     * (so `auto` same-day flow leaves day-rate rentals on the classic 4-step flow).
+     *
+     * @param int|null    $settingsId
+     * @param string      $calendarType
+     * @param string|null $calendarDisplayType
+     * @param bool        $nightly
+     * @return int[]
+     */
+    private function durationTiers($settingsId, $calendarType, $calendarDisplayType, $nightly) {
+        if ($this->slim || !$settingsId || $calendarDisplayType === 'global' || $nightly || !\Sibooking\Model\RentalTypes::usesTime($calendarType)) {
+            return [];
+        }
+        $config = \Sibooking\Model\Pricing\ConfigFactory::forProduct((int) $settingsId);
+        $tiers = [];
+        foreach ((array) ($config['rates'] ?? []) as $rate) {
+            if (!is_array($rate) || empty($rate['period'])) {
+                continue;
+            }
+            $period = \Sibooking\Vendor\SalesIgniter\RentalPricing\Core\Time\Period::parse($rate['period']);
+            if ($period) {
+                $mins = $period->minutes();
+                if ($mins > 0 && $mins < 1440) {
+                    $tiers[] = $mins;
+                }
+            }
+        }
+        $tiers = array_values(array_unique($tiers));
+        sort($tiers);
+        return $tiers;
     }
 
     /** Sample per-day prices: $50 a day, $65 at the weekend, for 90 days from the first of next month. */

@@ -278,13 +278,68 @@ class Format {
         return array_values( array_unique( array_filter( $ids ) ) );
     }
 
-    /** Date on the first line, time small on the second, in the store's formats. */
-    public static function when( $datetime ) {
+    /** @var \Sibooking\Includes\AdminOrderDates|null */
+    private static $datesEditor = null;
+
+    /**
+     * Whether a booking's stored datetime carries a meaningful time of day to display.
+     *
+     * Date-only rentals store midnight / end-of-day sentinels (00:00:00, 23:59:00, 23:59:59).
+     * When the product uses time of day (or a set-departure add-on says so), the time is always
+     * shown. When the product is date-only (or deleted), those sentinels are hidden while any
+     * real non-sentinel time (e.g. 09:30:00 from an older order before switching to date-only)
+     * is still displayed.
+     *
+     * @param string $datetime
+     * @param int    $product_id
+     * @return bool
+     */
+    public static function showTime( $datetime, $product_id = 0 ) {
+        if ( empty( $datetime ) || '0000-00-00 00:00:00' === $datetime ) {
+            return false;
+        }
+        $ts = strtotime( $datetime );
+        if ( false === $ts ) {
+            return false;
+        }
+        $pid = (int) $product_id;
+        if ( $pid <= 0 ) {
+            return true;
+        }
+        $settings_id = $pid;
+        if ( function_exists( 'wc_get_product' ) ) {
+            $product = wc_get_product( $pid );
+            if ( $product && $product->get_parent_id() ) {
+                $settings_id = (int) $product->get_parent_id();
+            }
+        }
+        if ( null === self::$datesEditor ) {
+            self::$datesEditor = new \Sibooking\Includes\AdminOrderDates();
+        }
+        if ( self::$datesEditor->uses_time( $settings_id ) ) {
+            return true;
+        }
+        $raw = trim( (string) $datetime );
+        if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', $raw ) ) {
+            return false;
+        }
+        if ( preg_match( '/\b(\d{2}:\d{2}(?::\d{2})?)\b/', $raw, $m ) ) {
+            $hms = 5 === strlen( $m[1] ) ? $m[1] . ':00' : $m[1];
+            return ! in_array( $hms, [ '00:00:00', '23:59:00', '23:59:59' ], true );
+        }
+        return ! in_array( gmdate( 'H:i:s', $ts ), [ '00:00:00', '23:59:00', '23:59:59' ], true );
+    }
+
+    /** Date on the first line, time small on the second (hidden for date-only sentinels when $product_id is given), in the store's formats. */
+    public static function when( $datetime, $product_id = 0 ) {
         if ( empty( $datetime ) || $datetime === '0000-00-00 00:00:00' ) {
             return '<span class="sib-muted">—</span>';
         }
-        $ts = strtotime( $datetime );
-        return '<span class="sib-when">' . esc_html( date_i18n( wc_date_format(), $ts ) ) . '<small>' . esc_html( date_i18n( wc_time_format(), $ts ) ) . '</small></span>';
+        $ts   = strtotime( $datetime );
+        $time = self::showTime( $datetime, $product_id )
+            ? '<small>' . esc_html( date_i18n( wc_time_format(), $ts ) ) . '</small>'
+            : '';
+        return '<span class="sib-when">' . esc_html( date_i18n( wc_date_format(), $ts ) ) . $time . '</span>';
     }
 
     /**

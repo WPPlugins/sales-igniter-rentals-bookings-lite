@@ -35,6 +35,8 @@
                 lowqty: parseInt($('#sib-low').val(), 10) || 2,
                 steps: $('#sib-steps').is(':checked') ? 1 : 0,
                 prices: $('#sib-prices').is(':checked') ? 1 : 0,
+                sameday: $('#sib-sameday').val() || 'auto',
+                chips: $('#sib-chips').is(':checked') ? 1 : 0,
                 l_start: $('#sib-label-start').val() || '', l_starttime: $('#sib-label-starttime').val() || '', l_end: $('#sib-label-end').val() || '', l_endtime: $('#sib-label-endtime').val() || ''
             };
         }
@@ -57,7 +59,7 @@
             $root.find('.sib-styler-extra').each(function () {
                 extra[$(this).data('param')] = this.type === 'checkbox' ? (this.checked ? 1 : 0) : this.value;
             });
-            return base + sep + $.param($.extend(extra, { picker: v.picker, layout: v.layout, style: v.style, color: v.color, radius: v.radius, interval: v.interval, units: v.units, ok: v.ok, okbg: v.okbg, low: v.low, lowbg: v.lowbg, lowqty: v.lowqty, steps: v.steps, prices: v.prices, l_start: v.l_start, l_starttime: v.l_starttime, l_end: v.l_end, l_endtime: v.l_endtime, _: Date.now() }));
+            return base + sep + $.param($.extend(extra, { picker: v.picker, layout: v.layout, style: v.style, color: v.color, radius: v.radius, interval: v.interval, units: v.units, ok: v.ok, okbg: v.okbg, low: v.low, lowbg: v.lowbg, lowqty: v.lowqty, steps: v.steps, prices: v.prices, sameday: v.sameday, chips: v.chips, l_start: v.l_start, l_starttime: v.l_starttime, l_end: v.l_end, l_endtime: v.l_endtime, _: Date.now() }));
         }
 
         /**
@@ -80,7 +82,7 @@
         function pushVars() {
             var v = val();
             if ($frame[0].contentWindow) {
-                $frame[0].contentWindow.postMessage({ type: 'sib-styler-vars', color: v.color, rgb: rgb(v.color), radius: v.radius, style: v.style, stock: { '--sib-ok': v.ok, '--sib-ok-bg': v.okbg, '--sib-warn': v.low, '--sib-warn-bg': v.lowbg } }, '*');
+                $frame[0].contentWindow.postMessage({ type: 'sib-styler-vars', color: v.color, rgb: rgb(v.color), radius: v.radius, style: v.style, sameDayFlow: v.sameday, durationChips: !!v.chips, stock: { '--sib-ok': v.ok, '--sib-ok-bg': v.okbg, '--sib-warn': v.low, '--sib-warn-bg': v.lowbg } }, '*');
             }
         }
 
@@ -128,6 +130,7 @@
         // radius / interval / units
         $('#sib-radius').on('input change', function () { $('#sib-radius-out').text(this.value + 'px'); pushVars(); });
         $('#sib-interval, #sib-units, #sib-steps, #sib-prices').on('change', function () { reload(); });
+        $('#sib-sameday, #sib-chips').on('change', function () { pushVars(); });
         $root.on('change', '.sib-styler-extra', function () { reload(); });
         // text an add-on put here and the four labels follow the typing
         $root.on('input', '.sib-styler-extra:not([type="checkbox"])', reloadSoon);
@@ -166,6 +169,8 @@
             $('#sib-low').val(2);
             $('#sib-steps').prop('checked', true);
             $('#sib-prices').prop('checked', false);
+            $('#sib-sameday').val('auto');
+            $('#sib-chips').prop('checked', true);
             $('#sib-label-start, #sib-label-starttime, #sib-label-end, #sib-label-endtime').val('');
             // the options an add-on put here go back to their own defaults
             $root.find('.sib-styler-extra').each(function () {

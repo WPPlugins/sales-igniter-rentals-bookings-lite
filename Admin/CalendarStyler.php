@@ -50,6 +50,8 @@ class CalendarStyler {
             'sibooking_calendar_color_low'       => [ 'field_68bfca0100019', 'color_picker', CalendarStyle::DEFAULT_LOW ],
             'sibooking_calendar_color_low_bg'    => [ 'field_68bfca0100020', 'color_picker', CalendarStyle::DEFAULT_LOW_BG ],
             'sibooking_calendar_low_stock'       => [ 'field_68bfca0100021', 'number', CalendarStyle::DEFAULT_LOW_STOCK ],
+            'sibooking_calendar_same_day_flow'   => [ 'field_68bfca0100022', 'select', CalendarStyle::DEFAULT_SAME_DAY_FLOW ],
+            'sibooking_calendar_duration_chips'  => [ 'field_68bfca0100023', 'true_false', 1 ],
         ] + array_map( static function ( $def ) {
             return [ $def[0], 'flag' === $def[1] ? 'true_false' : ( 'int' === $def[1] ? 'number' : 'text' ), $def[2] ];
         }, self::extras() );
@@ -156,6 +158,8 @@ class CalendarStyler {
                     $field['choices'] = CalendarStyle::pickerLabels();
                 } elseif ( $name === 'sibooking_product_layout' ) {
                     $field['choices'] = CalendarStyle::layoutLabels();
+                } elseif ( $name === 'sibooking_calendar_same_day_flow' ) {
+                    $field['choices'] = CalendarStyle::sameDayFlowLabels();
                 } else {
                     $field['choices'] = CalendarStyle::styleLabels();
                 }
@@ -272,6 +276,8 @@ class CalendarStyler {
             'sibooking_calendar_low_stock'       => $s->getLowStock(),
             'sibooking_calendar_show_steps'      => $s->showSteps() ? 1 : 0,
             'sibooking_calendar_show_prices'     => $s->showPrices() ? 1 : 0,
+            'sibooking_calendar_same_day_flow'   => $s->getSameDayFlow(),
+            'sibooking_calendar_duration_chips'  => $s->showDurationChips() ? 1 : 0,
         ] + $s->getStockColors();
         foreach ( array_keys( CalendarStyle::labelDefaults() ) as $k ) {
             $raw = get_field( 'sibooking_calendar_label_' . $k, 'option' );
@@ -302,6 +308,8 @@ class CalendarStyler {
             'sibooking_calendar_show_units_left' => 'flag',
             'sibooking_calendar_show_steps'      => 'flag',
             'sibooking_calendar_show_prices'     => 'flag',
+            'sibooking_calendar_same_day_flow'   => 'key',
+            'sibooking_calendar_duration_chips'  => 'flag',
         ];
         foreach ( array_keys( CalendarStyle::stockColorFields() ) as $name ) {
             $types[ $name ] = 'color';
@@ -333,6 +341,10 @@ class CalendarStyler {
         $layout = isset( $in['sibooking_product_layout'] ) ? sanitize_key( $in['sibooking_product_layout'] ) : '';
         if ( ! array_key_exists( $layout, CalendarStyle::layouts() ) ) {
             $layout = $defaults['layout'];
+        }
+        $sameDayFlow = isset( $in['sibooking_calendar_same_day_flow'] ) ? sanitize_key( $in['sibooking_calendar_same_day_flow'] ) : '';
+        if ( ! array_key_exists( $sameDayFlow, CalendarStyle::sameDayFlowLabels() ) ) {
+            $sameDayFlow = CalendarStyle::DEFAULT_SAME_DAY_FLOW;
         }
         $stock = [];
         foreach ( CalendarStyle::stockColorFields() as $name => $def ) {
@@ -374,6 +386,8 @@ class CalendarStyler {
             'sibooking_calendar_show_units_left' => empty( $in['sibooking_calendar_show_units_left'] ) ? 0 : 1,
             'sibooking_calendar_show_steps'      => empty( $in['sibooking_calendar_show_steps'] ) ? 0 : 1,
             'sibooking_calendar_show_prices'     => empty( $in['sibooking_calendar_show_prices'] ) ? 0 : 1,
+            'sibooking_calendar_same_day_flow'   => $sameDayFlow,
+            'sibooking_calendar_duration_chips'  => empty( $in['sibooking_calendar_duration_chips'] ) ? 0 : 1,
         ];
     }
 
@@ -398,6 +412,8 @@ class CalendarStyler {
             'low'      => $shown['sibooking_calendar_low_stock'],
             'steps'    => (bool) $shown['sibooking_calendar_show_steps'],
             'prices'   => (bool) $shown['sibooking_calendar_show_prices'],
+            'sameday'  => $shown['sibooking_calendar_same_day_flow'],
+            'chips'    => (bool) $shown['sibooking_calendar_duration_chips'],
         ] + $s->getStockColors();
         $styleHelp = [
             'airy'    => __( 'Rounded cells on a light card', 'sales-igniter-rentals-bookings-lite' ),
@@ -554,6 +570,24 @@ class CalendarStyler {
                                         <span class="description"><?php esc_html_e( 'Quantity-based inventory only: e.g. "2 left" under the day number.', 'sales-igniter-rentals-bookings-lite' ) ?></span>
                                     </div>
                                 </div>
+                                <div class="sib-row">
+                                    <label for="sib-sameday"><?php esc_html_e( 'Return flow for hourly rentals', 'sales-igniter-rentals-bookings-lite' ) ?></label>
+                                    <div>
+                                        <select id="sib-sameday" name="sibooking_calendar_same_day_flow">
+                                            <?php foreach ( CalendarStyle::sameDayFlowLabels() as $sibooking_flow_key => $sibooking_flow_label ) : ?>
+                                                <option value="<?php echo esc_attr( $sibooking_flow_key ) ?>" <?php selected( $cur['sameday'], $sibooking_flow_key ) ?>><?php echo esc_html( $sibooking_flow_label ) ?></option>
+                                            <?php endforeach ?>
+                                        </select>
+                                        <span class="description"><?php esc_html_e( 'Automatic jumps straight to return time on products with hourly or sub-day rates, with a one-click Different day button. Day-only products still ask for the return date.', 'sales-igniter-rentals-bookings-lite' ) ?></span>
+                                    </div>
+                                </div>
+                                <div class="sib-row">
+                                    <label for="sib-chips"><?php esc_html_e( 'Quick duration chips', 'sales-igniter-rentals-bookings-lite' ) ?></label>
+                                    <div>
+                                        <label class="sib-switch"><input type="checkbox" id="sib-chips" name="sibooking_calendar_duration_chips" value="1" <?php checked( $cur['chips'] ) ?> /><span></span></label>
+                                        <span class="description"><?php esc_html_e( 'Show one-tap length buttons (such as 2 hrs, 4 hrs, Until close) above the same-day return times.', 'sales-igniter-rentals-bookings-lite' ) ?></span>
+                                    </div>
+                                </div>
                                 <?php foreach ( self::extras() as $sibooking_name => $sibooking_def ) : // options an add-on puts here
                                     $sibooking_value = get_option( 'options_' . $sibooking_name, null );
                                     $sibooking_value = ( null === $sibooking_value || '' === $sibooking_value ) ? $sibooking_def[2] : $sibooking_value;
@@ -656,6 +690,8 @@ class CalendarStyler {
             'lowqty'      => 'sibooking_calendar_low_stock',
             'steps'       => 'sibooking_calendar_show_steps',
             'prices'      => 'sibooking_calendar_show_prices',
+            'sameday'     => 'sibooking_calendar_same_day_flow',
+            'chips'       => 'sibooking_calendar_duration_chips',
             'l_start'     => 'sibooking_calendar_label_start',
             'l_starttime' => 'sibooking_calendar_label_starttime',
             'l_end'       => 'sibooking_calendar_label_end',
@@ -690,6 +726,8 @@ class CalendarStyler {
             'sibooking_calendar_show_units_left' => 0,
             'sibooking_calendar_show_steps'      => 1,
             'sibooking_calendar_show_prices'     => 0,
+            'sibooking_calendar_same_day_flow'   => CalendarStyle::DEFAULT_SAME_DAY_FLOW,
+            'sibooking_calendar_duration_chips'  => 1,
         ];
         $types = self::field_types();
         $sent  = [];
@@ -739,6 +777,8 @@ class CalendarStyler {
             'showUnitsLeft' => $v['sibooking_calendar_show_units_left'],
             'showSteps'     => $v['sibooking_calendar_show_steps'],
             'showPrices'    => $v['sibooking_calendar_show_prices'],
+            'sameDayFlow'   => $v['sibooking_calendar_same_day_flow'],
+            'durationChips' => $v['sibooking_calendar_duration_chips'],
             'layout'        => $v['sibooking_product_layout'],
         ];
         $style = new CalendarStyle();
@@ -824,6 +864,14 @@ window.addEventListener('message', function (e) {
         document.querySelectorAll('.sib-cal, .sib-pricing').forEach(function (el) {
             el.className = el.className.replace(/\bsib-style-[a-z]+\b/, 'sib-style-' + e.data.style);
         });
+    }
+    if ((e.data.sameDayFlow !== undefined || e.data.durationChips !== undefined) && window.sibooking && window.sibooking.data) {
+        window.sibooking.data.ui = window.sibooking.data.ui || {};
+        if (e.data.sameDayFlow !== undefined) window.sibooking.data.ui.sameDayFlow = e.data.sameDayFlow;
+        if (e.data.durationChips !== undefined) window.sibooking.data.ui.durationChips = !!e.data.durationChips;
+        if (window.SibookingCalendar && typeof window.SibookingCalendar.onStylerFlowChanged === 'function') {
+            window.SibookingCalendar.onStylerFlowChanged();
+        }
     }
 });
 // the popup picker opens its panel: the calendar these settings style is inside it

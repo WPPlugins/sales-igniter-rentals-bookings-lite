@@ -243,11 +243,21 @@ class CartAvailability {
             ) );
         }
         if ( isset( $reasons[ \Sibooking\Model\Availability::CLOSED ] ) ) {
-            return self::problem( $line, 'closed', sprintf(
-                /* translators: %s: product name */
-                __( 'The store is now closed on the start or end date chosen for %s. Remove it from your cart and choose new dates.', 'sales-igniter-rentals-bookings-lite' ),
-                $line['name']
-            ) );
+            $closed = \Sibooking\Model\Availability::closedDetails( $line['pid'], $line['from'], $line['to'] );
+            $reason = is_array( $closed ) ? (string) ( $closed['reason'] ?? '' ) : '';
+            $msg    = '' !== $reason
+                ? sprintf(
+                    /* translators: 1: product name, 2: closed-day reason, e.g. "Public holiday" */
+                    __( 'That start or return date is closed for %1$s (%2$s). Remove it from your cart and choose new dates.', 'sales-igniter-rentals-bookings-lite' ),
+                    $line['name'],
+                    $reason
+                )
+                : sprintf(
+                    /* translators: %s: product name */
+                    __( 'That start or return date is closed for %s. Remove it from your cart and choose new dates.', 'sales-igniter-rentals-bookings-lite' ),
+                    $line['name']
+                );
+            return self::problem( $line, 'closed', $msg );
         }
         foreach ( $reasons as $reason => $message ) {
             // the length (AVAIL-03) or a reason an add-on added: the rule's own words
