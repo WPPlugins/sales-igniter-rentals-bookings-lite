@@ -4,7 +4,7 @@ Tags: woocommerce rental, rental booking, booking calendar, equipment rental, re
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 1.0.34
+Stable tag: 1.0.35
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -186,8 +186,8 @@ Bugs go to the WordPress.org support forum. Feature requests go to the [feature 
 
 == Changelog ==
 
-= 1.0.34 =
-* New: same-day return flow and quick duration chips for Date & Time rentals; improved: clearer availability reasons, long price tables fold with a Show all button, Bookings Calendar Out / In filters, Theme Import / Export for classic themes; fixed placeholder midnight times on date-only bookings, calendar month titles, Calendar Styler preview, and standalone copy stepping aside for a paid edition. [Full changelog](https://rentalbookingsoftware.com/docs/lite-changelog/)
+= 1.0.35 =
+* Fixed: bookings made by hand on a bundle now hold their parts; new: Overwrite current prices in Generate my price and booking hooks for developers. [Full changelog](https://rentalbookingsoftware.com/docs/lite-changelog/)
 
 == Upgrade Notice ==
 

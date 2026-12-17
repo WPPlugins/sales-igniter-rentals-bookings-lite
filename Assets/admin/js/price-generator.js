@@ -19,7 +19,14 @@
  *           adapter: function () {
  *               return { targets: [{ key: 'day', label: '1 day' }, ...],   // the panel's rate keys
  *                        currentRates: { day: 4500, ... },               // minor units, null when empty
- *                        fill: function (selected) { ... } };           // { day: 900, ... } minor units
+ *                        fill: function (selected, options) { ... },     // { day: 900, ... } minor units
+ *                        // optional, to take part in "Overwrite current prices": say so, and say how
+ *                        // many price rows the product has now. fill() then gets options.overwrite
+ *                        // true when the merchant ticked it: end with ONLY the selected prices (every
+ *                        // other row removed or emptied). An adapter without overwrite: true never
+ *                        // shows the box.
+ *                        overwrite: true,
+ *                        currentCount: 3 };
  *           },
  *       };
  *   });
@@ -75,6 +82,30 @@ export function toMajor(minor, decimals) {
     const whole = d ? digits.slice(0, digits.length - d) : digits;
     const frac = d ? digits.slice(digits.length - d) : '';
     return sign + (frac && /[1-9]/.test(frac) ? whole + '.' + frac : whole);
+}
+
+/**
+ * How many prices are set now: the rates that are not empty (null, undefined or '').
+ *
+ * @param {Object<string, number|null>} rates minor units by rate key
+ * @returns {number}
+ */
+export function countFilled(rates) {
+    return Object.values(rates || {}).filter((v) => v !== null && v !== undefined && v !== '').length;
+}
+
+/**
+ * The target fields "Overwrite current prices" empties: with overwrite on, every target the
+ * merchant did not pick; with it off, none.
+ *
+ * @param {string[]} targetKeys every rate key the screen holds
+ * @param {string[]} selectedKeys the keys the merchant picked
+ * @param {boolean} overwrite
+ * @returns {string[]}
+ */
+export function keysToClear(targetKeys, selectedKeys, overwrite) {
+    if (!overwrite) return [];
+    return (targetKeys || []).filter((k) => !(selectedKeys || []).includes(k));
 }
 
 /**
@@ -165,9 +196,13 @@ function ownAdapter(kit) {
     return {
         targets,
         currentRates,
-        fill(selected) {
+        overwrite: true,
+        currentCount: countFilled(currentRates),
+        fill(selected, options) {
+            const clear = keysToClear(targets.map((t) => t.key), Object.keys(selected || {}), !!(options && options.overwrite));
             for (const t of targets) {
                 if (Object.prototype.hasOwnProperty.call(selected, t.key)) kit.setValue(inputs[t.key], kit.toMajor(selected[t.key]));
+                else if (clear.includes(t.key) && inputs[t.key].value !== '') kit.setValue(inputs[t.key], '');
             }
         },
     };
@@ -302,9 +337,11 @@ function start(doc, win) {
                 currency: config.currency,
                 targets: a.targets,
                 currentRates: a.currentRates || {},
+                // the box only for an adapter that can overwrite (an older extension cannot)
+                currentCount: a.overwrite === true && Number.isFinite(Number(a.currentCount)) ? Number(a.currentCount) : 0,
                 idPrefix: 'sibooking-pg',
-                onUse(selected, next) {
-                    a.fill(selected);
+                onUse(selected, next, used) {
+                    a.fill(selected, { overwrite: !!(used && used.overwrite) });
                     remember(next);
                     closeDialog();
                     status.textContent = strings.filled || '';

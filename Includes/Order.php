@@ -254,7 +254,8 @@ class Order {
          */
         $release = (bool) apply_filters('sibooking_order_releases_rows', $release, (int) $order_id, $to, $order instanceof \WC_Order ? $order : null);
         if ($release) {
-            $this->bookings->setBookedByOrderId($order_id, 0);
+            $reasons = array('refunded' => 'order_refunded', 'failed' => 'order_failed', 'trash' => 'order_trashed');
+            $this->bookings->setBookedByOrderId($order_id, 0, $reasons[$to] ?? 'order_cancelled');
         } elseif ($this->mayHaveReleased($from)) {
             // WooCommerce restores a trashed order's status and then checks that it did: no hold
             $this->rebook($order_id, $order, 'trash' !== $from);
@@ -594,7 +595,7 @@ class Order {
     public function delete_bookings_for_order_post($post_id, $post = null) {
         $post = $post ?: get_post($post_id);
         if ($post && $post->post_type === 'shop_order') {
-            $this->bookings->deleteByOrderId($post_id);
+            $this->bookings->deleteByOrderId($post_id, 'deleted');
         }
     }
 
@@ -831,7 +832,7 @@ class Order {
             if ( $rows && ! \Sibooking\Model\Overbooking::overRows( $order, $rows ) ) {
                 return true;
             }
-            $this->bookings->setBookedByOrderId( $order->get_id(), 0 );
+            $this->bookings->setBookedByOrderId( $order->get_id(), 0, 'other' );
             return false;
         } finally {
             $this->holding = false;

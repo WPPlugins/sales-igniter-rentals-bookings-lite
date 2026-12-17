@@ -8,7 +8,7 @@ namespace Sibooking\Vendor\SalesIgniter\TextOverrides;
 class Library {
 
 	/** The library version. The picking rule compares it with version_compare(). */
-	const VERSION = '1.0.0';
+	const VERSION = '1.0.1';
 
 	/** Storage format number (README.md, "Format"). A newer copy reads every older format. */
 	const FORMAT = 1;

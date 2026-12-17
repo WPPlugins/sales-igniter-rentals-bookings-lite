@@ -28,6 +28,9 @@ class ActivateDeactivate {
         // same activation request, so the write is deferred rather than
         // attempted here).
         update_option(FieldGroups::APPLY_DEFAULTS_FLAG, '1');
+
+        // a new install gets the Quick Tour once (an update never runs this)
+        \Sibooking\Admin\QuickTour::mark_first_run();
     }
 
 

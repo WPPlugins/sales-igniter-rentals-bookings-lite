@@ -725,6 +725,64 @@ final class Api {
         return \Sibooking\Model\Overbooking::restoreShortfalls( $order );
     }
 
+    /**
+     * What one kit of a bundle or composite needs of its parts: each entry a thing the kit needs
+     * (options: the products that can fill it, any one will do; qty: units one kit usually takes; min: the fewest it takes; pick: the
+     * option held when nothing says which, 0 for none). Parts the customer may leave out are not
+     * listed. [] for a product that is no kit, or whose kit says nothing (Model\KitAdapter::requirements()).
+     *
+     * @since api 1 (Lite 1.0.35)
+     * @param int $productId
+     * @return array[] each: options (int[]), qty (int), min (int), pick (int)
+     */
+    public static function kitRequirements( $productId ) {
+        return \Sibooking\Model\KitHolds::requirements( (int) $productId );
+    }
+
+    /**
+     * How many kits of a bundle or composite its parts leave free for a window (pass the buffered window,
+     * see bufferedWindow()): the fewest, over what one kit needs, of the part's free units divided by what a
+     * kit takes of it. Rows booked on the kit's own product hold its parts (Model\KitHolds), so
+     * a booking being edited is left out with $excludeBookingId. null for a product that is no kit.
+     *
+     * @since api 1 (Lite 1.0.35)
+     * @param int    $productId
+     * @param string $start
+     * @param string $end
+     * @param int    $excludeBookingId a booking whose hold is left out
+     * @return int|null
+     */
+    public static function kitFreeUnits( $productId, $start, $end, $excludeBookingId = 0 ) {
+        return \Sibooking\Model\KitHolds::freeKits( (int) $productId, $start, $end, [], (int) $excludeBookingId );
+    }
+
+    /**
+     * The pools of stock that rows booked on bundles or composites hold inside a window: a date search
+     * that lists what is booked adds them to the products with bookings of their own.
+     *
+     * @since api 1 (Lite 1.0.35)
+     * @param string $start Y-m-d H:i:s
+     * @param string $end   Y-m-d H:i:s
+     * @return int[]
+     */
+    public static function kitHeldProductIds( $start, $end ) {
+        return \Sibooking\Model\KitHolds::heldProductIds( $start, $end );
+    }
+
+    /**
+     * What rows booked on bundles or composites hold of one product inside a window, as
+     * [ s, e, q, t, b ] reservations (the product's turnover applied); [] when none.
+     *
+     * @since api 1 (Lite 1.0.35)
+     * @param int    $productId the product (pool) asked about
+     * @param string $start     Y-m-d H:i:s
+     * @param string $end       Y-m-d H:i:s
+     * @return array[]
+     */
+    public static function kitHeldRows( $productId, $start, $end ) {
+        return \Sibooking\Model\KitHolds::reservationsFor( (int) $productId, $start, $end );
+    }
+
     /** @since api 1 @return int the new booking id, 0 when the row could not be written (logged) */
     public static function insertBooking( array $row ) {
         return (int) ( new Bookings() )->insert( $row );
@@ -780,7 +838,8 @@ final class Api {
             Log::warning( 'A booking without a product was not written', [ 'booking' => (int) $bookingId ] );
             return 0;
         }
-        $locks = \Sibooking\Includes\Order::lockProducts( [ $productId ] );
+        // a row on a kit holds its parts: their pools are locked too (in id order, like a checkout's)
+        $locks = \Sibooking\Includes\Order::lockProducts( \Sibooking\Model\KitHolds::lockPools( $productId ) );
         try {
             if ( $stillFree && ! $stillFree( $row ) ) {
                 return 0;
@@ -1209,6 +1268,16 @@ final class Api {
         return ResponseCache::remember( $group, $params, $build, $generations, $ttl );
     }
 
+    /**
+     * Say that booking rows changed by a write that did not go through Model\Bookings (an add-on's own
+     * query), so cached availability answers are read again.
+     *
+     * @since api 1 (Lite 1.0.35)
+     */
+    public static function bumpInventory() {
+        ResponseCache::bump( 'inventory' );
+    }
+
     /** @since api 1 writes one CSV row, spreadsheet formulas neutralised */
     public static function csvPut( $handle, array $row ) {
         Csv::put( $handle, $row );
@@ -1402,6 +1471,46 @@ final class Api {
     public static function swapItem( $order, $itemId, $targetId, array $opts = [] ) {
         $line = self::swapLine( $order, $itemId );
         return is_wp_error( $line ) ? $line : ( new Model\ItemSwap() )->swap( $line[0], $line[1], (int) $targetId, $opts );
+    }
+
+    /* ------------------------------------------------ Generate my price */
+
+    /** @since api 1 (Lite 1.0.35) @return bool whether the "Generate my price" tool is switched on (Admin\PriceGenerator::enabled()) */
+    public static function priceGeneratorEnabled() {
+        return Admin\PriceGenerator::enabled();
+    }
+
+    /** @since api 1 (Lite 1.0.35) @return array|null the panel settings remembered on a product, null when there are none */
+    public static function priceGeneratorSettings( $productId ) {
+        return Admin\PriceGenerator::settings( (int) $productId );
+    }
+
+    /**
+     * Remember panel settings on a product, the way the product screen's save does (unknown keys dropped,
+     * numbers kept as typed). Nothing is stored when the settings are not a list.
+     *
+     * @since api 1 (Lite 1.0.35)
+     * @param int   $productId
+     * @param mixed $settings the settings the panel handed over
+     * @return bool whether they were stored
+     */
+    public static function priceGeneratorSaveSettings( $productId, $settings ) {
+        $clean = Admin\PriceGenerator::sanitise( $settings );
+        if ( null === $clean ) {
+            return false;
+        }
+        update_post_meta( (int) $productId, Admin\PriceGenerator::META, wp_slash( (string) wp_json_encode( $clean ) ) );
+        return true;
+    }
+
+    /** @since api 1 (Lite 1.0.35) @return array the store currency as the price panel takes it: code, decimals, symbol, position, locale */
+    public static function priceGeneratorCurrency() {
+        return Admin\PriceGenerator::currency();
+    }
+
+    /** @since api 1 (Lite 1.0.35) @return string|null the purchase price the panel starts from for a product (what an add-on answers on sibooking_price_generator_purchase_price) */
+    public static function priceGeneratorPurchasePrice( $productId ) {
+        return Admin\PriceGenerator::purchasePrice( (int) $productId );
     }
 
     /** @return array{0:\WC_Order,1:\WC_Order_Item_Product}|\WP_Error the order and its line */

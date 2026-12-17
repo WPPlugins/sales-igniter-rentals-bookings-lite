@@ -3,6 +3,7 @@
 namespace Sibooking\Admin\Nav;
 
 use Sibooking\Admin\DocsLinks;
+use Sibooking\Admin\QuickTour;
 
 /**
  * The Rentals navigation on our admin pages, drawn from `Registry`:
@@ -752,6 +753,14 @@ final class Nav {
             esc_html__( 'Help', 'sales-igniter-rentals-bookings-lite' ),
             wp_kses( Icons::svg( 'external', 12, 'sibnav-ext' ), Icons::allowed_html() )
         );
+        // "Take the tour again": the Quick Tour (Admin\QuickTour), for a user who can configure the store
+        if ( QuickTour::available() ) {
+            printf(
+                '<a class="%1$s sibnav-tour" href="#" role="button" data-sib-quick-tour="restart">%2$s</a>',
+                esc_attr( $class ),
+                esc_html__( 'Take the tour again', 'sales-igniter-rentals-bookings-lite' )
+            );
+        }
     }
 
     /** The open entry's tabs, with the crumb and the open tab's description (nothing for a page without tabs). */

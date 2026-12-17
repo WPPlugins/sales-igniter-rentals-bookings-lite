@@ -37,6 +37,7 @@ final class Services {
             'Sibooking\\Admin\\DocsLinks'                => self::ADMIN, // the Docs links on screens, settings tabs and settings
             'Sibooking\\Admin\\Kits\\KitsPage'           => self::ADMIN, // Theme Import / Export, from Rentals > Settings > Advanced (rental themes, kit format)
             'Sibooking\\Admin\\Nav\\Nav'                => self::ADMIN, // the Rentals navigation: top bar, side column, tabs, shorter WordPress submenu, Ctrl+K commands
+            'Sibooking\\Admin\\QuickTour'            => self::ADMIN, // the Quick Tour: highlight boxes with the calendar mascot on the main Rentals screens, ended per user
             'Sibooking\\Admin\\ProductBox'               => self::ADMIN, // the product screen's Rentals & Bookings box: summary chips, first in the column (W-35)
             'Sibooking\\Admin\\PriceGenerator'           => self::ADMIN, // "Generate my price" on the product screen: the switch, its assets, the remembered panel settings
             'Sibooking\\Admin\\ProductList'              => self::ADMIN, // the Products list: Make rentable in bulk, the Rental column, Quick Edit

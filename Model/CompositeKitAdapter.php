@@ -67,6 +67,36 @@ final class CompositeKitAdapter extends KitAdapter {
         return array_values( array_unique( array_filter( array_map( 'intval', (array) $component->get_options() ) ) ) );
     }
 
+    /**
+     * Every component that is not optional, with its options and its minimum quantity.
+     *
+     * @since 1.0.35
+     *
+     * @param \WC_Product $container
+     * @return array[]
+     */
+    public function requirements( $container ) {
+        if ( ! is_object( $container ) || ! is_callable( [ $container, 'get_components' ] ) ) {
+            return [];
+        }
+        $out = [];
+        foreach ( (array) $container->get_components() as $component ) {
+            if ( ! is_object( $component ) || ! is_callable( [ $component, 'get_options' ] ) ) {
+                continue;
+            }
+            if ( is_callable( [ $component, 'is_optional' ] ) && $component->is_optional() ) {
+                continue;
+            }
+            $options = array_values( array_unique( array_filter( array_map( 'intval', (array) $component->get_options() ) ) ) );
+            if ( ! $options ) {
+                continue;
+            }
+            $qty = is_callable( [ $component, 'get_quantity_min' ] ) ? (int) $component->get_quantity_min() : 1;
+            $out[] = [ 'options' => $options, 'qty' => max( 1, $qty ), 'min' => max( 1, $qty ), 'pick' => 0 ];
+        }
+        return $out;
+    }
+
     /** The component a part was sold as, from the live composite; null when it is gone. */
     private function component( \WC_Order_Item_Product $part, $container ) {
         if ( ! $this->handles( $part, $container ) ) {

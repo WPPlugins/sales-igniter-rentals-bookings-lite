@@ -266,6 +266,15 @@ class Inventory
 
         $availableQuantity = ($maxQty - $bookedQty);
 
+        // a kit's container is free for as many kits as its parts are (Model\KitHolds), whatever
+        // stock it has itself: a bundle with no stock of its own was "99999 free" while its rooms were out
+        if ( null === $inventoryArray && KitTypes::isContainer( $product ) ) {
+            $kits = KitHolds::freeKits( $product, $startDate, $endDate, (array) $excludingBookingIds );
+            if ( null !== $kits ) {
+                $availableQuantity = min( $availableQuantity, $kits );
+            }
+        }
+
         if($returnInventoryArrayStartIndex){
             return [$availableQuantity,$inventoryArrayStartIndex];
         }

@@ -112,6 +112,28 @@ abstract class KitAdapter {
     }
 
     /**
+     * What one kit of this kind needs to be rented, from its live container: the stock it takes
+     * from its parts. Each entry is one thing the kit needs, so the kit is rentable only while every
+     * entry is: `options` is the products that can fill it (one for a fixed part, several for a
+     * choice: any one of them will do), `qty` the units of it one kit takes as it is usually sold,
+     * `min` the fewest it can take (optional, `qty` when left out), and `pick` the
+     * option the kit would hold when nothing says which (a choice's default pick; 0 for none).
+     * A part the customer may leave out is not listed. Rows booked on the container itself with no
+     * lines of its parts (staff, iCal, REST, AI app) count against what this lists
+     * (Model\KitHolds), and the iCal availability feed reads it too.
+     *
+     * The default says nothing: such a kit holds no stock of its parts.
+     *
+     * @since 1.0.35
+     *
+     * @param \WC_Product $container
+     * @return array[] each: options (int[]), qty (int), min (int, optional), pick (int)
+     */
+    public function requirements( $container ) {
+        return [];
+    }
+
+    /**
      * Why options() products are suggested, in the swap dialog; '' for this plugin's own words.
      *
      * @return string

@@ -118,7 +118,7 @@ class Bookings {
                 'SELECT booking_id, start_with_buffer_datetime, end_with_buffer_datetime, start_datetime, end_datetime, quantity FROM %i
                   WHERE ( product_id IN (' . implode( ',', array_fill( 0, count( $scope['ids'] ), '%d' ) ) . ')
                           OR ( product_id = %d
-                               AND ( ( %d = 1 AND variation_id IN (' . implode( ',', array_fill( 0, count( $scope['variations'] ), '%d' ) ) . ') )
+                               AND ( ( %d = 1 AND ( variation_id IN (' . implode( ',', array_fill( 0, count( $scope['variations'] ), '%d' ) ) . ') OR ( variation_id = 0 AND COALESCE( order_id, 0 ) = 0 ) ) )
                                   OR ( %d = 2 AND variation_id NOT IN (' . implode( ',', array_fill( 0, count( $scope['exclude'] ), '%d' ) ) . ') ) ) ) )
                     AND is_booked = 1 AND delete_status = 0 AND booking_id <> %d
                     AND ( %d = 0 OR ( start_with_buffer_datetime < %s AND end_with_buffer_datetime > %s ) )
@@ -151,9 +151,17 @@ class Bookings {
                 )
             ) ) );
         }
+        // rows booked on a kit's container alone hold its parts (Model\KitHolds): a row on a bundle
+        // with no lines of its parts takes the units its fixed parts would. They go through the same
+        // seam below as the part's own rows, so an add-on that narrows them (by location) narrows these too.
+        $held  = KitHolds::reservationsFor( (int) $productId, $start, $end, $excludeOrderIds, (int) $excludeBookingId, $withoutBuffers );
         $found = array_map( static function ( $row ) {
             return (int) $row->booking_id;
         }, (array) $rows );
+        foreach ( $held as $h ) {
+            $found[] = (int) $h['b'];
+        }
+        $found = array_values( array_unique( $found ) );
         /**
          * Say which of the bookings this read found count against the product's stock,
          * for an add-on that splits one product's stock (between locations, say): answer
@@ -175,6 +183,9 @@ class Bookings {
             $rows = array_filter( (array) $rows, static function ( $row ) use ( $keep ) {
                 return isset( $keep[ (int) $row->booking_id ] );
             } );
+            $held = array_filter( $held, static function ( $h ) use ( $keep ) {
+                return isset( $keep[ (int) $h['b'] ] );
+            } );
         }
         $out = [];
         foreach ((array) $rows as $row) {
@@ -185,6 +196,12 @@ class Bookings {
                 't' => 'o',
                 'b' => (int) $row->booking_id,
             ];
+        }
+        if ( $held ) {
+            $out = array_merge( $out, $held );
+            usort( $out, static function ( $a, $b ) {
+                return strcmp( (string) $a['s'], (string) $b['s'] );
+            } );
         }
         // days closed "for stays": nothing may be rented over them, so they count as sold out
         // (every reader of this method -- calendars, validation, the cart check, REST -- then
@@ -803,26 +820,69 @@ class Bookings {
         }
         $id = (int) $wpdb->insert_id;
         ResponseCache::bump('inventory');
+        /**
+         * A booking row was created, from any path (checkout, admin, REST, POS, booking request paid).
+         *
+         * @since 1.0.35
+         *
+         * @param int   $id  the new booking
+         * @param array $row the columns written
+         */
+        do_action('sibooking_booking_created', $id, $row);
         Log::debug('Booking row saved', ['booking' => $id, 'order' => (int) ($row['order_id'] ?? 0), 'product' => (int) ($row['product_id'] ?? 0)]);
         return $id;
     }
 
     /** Flag every row of an order as reserving (1) or released (0). @return int rows changed */
-    public function setBookedByOrderId($orderId, $booked){
+    public function setBookedByOrderId($orderId, $booked, $reason = 'order_cancelled'){
         global $wpdb;
+        $releasing = array();
+        if (!$booked && has_action('sibooking_booking_cancelled')) {
+            foreach ((array) $this->getBookingByOrderId((int) $orderId) as $row) {
+                if ((int) $row->is_booked === 1) {
+                    $releasing[] = (int) $row->booking_id;
+                }
+            }
+        }
         // Own table, prepared, not cached (see the note at the top of this class).
         $changed = (int) $wpdb->update($this->table(), ['is_booked' => $booked ? 1 : 0], ['order_id' => (int) $orderId], ['%d'], ['%d']);
         if ($changed > 0) {
             ResponseCache::bump('inventory');
         }
+        foreach ($releasing as $bookingId) {
+            self::fireCancelled($bookingId, $reason);
+        }
         return $changed;
     }
 
-    public function deleteByOrderId($id){
+    private static function fireCancelled($bookingId, $reason){
+        /**
+         * A booking stopped holding stock (order cancelled, refunded, failed, trashed, line removed, deleted).
+         *
+         * @since 1.0.35
+         *
+         * @param int    $bookingId the booking
+         * @param string $reason    order_cancelled|order_refunded|order_failed|order_trashed|line_removed|deleted|unpaid_balance|api|admin|other
+         */
+        do_action('sibooking_booking_cancelled', (int) $bookingId, (string) $reason);
+    }
+
+    public function deleteByOrderId($id, $reason = 'deleted'){
         global $wpdb;
+        $gone = array();
+        if (has_action('sibooking_booking_cancelled')) {
+            foreach ((array) $this->getBookingByOrderId((int) $id) as $row) {
+                if ((int) $row->is_booked === 1 && (int) $row->delete_status === 0) {
+                    $gone[] = (int) $row->booking_id;
+                }
+            }
+        }
         // Own table, prepared, not cached (see the note at the top of this class).
         $wpdb->delete($this->table(), ['order_id' => (int) $id], ['%d']);
         ResponseCache::bump('inventory');
+        foreach ($gone as $bookingId) {
+            self::fireCancelled($bookingId, $reason);
+        }
     }
 
     public function deleteByOrderIdandProductId($orderid,$productid){
@@ -848,14 +908,22 @@ class Bookings {
         if (!$row || (int) $row->delete_status === 1) {
             return false;
         }
-        return $this->update((int) $id, ['is_booked' => 0, 'delete_status' => 1]);
+        $ok = $this->update((int) $id, ['is_booked' => 0, 'delete_status' => 1]);
+        if ($ok) {
+            self::fireCancelled((int) $id, 'line_removed');
+        }
+        return $ok;
     }
 
     public function delete($id){
         global $wpdb;
+        $row = has_action('sibooking_booking_cancelled') ? $this->getBookingById((int) $id) : null;
         // Own table, prepared, not cached (see the note at the top of this class).
         $wpdb->delete($this->table(), ['booking_id' => (int) $id], ['%d']);
         ResponseCache::bump('inventory');
+        if ($row && (int) $row->is_booked === 1 && (int) $row->delete_status === 0) {
+            self::fireCancelled((int) $id, 'deleted');
+        }
     }
 
     /**

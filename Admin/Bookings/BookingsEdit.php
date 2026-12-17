@@ -86,6 +86,10 @@ class BookingsEdit {
             ];
         }
         if ( $posted && $posted['product_id'] ) {
+            // the check and the write run under the product's lock, and a kit's parts' (the checkout's locks, in id order),
+            // so a booking added by hand and a checkout cannot both take the last unit
+            $locks = \Sibooking\Includes\Order::lockProducts( \Sibooking\Model\KitHolds::lockPools( (int) $posted['product_id'] ) );
+            try {
             $short   = $this->shortfall( $posted );
             $may     = OverbookAccess::allowed();
             $context = $short ? $this->shortfall_context( $posted ) : [];
@@ -112,6 +116,9 @@ class BookingsEdit {
             } elseif ( $short ) {
                 $this->overbooked( $posted, $short );
                 $message .= ' ' . __( '(overbooked on purpose: the stock cannot cover it).', 'sales-igniter-rentals-bookings-lite' );
+            }
+            } finally {
+                \Sibooking\Includes\Order::unlockProducts( $locks );
             }
             echo '<div class="updated"><p>' . esc_html( $message ) . '</p></div>';
             $_REQUEST['action'] = null;
@@ -218,6 +225,17 @@ class BookingsEdit {
         $end       = gmdate( 'Y-m-d H:i:s', $e );
         $pool      = \Sibooking\Model\StockPool::id( $product->get_id() );
         $inventory = new \Sibooking\Model\Inventory();
+        // a bundle or composite books its parts: it is short when a part is (Model\KitHolds)
+        if ( \Sibooking\Model\KitTypes::isContainer( $product ) ) {
+            $kits = \Sibooking\Model\KitHolds::freeKits( $product, $start, $end, [], (int) $posted['id'] );
+            if ( null !== $kits ) {
+                if ( $kits >= $needed ) {
+                    return null;
+                }
+                $useTime = ( new \Sibooking\Includes\AdminOrderDates() )->uses_time( $product->get_id() );
+                return Overbooking::shortfall( $pool, $start, $end, $needed, $kits, [], $product->get_name(), $useTime, (int) $posted['id'] );
+            }
+        }
         $capacity  = (int) $inventory->getMaxQty( $pool );
         if ( $capacity >= \Sibooking\Model\Inventory::UNLIMITED ) {
             return null;

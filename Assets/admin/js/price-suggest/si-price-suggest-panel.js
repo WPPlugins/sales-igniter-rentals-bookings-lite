@@ -167,6 +167,10 @@ export const STRINGS = Object.freeze({
         waiver: 'Damage waiver: an optional fee that covers accidental damage, usually a small share of the rental.',
     },
     use: 'Use selected prices',
+    overwrite: 'Overwrite current prices',
+    overwriteHint: 'Removes the current prices and keeps only the generated ones.',
+    replaces: 'Replaces {count} current prices.',
+    replacesOne: 'Replaces 1 current price.',
     cancel: 'Cancel',
     note: 'This fills the price fields. Nothing is saved until you save the product.',
     used: 'Prices filled in. Save the product to keep them.',
@@ -320,6 +324,12 @@ export function isEmptyRate(v) {
 }
 
 /** The rate keys ticked when the panel opens: those whose current price is empty. */
+/** "Replaces N current prices." */
+export function replacesText(strings, count) {
+    const s = strings || STRINGS;
+    return count === 1 ? s.replacesOne : String(s.replaces).replace('{count}', String(count));
+}
+
 export function defaultTicks(targets, currentRates) {
     const cur = currentRates || {};
     return normaliseTargets(targets).filter((t) => isEmptyRate(cur[t.key])).map((t) => t.key);
@@ -414,6 +424,8 @@ box-sizing:border-box;max-width:100%}
 .sips h2.sips-title{font-size:1.25em;margin:0 0 4px;padding:0;color:inherit}
 .sips p{margin:0 0 var(--sips-gap)}
 .sips .sips-muted{color:var(--sips-muted)}
+.sips .sips-overwrite{display:flex;gap:8px;align-items:flex-start;margin:12px 0 4px}
+.sips .sips-overwrite input{margin-top:3px}
 .sips fieldset{border:0;margin:0 0 var(--sips-gap);padding:0;min-width:0}
 .sips legend{font-weight:600;padding:0;margin:0 0 6px}
 .sips .sips-methods{display:flex;flex-wrap:wrap;gap:6px}
@@ -512,6 +524,7 @@ export function mountPriceSuggest(container, options) {
     let usedMessage = '';
     let howOpen = false;
     let moreOpen = false;
+    let overwrite = false;
     const id = (opts.idPrefix || 'sips') + '-' + (++mounted);
 
     if (opts.injectStyle !== false && doc.head && !doc.getElementById('sips-style')) {
@@ -704,15 +717,31 @@ export function mountPriceSuggest(container, options) {
         }
 
         const selected = selectedRates(result, targets, ticks);
+        const existing = existingCount();
+        if (existing > 0) {
+            resultsBox.appendChild(h(doc, 'label', { class: 'sips-overwrite' }, [
+                h(doc, 'input', { type: 'checkbox', 'data-sips-overwrite': '1', checked: overwrite }),
+                h(doc, 'span', {}, [
+                    h(doc, 'strong', { text: strings.overwrite }),
+                    h(doc, 'span', { class: 'sips-muted', text: ' ' + strings.overwriteHint }),
+                ]),
+            ]));
+        }
         const actions = h(doc, 'div', { class: 'sips-actions' }, [
             h(doc, 'button', { type: 'button', class: 'sips-btn sips-primary', 'data-sips-action': 'use',
                 disabled: Object.keys(selected).length === 0, text: strings.use }),
             typeof opts.onCancel === 'function'
                 ? h(doc, 'button', { type: 'button', class: 'sips-btn', 'data-sips-action': 'cancel', text: strings.cancel }) : null,
             h(doc, 'span', { class: usedMessage ? 'sips-status' : 'sips-muted', role: usedMessage ? 'status' : null,
-                text: usedMessage || strings.note }),
+                text: usedMessage || (overwrite && existing > 0 ? replacesText(strings, existing) : strings.note) }),
         ]);
         resultsBox.appendChild(actions);
+    }
+
+    /** How many price rows the product has now (the platform's currentCount, else the filled currentRates). */
+    function existingCount() {
+        if (Number.isFinite(Number(opts.currentCount))) return Math.max(0, Math.floor(Number(opts.currentCount)));
+        return Object.values(current).filter((v) => v !== null && v !== undefined && v !== '').length;
     }
 
     function compute() {
@@ -741,6 +770,15 @@ export function mountPriceSuggest(container, options) {
             compute();
             return;
         }
+        if (t.hasAttribute('data-sips-overwrite')) {
+            overwrite = !!t.checked;
+            if (overwrite) for (const tg of targets) ticks.add(tg.key); // replacing all prices: offer every generated one
+            usedMessage = '';
+            renderResults();
+            const box = root.querySelector('[data-sips-overwrite]');
+            if (box) box.focus();
+            return;
+        }
         const key = t.getAttribute('data-sips-tick');
         if (key) {
             if (t.checked) ticks.add(key);
@@ -757,7 +795,7 @@ export function mountPriceSuggest(container, options) {
         if (!btn || btn.disabled) return;
         if (btn.getAttribute('data-sips-action') === 'use') {
             const selected = selectedRates(result, targets, ticks);
-            if (typeof opts.onUse === 'function') opts.onUse(selected, settingsOf(values));
+            if (typeof opts.onUse === 'function') opts.onUse(selected, settingsOf(values), { overwrite: overwrite && existingCount() > 0 });
             usedMessage = strings.used;
             renderResults();
             const again = root.querySelector('[data-sips-action="use"]');
@@ -780,6 +818,8 @@ export function mountPriceSuggest(container, options) {
         getSettings: () => settingsOf(values),
         /** The ticked suggestions in minor units. */
         getSelected: () => selectedRates(result, targets, ticks),
+        /** Whether "Overwrite current prices" is ticked (only meaningful while the product has prices). */
+        getOverwrite: () => overwrite && existingCount() > 0,
         /** Change options after mounting (currentRates, currency, targets, strings, purchasePrice); keeps typed values. */
         update(next) {
             opts = { ...opts, ...(next || {}) };

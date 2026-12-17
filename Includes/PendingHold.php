@@ -93,7 +93,7 @@ class PendingHold {
         if ( ! $order || ! in_array( $order->get_status(), self::RELEASABLE, true ) ) {
             return false; // paid, on hold (manual payment), or gone: nothing to do
         }
-        $changed = ( new Bookings() )->setBookedByOrderId( $order->get_id(), false );
+        $changed = ( new Bookings() )->setBookedByOrderId( $order->get_id(), false, 'unpaid_balance' );
         if ( $changed > 0 ) {
             $order->add_order_note( sprintf(
                 /* translators: %d: minutes */

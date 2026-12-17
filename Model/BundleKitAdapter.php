@@ -74,6 +74,33 @@ final class BundleKitAdapter extends KitAdapter {
         return [ 'sibookingBundle' => [ 'Assets/public/js/bundle.js', [ 'sibooking-ajaxq', 'wc-add-to-cart-bundle', 'sibooking-selection' ] ] ];
     }
 
+    /**
+     * Every bundled item that is not optional, with its minimum quantity (a bundled item is one
+     * fixed product).
+     *
+     * @since 1.0.35
+     *
+     * @param \WC_Product $container
+     * @return array[]
+     */
+    public function requirements( $container ) {
+        if ( ! is_object( $container ) || ! is_callable( [ $container, 'get_bundled_items' ] ) ) {
+            return [];
+        }
+        $out = [];
+        foreach ( (array) $container->get_bundled_items() as $item ) {
+            if ( ! is_object( $item ) || ! is_callable( [ $item, 'get_product_id' ] ) || ! (int) $item->get_product_id() ) {
+                continue;
+            }
+            if ( is_callable( [ $item, 'is_optional' ] ) && $item->is_optional() ) {
+                continue;
+            }
+            $qty   = is_callable( [ $item, 'get_quantity' ] ) ? (int) $item->get_quantity( 'min' ) : 1;
+            $out[] = [ 'options' => [ (int) $item->get_product_id() ], 'qty' => max( 1, $qty ), 'min' => max( 1, $qty ), 'pick' => 0 ];
+        }
+        return $out;
+    }
+
     /** The bundled item a part was sold as, from the live bundle; null when it is gone. */
     private function bundledItem( \WC_Order_Item_Product $part, $container ) {
         if ( ! $this->handles( $part, $container ) ) {

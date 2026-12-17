@@ -2,14 +2,14 @@
 # This file is distributed under the GPL-2.0+.
 msgid ""
 msgstr ""
-"Project-Id-Version: Sales Igniter Rentals & Bookings Lite 1.0.34\n"
+"Project-Id-Version: Sales Igniter Rentals & Bookings Lite 1.0.35\n"
 "Report-Msgid-Bugs-To: https://rentalbookingsoftware.com/support/\n"
 "Last-Translator: Sales Igniter <support@rentalbookingsoftware.com>\n"
 "Language-Team: Sales Igniter <support@rentalbookingsoftware.com>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-14T09:01:55+00:00\n"
+"POT-Creation-Date: 2026-12-16T12:50:50+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: sales-igniter-rentals-bookings-lite\n"
@@ -41,7 +41,7 @@ msgid "https://rentalbookingsoftware.com"
 msgstr ""
 
 #: Admin/AddOrderColumns.php:32
-#: Admin/Bookings/BookingsEdit.php:494
+#: Admin/Bookings/BookingsEdit.php:512
 #: Includes/DatesCart.php:717
 #: Includes/DatesCart.php:962
 #: Includes/DatesCart.php:1028
@@ -52,7 +52,7 @@ msgid "Start Date"
 msgstr ""
 
 #: Admin/AddOrderColumns.php:33
-#: Admin/Bookings/BookingsEdit.php:513
+#: Admin/Bookings/BookingsEdit.php:531
 #: Includes/DatesCart.php:723
 #: Includes/DatesCart.php:967
 #: Includes/DatesCart.php:1031
@@ -65,6 +65,7 @@ msgstr ""
 #: Admin/AdminMenu.php:114
 #: Admin/Nav/Registry.php:110
 #: Admin/ProductBox.php:188
+#: Admin/QuickTour.php:123
 #: Includes/AiConnections.php:117
 #: Includes/Diagnostics.php:243
 #: Includes/Diagnostics.php:276
@@ -89,6 +90,7 @@ msgstr ""
 #: Admin/CalendarStyler.php:111
 #: Admin/Nav/Registry.php:137
 #: Admin/Nav/Registry.php:145
+#: Admin/QuickTour.php:169
 #: Languages/acf-strings.php:138
 msgid "Calendar"
 msgstr ""
@@ -97,6 +99,7 @@ msgstr ""
 #: Admin/Bookings/Bookings.php:52
 #: Admin/Nav/Registry.php:136
 #: Admin/Nav/Registry.php:144
+#: Admin/QuickTour.php:191
 #: Admin/SettingsGroups.php:61
 msgid "Bookings"
 msgstr ""
@@ -229,8 +232,8 @@ msgid "End"
 msgstr ""
 
 #: Admin/Bookings/Bookings.php:156
-#: Admin/Bookings/BookingsEdit.php:434
 #: Admin/Bookings/BookingsEdit.php:452
+#: Admin/Bookings/BookingsEdit.php:470
 #: Admin/Kits/KitsPage.php:243
 #: Ajax/InventoryReport.php:180
 #: Ajax/InventoryReport.php:221
@@ -255,7 +258,7 @@ msgid "State"
 msgstr ""
 
 #: Admin/Bookings/Bookings.php:160
-#: Admin/Bookings/BookingsEdit.php:532
+#: Admin/Bookings/BookingsEdit.php:550
 msgid "Notes"
 msgstr ""
 
@@ -342,25 +345,25 @@ msgstr ""
 msgid "You are not allowed to edit bookings."
 msgstr ""
 
-#: Admin/Bookings/BookingsEdit.php:103
+#: Admin/Bookings/BookingsEdit.php:107
 msgid "Booking has been updated"
 msgstr ""
 
-#: Admin/Bookings/BookingsEdit.php:106
+#: Admin/Bookings/BookingsEdit.php:110
 msgid "New booking has been saved"
 msgstr ""
 
-#: Admin/Bookings/BookingsEdit.php:114
+#: Admin/Bookings/BookingsEdit.php:118
 msgid "(overbooked on purpose: the stock cannot cover it)."
 msgstr ""
 
 #. translators: 1: booking id, 2: user, 3: what is over the stock, e.g. "Kayak: 2 needed, 1 free. Booked (turnover included): Fri 20 Nov → Sun 22 Nov."
-#: Admin/Bookings/BookingsEdit.php:273
+#: Admin/Bookings/BookingsEdit.php:291
 #, php-format
 msgid "Booking #%1$d was added over the stock on purpose by %2$s (Rentals > Bookings). %3$s"
 msgstr ""
 
-#: Admin/Bookings/BookingsEdit.php:275
+#: Admin/Bookings/BookingsEdit.php:293
 #: Includes/AdminOrderDates.php:1055
 #: Includes/AdminOrderDates.php:1439
 #: Model/ItemSwap.php:565
@@ -369,61 +372,61 @@ msgstr ""
 msgid "the system"
 msgstr ""
 
-#: Admin/Bookings/BookingsEdit.php:378
+#: Admin/Bookings/BookingsEdit.php:396
 msgid "Booking"
 msgstr ""
 
-#: Admin/Bookings/BookingsEdit.php:384
+#: Admin/Bookings/BookingsEdit.php:402
 msgid "Not saved:"
 msgstr ""
 
-#: Admin/Bookings/BookingsEdit.php:388
+#: Admin/Bookings/BookingsEdit.php:406
 #: Includes/AdminOrderDates.php:168
 msgid "Not available: saving this will overbook."
 msgstr ""
 
-#: Admin/Bookings/BookingsEdit.php:388
+#: Admin/Bookings/BookingsEdit.php:406
 msgid "Nothing was saved yet."
 msgstr ""
 
-#: Admin/Bookings/BookingsEdit.php:404
+#: Admin/Bookings/BookingsEdit.php:422
 msgid "Change the dates or the quantity, or save the booking anyway: it is then overbooked on purpose, and reported with the double bookings."
 msgstr ""
 
-#: Admin/Bookings/BookingsEdit.php:405
+#: Admin/Bookings/BookingsEdit.php:423
 #: Includes/AdminOrderDates.php:170
 msgid "Overbook: save anyway"
 msgstr ""
 
-#: Admin/Bookings/BookingsEdit.php:415
+#: Admin/Bookings/BookingsEdit.php:433
 msgid "Back to list"
 msgstr ""
 
-#: Admin/Bookings/BookingsEdit.php:416
+#: Admin/Bookings/BookingsEdit.php:434
 msgid "Save"
 msgstr ""
 
-#: Admin/Bookings/BookingsEdit.php:437
+#: Admin/Bookings/BookingsEdit.php:455
 msgid "Search for a product&hellip;"
 msgstr ""
 
-#: Admin/Bookings/BookingsEdit.php:464
+#: Admin/Bookings/BookingsEdit.php:482
 #: Ajax/CalendarReport.php:479
 #: Includes/AdminOrderDates.php:368
 #: Includes/AdminOrderSwap.php:58
 msgid "Swap item"
 msgstr ""
 
-#: Admin/Bookings/BookingsEdit.php:465
+#: Admin/Bookings/BookingsEdit.php:483
 msgid "Opens the order, to move this booking to another item for the same dates."
 msgstr ""
 
-#: Admin/Bookings/BookingsEdit.php:474
+#: Admin/Bookings/BookingsEdit.php:492
 #: Includes/AdminOrderSwap.php:85
 msgid "Quantity"
 msgstr ""
 
-#: Admin/Bookings/BookingsEdit.php:485
+#: Admin/Bookings/BookingsEdit.php:503
 #: Admin/Ui/Format.php:53
 #: Admin/Ui/Format.php:57
 #: Includes/AdminOrderDates.php:666
@@ -433,35 +436,35 @@ msgstr ""
 msgid "Guests"
 msgstr ""
 
-#: Admin/Bookings/BookingsEdit.php:488
+#: Admin/Bookings/BookingsEdit.php:506
 msgid "From the order line. Change the party on the order, where the price follows it."
 msgstr ""
 
-#: Admin/Bookings/BookingsEdit.php:494
+#: Admin/Bookings/BookingsEdit.php:512
 msgid "Start Date as chosen by customer"
 msgstr ""
 
-#: Admin/Bookings/BookingsEdit.php:504
+#: Admin/Bookings/BookingsEdit.php:522
 msgid "Start Date With Turnover"
 msgstr ""
 
-#: Admin/Bookings/BookingsEdit.php:504
+#: Admin/Bookings/BookingsEdit.php:522
 msgid "Start Date with turnover - start date actually reserved"
 msgstr ""
 
-#: Admin/Bookings/BookingsEdit.php:513
+#: Admin/Bookings/BookingsEdit.php:531
 msgid "End Date as chosen by customer"
 msgstr ""
 
-#: Admin/Bookings/BookingsEdit.php:522
+#: Admin/Bookings/BookingsEdit.php:540
 msgid "End Date With Turnover"
 msgstr ""
 
-#: Admin/Bookings/BookingsEdit.php:522
+#: Admin/Bookings/BookingsEdit.php:540
 msgid "End Date with turnover - end date actually reserved"
 msgstr ""
 
-#: Admin/Bookings/BookingsEdit.php:541
+#: Admin/Bookings/BookingsEdit.php:559
 msgid "Order ID"
 msgstr ""
 
@@ -1180,6 +1183,7 @@ msgstr ""
 #: Admin/Kits/KitsPage.php:248
 #: Admin/Kits/KitsPage.php:249
 #: Admin/Nav/Registry.php:139
+#: Admin/QuickTour.php:213
 msgid "Settings"
 msgstr ""
 
@@ -1573,98 +1577,102 @@ msgstr ""
 msgid "To use it, go to %1$sRentals → Settings → Advanced → Theme Import / Export%2$s and upload the same zip on the Import Theme tab."
 msgstr ""
 
-#: Admin/Nav/Nav.php:158
+#: Admin/Nav/Nav.php:159
 #: Includes/AdminUi.php:62
 msgid "Please log in first"
 msgstr ""
 
-#: Admin/Nav/Nav.php:360
-#: Admin/Nav/Nav.php:611
+#: Admin/Nav/Nav.php:361
+#: Admin/Nav/Nav.php:612
 msgid "Hide this menu"
 msgstr ""
 
-#: Admin/Nav/Nav.php:361
-#: Admin/Nav/Nav.php:611
+#: Admin/Nav/Nav.php:362
+#: Admin/Nav/Nav.php:612
 msgid "Show this menu"
 msgstr ""
 
 #. translators: %d: how many things need attention
-#: Admin/Nav/Nav.php:497
+#: Admin/Nav/Nav.php:498
 #, php-format
 msgid "%d needs attention"
 msgid_plural "%d need attention"
 msgstr[0] ""
 msgstr[1] ""
 
-#: Admin/Nav/Nav.php:524
-#: Admin/Nav/Nav.php:862
+#: Admin/Nav/Nav.php:525
+#: Admin/Nav/Nav.php:871
 msgid "Top bar and side menu"
 msgstr ""
 
-#: Admin/Nav/Nav.php:525
-#: Admin/Nav/Nav.php:863
+#: Admin/Nav/Nav.php:526
+#: Admin/Nav/Nav.php:872
 msgid "Top bar only"
 msgstr ""
 
-#: Admin/Nav/Nav.php:526
-#: Admin/Nav/Nav.php:864
+#: Admin/Nav/Nav.php:527
+#: Admin/Nav/Nav.php:873
 msgid "Side menu only"
 msgstr ""
 
-#: Admin/Nav/Nav.php:535
+#: Admin/Nav/Nav.php:536
 msgid "Menu layout"
 msgstr ""
 
-#: Admin/Nav/Nav.php:564
+#: Admin/Nav/Nav.php:565
 msgid "Jump to any page or tab (Ctrl K)"
 msgstr ""
 
 #. translators: %s: a menu, e.g. Rentals
-#: Admin/Nav/Nav.php:603
+#: Admin/Nav/Nav.php:604
 #, php-format
 msgid "%s pages"
 msgstr ""
 
-#: Admin/Nav/Nav.php:615
+#: Admin/Nav/Nav.php:616
 msgid "Pages"
 msgstr ""
 
-#: Admin/Nav/Nav.php:650
+#: Admin/Nav/Nav.php:651
 msgid "jumps to any page or tab"
 msgstr ""
 
-#: Admin/Nav/Nav.php:674
+#: Admin/Nav/Nav.php:675
 msgid "Other menus"
 msgstr ""
 
-#: Admin/Nav/Nav.php:723
+#: Admin/Nav/Nav.php:724
 msgid "(another menu)"
 msgstr ""
 
-#: Admin/Nav/Nav.php:751
+#: Admin/Nav/Nav.php:752
 msgid "Help (opens in a new tab)"
 msgstr ""
 
-#: Admin/Nav/Nav.php:752
+#: Admin/Nav/Nav.php:753
 #: Includes/AcfTooltips.php:80
 msgid "Help"
 msgstr ""
 
+#: Admin/Nav/Nav.php:761
+msgid "Take the tour again"
+msgstr ""
+
 #. translators: %s: a page, e.g. Send & Return
-#: Admin/Nav/Nav.php:773
+#: Admin/Nav/Nav.php:782
 #, php-format
 msgid "%s tabs"
 msgstr ""
 
-#: Admin/Nav/Nav.php:784
+#: Admin/Nav/Nav.php:793
 msgid "(another page)"
 msgstr ""
 
-#: Admin/Nav/Nav.php:860
+#: Admin/Nav/Nav.php:869
 msgid "Rentals menu"
 msgstr ""
 
-#: Admin/Nav/Nav.php:877
+#: Admin/Nav/Nav.php:886
 msgid "Fold the side menu to icons"
 msgstr ""
 
@@ -1673,7 +1681,7 @@ msgstr ""
 #. translators: 1: a product name, 2: why it could not be added to the cart
 #. translators: 1: product name, 2: its dates
 #. translators: 1: a product name, 2: why it cannot be booked ("Only 2 left on your dates")
-#: Admin/Nav/Nav.php:914
+#: Admin/Nav/Nav.php:923
 #: Includes/AdminOrderDates.php:1277
 #: Includes/AdminOrderDates.php:1304
 #: Includes/GroupedRentals.php:536
@@ -1685,13 +1693,13 @@ msgid "%1$s: %2$s"
 msgstr ""
 
 #. translators: 1: a menu (Rentals), 2: one of its pages (Send & Return), 3: a tab of that page (Pick list)
-#: Admin/Nav/Nav.php:929
+#: Admin/Nav/Nav.php:938
 #, php-format
 msgid "%1$s: %2$s › %3$s"
 msgstr ""
 
 #. translators: 1: what is searched (Find a booking), 2: the words typed
-#: Admin/Nav/Nav.php:986
+#: Admin/Nav/Nav.php:995
 #, php-format
 msgid "%1$s: “%2$s”"
 msgstr ""
@@ -1980,6 +1988,158 @@ msgstr ""
 
 #: Admin/ProductList.php:264
 msgid "This product's rates are on its Pricing tab."
+msgstr ""
+
+#: Admin/QuickTour.php:129
+msgid "See stock day by day"
+msgstr ""
+
+#: Admin/QuickTour.php:130
+msgid "Pick 7, 14 or 30 days to see how much of each rental is booked."
+msgstr ""
+
+#: Admin/QuickTour.php:134
+msgid "Today in numbers"
+msgstr ""
+
+#: Admin/QuickTour.php:135
+msgid "Units out today and products fully booked, at a glance. It fills in as bookings come."
+msgstr ""
+
+#: Admin/QuickTour.php:139
+msgid "One row per rental product"
+msgstr ""
+
+#: Admin/QuickTour.php:140
+msgid "Each column is a day. A busy day shows how many units are booked."
+msgstr ""
+
+#: Admin/QuickTour.php:145
+msgid "Add a rental product"
+msgstr ""
+
+#: Admin/QuickTour.php:151
+msgid "Make a product rentable"
+msgstr ""
+
+#: Admin/QuickTour.php:152
+msgid "Add a product as usual, then use the Rentals & Bookings box to set how it is booked."
+msgstr ""
+
+#: Admin/QuickTour.php:157
+msgid "The Pricing tab"
+msgstr ""
+
+#: Admin/QuickTour.php:158
+msgid "Set the price per hour, day or week here."
+msgstr ""
+
+#: Admin/QuickTour.php:163
+msgid "Calendar rules"
+msgstr ""
+
+#: Admin/QuickTour.php:164
+msgid "Set the shortest and longest rental, closed days and the time between bookings."
+msgstr ""
+
+#: Admin/QuickTour.php:175
+msgid "Pick the month"
+msgstr ""
+
+#: Admin/QuickTour.php:176
+msgid "Step back and forward, or jump to today."
+msgstr ""
+
+#: Admin/QuickTour.php:180
+msgid "Two ways to look"
+msgstr ""
+
+#: Admin/QuickTour.php:181
+msgid "Out / In counts what goes out and comes back each day. By order shows every booking as a bar."
+msgstr ""
+
+#: Admin/QuickTour.php:185
+msgid "Click a day"
+msgstr ""
+
+#: Admin/QuickTour.php:186
+msgid "Click a day, Out or In to list its orders."
+msgstr ""
+
+#: Admin/QuickTour.php:197
+msgid "Filter by state"
+msgstr ""
+
+#: Admin/QuickTour.php:198
+msgid "Upcoming, Out, Overdue or Returned: one click."
+msgstr ""
+
+#: Admin/QuickTour.php:202
+msgid "One booking"
+msgstr ""
+
+#: Admin/QuickTour.php:203
+msgid "Dates, product, order and state. Open it to edit."
+msgstr ""
+
+#: Admin/QuickTour.php:207
+msgid "Add a booking"
+msgstr ""
+
+#: Admin/QuickTour.php:208
+msgid "Book a customer by hand, for a phone or walk-in order."
+msgstr ""
+
+#: Admin/QuickTour.php:219
+msgid "Settings by section"
+msgstr ""
+
+#: Admin/QuickTour.php:220
+msgid "Calendar, inventory rules, emails and more. The defaults work, so change only what you need."
+msgstr ""
+
+#: Admin/QuickTour.php:224
+#: Assets/admin/js/settings-search.js:169
+#: Assets/admin/js/settings-search.js:171
+msgid "Search settings"
+msgstr ""
+
+#: Admin/QuickTour.php:225
+msgid "Type a word to find a setting on any section."
+msgstr ""
+
+#: Admin/QuickTour.php:401
+msgid "Quick tour: :n of :total"
+msgstr ""
+
+#: Admin/QuickTour.php:402
+msgid "Next"
+msgstr ""
+
+#: Admin/QuickTour.php:403
+msgid "Back"
+msgstr ""
+
+#. translators: :screen is the name of the next screen of the tour.
+#: Admin/QuickTour.php:405
+msgid "Next: :screen"
+msgstr ""
+
+#: Admin/QuickTour.php:406
+#: templates/single-product/add-to-cart/guests.php:108
+msgid "Done"
+msgstr ""
+
+#: Admin/QuickTour.php:407
+msgid "End tour"
+msgstr ""
+
+#: Admin/QuickTour.php:408
+msgid "Step :n"
+msgstr ""
+
+#: Admin/QuickTour.php:409
+msgid "Quick tour tips"
 msgstr ""
 
 #: Admin/RemindersSummary.php:58
@@ -2588,7 +2748,7 @@ msgstr ""
 msgid "Rate adjustment"
 msgstr ""
 
-#: Api.php:1413
+#: Api.php:1522
 msgid "That line is not part of this order."
 msgstr ""
 
@@ -3868,55 +4028,55 @@ msgstr ""
 msgid "This button saves only this part of the page. Your other unsaved changes on this page will be lost. Save anyway?"
 msgstr ""
 
-#: Includes/Order.php:585
+#: Includes/Order.php:586
 msgid "Put on hold: its rentals are over the stock since it went live again."
 msgstr ""
 
 #. translators: 1: product name, 2: quantity, 3: the rental period
-#: Includes/Order.php:796
+#: Includes/Order.php:797
 #, php-format
 msgid "%1$s × %2$d, %3$s"
 msgstr ""
 
 #. translators: %s: the lines, e.g. "Kayak × 1, Fri 20 Nov → Sun 22 Nov"
-#: Includes/Order.php:799
+#: Includes/Order.php:800
 #, php-format
 msgid "Booking added for %s: the line had no booking, so its units were free for other orders (an order made outside the checkout, imported, or a booking the database refused)."
 msgstr ""
 
 #. translators: 1: product name, 2: rental dates
-#: Includes/Order.php:900
-#: Includes/Order.php:909
+#: Includes/Order.php:901
+#: Includes/Order.php:910
 #, php-format
 msgid "%1$s is no longer available for %2$s. Choose other dates."
 msgstr ""
 
 #. translators: %s: what is no longer available, e.g. "Kayak is no longer available for 20 Nov → 22 Nov. Choose other dates."
-#: Includes/Order.php:919
+#: Includes/Order.php:920
 #, php-format
 msgid "Checkout stopped before payment: %s Another order booked the last units at the same moment. The order is cancelled so it can never be paid; the customer was asked to choose other dates."
 msgstr ""
 
 #. translators: %s: products and dates
-#: Includes/Order.php:1174
+#: Includes/Order.php:1175
 #, php-format
 msgid "Another order booked the same units at the same moment: %s is now booked beyond its stock. The order will be put on hold when it is paid. Contact the customer to change the dates, or free a unit."
 msgstr ""
 
 #. translators: %d: order number
-#: Includes/Order.php:1178
+#: Includes/Order.php:1179
 #, php-format
 msgid "Order #%d was booked at the same moment as another order and some of its rentals are over the stock. It will be on hold; see the order note."
 msgstr ""
 
 #. translators: %d: order number
-#: Includes/Order.php:1184
+#: Includes/Order.php:1185
 #, php-format
 msgid "Rental double booking on order #%d"
 msgstr ""
 
 #. translators: 1: order number, 2: products and dates, 3: link to the order
-#: Includes/Order.php:1186
+#: Includes/Order.php:1187
 #, php-format
 msgid ""
 "Order #%1$d was placed at the same moment as another order for the same units: %2$s.\n"
@@ -3927,13 +4087,13 @@ msgid ""
 msgstr ""
 
 #. translators: 1: product name, 2: the rental dates
-#: Includes/Order.php:1468
+#: Includes/Order.php:1469
 #, php-format
 msgid "The rental booking for %1$s (%2$s) could not be saved, so these dates are not reserved. Add the booking by hand under Rentals > Bookings, or edit the dates on this order to try again."
 msgstr ""
 
 #. translators: %d: order number
-#: Includes/Order.php:1472
+#: Includes/Order.php:1473
 #, php-format
 msgid "A rental booking could not be saved for order #%d, so its dates are not reserved. The order has a note with the details."
 msgstr ""
@@ -6856,10 +7016,6 @@ msgstr ""
 msgid "More %s"
 msgstr ""
 
-#: templates/single-product/add-to-cart/guests.php:108
-msgid "Done"
-msgstr ""
-
 #. translators: %d: the most guests the rental takes
 #: templates/single-product/add-to-cart/guests.php:124
 #, php-format
@@ -7161,11 +7317,6 @@ msgid "%d product selected."
 msgid_plural "%d products selected."
 msgstr[0] ""
 msgstr[1] ""
-
-#: Assets/admin/js/settings-search.js:169
-#: Assets/admin/js/settings-search.js:171
-msgid "Search settings"
-msgstr ""
 
 #: Assets/admin/js/settings-search.js:172
 msgid "Clear search"
