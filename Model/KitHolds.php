@@ -355,7 +355,7 @@ final class KitHolds {
                 if ( $win && ! ( $s < $to && $e > $from ) ) {
                     continue;
                 }
-                if ( self::coveredByLines( $row, $need, $budget ) ) {
+                if ( empty( $row->held_late ) && self::coveredByLines( $row, $need, $budget ) ) {
                     continue;
                 }
                 $out[] = [ 's' => $s, 'e' => $e, 'q' => (int) $row->quantity * (int) $need['qty'], 't' => 'o', 'b' => (int) $row->booking_id ];
@@ -436,6 +436,23 @@ final class KitHolds {
                         ORDER BY start_with_buffer_datetime ASC',
                 array_merge( [ $wpdb->prefix . 'sibooking_bookings' ], $active, [ $win, $hi, $lo ] )
             ) ) ) : []; // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- our own table, once per window and request
+            /**
+             * More rows held on kit containers than the table says, for an add-on whose rentals hold their units
+             * past the booked end (a bundle sent as one unit and not back). Each row is an object with the columns
+             * above; a row with `held_late` set holds its parts whatever lines of them the order has. Nothing in
+             * this plugin listens.
+             *
+             * @since 1.0.35
+             *
+             * @param object[]    $rows the live rows of the containers
+             * @param int[]       $ids  the container products read
+             * @param string|null $from window start, or null for none
+             * @param string|null $to   window end, or null for none
+             */
+            $more = apply_filters( 'sibooking_kit_container_rows', $rows, $active, $from, $to );
+            if ( is_array( $more ) ) {
+                $rows = $more;
+            }
             wp_cache_set( $memo, $rows, self::GROUP );
             self::track( 'rows', $memo );
         }

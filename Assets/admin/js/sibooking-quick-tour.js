@@ -52,6 +52,10 @@
     for (var i = 0; i < list.length; i++) if (shown(list[i])) return list[i];
     return null;
   }
+  function exists(sel) {
+    if (!sel) return false;
+    try { return !!doc.querySelector(sel); } catch (e) { return false; }
+  }
   function openFirst(step) {
     if (!step.open) return;
     var el;
@@ -61,8 +65,8 @@
   function usable() {
     var out = [];
     C.steps.forEach(function (s) {
-      openFirst(s);
-      if (find(s.target)) out.push(s);
+      // Never click step.open during init — that switches away from the user's active tab before step 1 renders.
+      if (s.open ? (exists(s.open) && exists(s.target)) : !!find(s.target)) out.push(s);
     });
     return out;
   }
@@ -111,13 +115,13 @@
 
   function render(i) {
     var s = tour.steps[i];
+    if (s) openFirst(s);
     var target = s && find(s.target);
     if (!target) { // vanished since the start: skip forward
       if (i + 1 < tour.steps.length) { render(i + 1); } else { finishScreen(true); }
       return;
     }
     tour.i = i;
-    openFirst(s);
     var n = tour.steps.length;
     if (!tour.spot) {
       tour.spot = el('div', 'sibqt-spot');

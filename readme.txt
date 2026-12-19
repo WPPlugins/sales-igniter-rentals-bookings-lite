@@ -4,7 +4,7 @@ Tags: woocommerce rental, rental booking, booking calendar, equipment rental, re
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 1.0.35
+Stable tag: 1.0.36
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -186,8 +186,8 @@ Bugs go to the WordPress.org support forum. Feature requests go to the [feature 
 
 == Changelog ==
 
-= 1.0.35 =
-* Fixed: bookings made by hand on a bundle now hold their parts; new: Overwrite current prices in Generate my price and booking hooks for developers. [Full changelog](https://rentalbookingsoftware.com/docs/lite-changelog/)
+= 1.0.36 =
+* New: developer hook for late bundle holds, and a Quick Tour tab-focus fix on product pages. [Full changelog](https://rentalbookingsoftware.com/docs/lite-changelog/)
 
 == Upgrade Notice ==
 
